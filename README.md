@@ -1,21 +1,121 @@
-# GymStreaks
-An open-source fitness app to plan workouts, track strength progression, build consistency, and document your fitness journey through a shareable photo journal.
-
-## Project structure
-
-| Folder | What it is | Who works on it |
+# GymStreaks 🔥
+ 
+**Show up. Get stronger. Keep going.**
+ 
+GymStreaks is an open-source fitness app designed to help people log workouts, track strength progression, build consistency and document their fitness journey.
+ 
+We are building a simple, beautiful and genuinely useful fitness app through open-source collaboration.
+ 
+**Built by vibe coders, for everyone.**
+ 
+## Features in Version 1
+ 
+### 🏠 Home
+ 
+- Cumulative days trained since starting your fitness journey.
+- Total days, rest days and skipped days.
+- Weekly activity overview.
+- Quick access to today's workout.
+- Rest days never reset your progress.
+### 🏋️ Workouts
+ 
+- Create and manage personalized workout plans.
+- Add custom exercises to workout routines.
+- Log sets, repetitions and weights.
+- View previous exercise performance while logging.
+- Record rest days.
+### 📖 Journal
+ 
+- Overall strength score out of 100.
+- All-time strength progression chart.
+- A continuously scrollable, date-wise workout diary.
+- Historical bodyweight and height records.
+- Exercise-specific progression charts and performance history.
+- Personal records and strength improvements.
+- Shareable workout summaries.
+### 👤 Profile
+ 
+- Personal information and fitness start date.
+- Height, weight, age and gender.
+- Workout plan management.
+- Measurement units and workout reminders.
+- Light and dark appearance preferences.
+- Public or private fitness profile, private by default.
+- Share and export workout data.
+- Feedback, support and account management.
+## Roadmap
+ 
+Version 1 focuses on making workout logging and progress tracking as simple as possible.
+ 
+Future versions may introduce:
+ 
+- Physique photo journaling.
+- Fitness memories and progress galleries.
+- Advanced strength analytics.
+- Achievement milestones.
+- Additional personalization features.
+## Project Structure
+ 
+| Folder | Description | Responsibility |
 |---|---|---|
-| `frontend/` | The React Native (Expo) app: screens, UI and, later, the analytics views. | Front end + analytics |
-| [`backend/`](backend/README.md) | Supabase configuration, database migrations, and sample exercises. | Backend + DB |
-
-Keep changes inside your own folder so the two sides don't collide. The front end uses sample data (`frontend/src/data.ts`) until it is connected to the backend.
-
-## Run the front end
-
+| `frontend/` | React Native application built with Expo | UI, UX and analytics visualization |
+| [`backend/`](backend/README.md) | Supabase Auth, PostgreSQL migrations and exercise catalog | Backend and database development |
+ 
+The frontend currently uses sample data from `frontend/src/data.ts`.
+ 
+The Supabase backend supports accounts, exercise search, routines, workout logging and history. The frontend currently runs independently of these APIs.
+ 
+## Getting Started
+ 
+### Prerequisites
+ 
+- Node.js
+- npm
+- Expo Go on your mobile device
+### Run the frontend
+ 
+Run the following commands from the project root:
+ 
 ```bash
 cd frontend
 npm install
 npx expo start
 ```
+ 
+Scan the QR code using Expo Go or press `w` to launch the web version.
 
-Scan the QR code with Expo Go (sign in to Expo on both your computer and phone), or press `w` to open it in the browser.
+### Run the backend
+
+Open Docker Desktop and run `npx --yes supabase@3.4.0 start` from `backend/`. The [backend README](backend/README.md) covers prerequisites, local endpoints and how to verify the seeded exercise catalog.
+ 
+## Contributing
+ 
+GymStreaks is an open-source project that welcomes vibe coders.
+ 
+You don't need years of development experience to contribute. Whether you use Codex, Claude Code, Cursor or another AI-powered development tool, you are welcome to help improve the application.
+ 
+You can contribute through:
+ 
+- New features.
+- UI/UX improvements.
+- Bug fixes.
+- Performance optimizations.
+- Backend development.
+- Analytics and strength calculation improvements.
+- Documentation and testing.
+Please read [CONTRIBUTORS.md](./CONTRIBUTORS.md) before contributing.
+ 
+## Our Philosophy
+ 
+- Simplicity over complexity.
+- Consistency over perfection.
+- Progress over comparison.
+- Quality over quantity.
+- Community over individual ownership.
+## Credits
+ 
+Exercise photos in `frontend/assets/exercises/` come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) by yuhonas (public domain, Unlicense).
+ 
+---
+ 
+**Let's build something people will actually use.**

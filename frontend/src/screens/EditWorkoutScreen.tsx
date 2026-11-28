@@ -1,0 +1,384 @@
+import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
+import ExerciseModal from '../components/ExerciseModal';
+import ExerciseThumb from '../components/ExerciseThumb';
+import PlanSetsTable from '../components/PlanSetsTable';
+import { countSets, estimateMinutes, getExercise, PlanExercise, uid, Workout } from '../data';
+import { font, makeStyles, radius, useTheme } from '../theme';
+
+type Props = {
+  workout: Workout;
+  isToday: boolean;
+  onChange: (w: Workout) => void;
+  onBack: () => void;
+  onStart: () => void;
+};
+
+// While dragging, every exercise folds into a compact row of this height.
+const ROW = 72;
+const GAP = 12;
+const STEP = ROW + GAP;
+
+export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart }: Props) {
+  const { colors, card } = useTheme();
+  const styles = useStyles();
+  const [adding, setAdding] = useState(false);
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const [dragY] = useState(() => new Animated.Value(0));
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const wrapRef = useRef<ComponentRef<typeof View>>(null);
+  // Geometry and live drag positions, used only inside gesture handlers.
+  const geo = useRef({ pageY: 0, listY: 0 });
+  const dragRef = useRef<{ from: number; to: number } | null>(null);
+
+  const count = workout.exercises.length;
+
+  const updateExercise = (planId: string, patch: Partial<PlanExercise>) =>
+    onChange({ ...workout, exercises: workout.exercises.map((e) => (e.id === planId ? { ...e, ...patch } : e)) });
+
+  const removeExercise = (planId: string) => onChange({ ...workout, exercises: workout.exercises.filter((e) => e.id !== planId) });
+
+  const measure = () => wrapRef.current?.measureInWindow((_x, y) => (geo.current.pageY = y));
+
+  const startDrag = (index: number) => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    measure();
+    dragRef.current = { from: index, to: index };
+    dragY.setValue(0);
+    setDrag({ from: index, to: index });
+  };
+
+  const moveDrag = (moveY: number) => {
+    const d = dragRef.current;
+    if (!d) return;
+    // Keep the row centred under the finger, then work out which slot it's over.
+    const rowTop = moveY - geo.current.pageY - geo.current.listY - ROW / 2;
+    dragY.setValue(rowTop - d.from * STEP);
+    const to = Math.max(0, Math.min(count - 1, Math.round(rowTop / STEP)));
+    if (to !== d.to) {
+      dragRef.current = { from: d.from, to };
+      setDrag({ from: d.from, to });
+    }
+  };
+
+  const endDrag = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    dragY.setValue(0);
+    if (d && d.from !== d.to) {
+      const list = [...workout.exercises];
+      const [moved] = list.splice(d.from, 1);
+      list.splice(d.to, 0, moved);
+      onChange({ ...workout, exercises: list });
+    }
+  };
+
+  const shiftFor = (i: number) => {
+    if (!drag || i === drag.from) return 0;
+    const { from, to } = drag;
+    if (from < to && i > from && i <= to) return -STEP;
+    if (from > to && i >= to && i < from) return STEP;
+    return 0;
+  };
+
+  const empty = count === 0;
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      <View style={styles.topBar}>
+        <Pressable onPress={onBack} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to workouts">
+          <Feather name="arrow-left" size={18} color={colors.text} />
+        </Pressable>
+        <View style={styles.modePill}>
+          <Feather name="edit-3" size={12} color={colors.text} />
+          <Text style={styles.modeText}>EDITING PLAN</Text>
+        </View>
+        <View style={{ width: 38 }} />
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View ref={wrapRef} style={{ flex: 1 }} onLayout={measure}>
+          <ScrollView
+            ref={scrollRef}
+            scrollEnabled={!drag}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
+            {isToday && (
+              <View style={styles.todayTag}>
+                <Text style={styles.todayTagText}>PLANNED FOR TODAY</Text>
+              </View>
+            )}
+            <TextInput
+              value={workout.name}
+              onChangeText={(name) => onChange({ ...workout, name })}
+              style={styles.nameInput}
+              placeholder="Workout name"
+              placeholderTextColor={colors.text3}
+              maxLength={40}
+            />
+            <View style={styles.metaRow}>
+              <Meta icon="layers" text={`${count} exercises`} />
+              <Meta icon="repeat" text={`${countSets(workout)} sets`} />
+              <Meta icon="clock" text={`~${estimateMinutes(workout)} min`} />
+              <Text style={styles.autosave}>Saves automatically</Text>
+            </View>
+
+            {/* Add exercise — kept at the top so it's always one tap away */}
+            <Pressable
+              onPress={() => setAdding(true)}
+              disabled={!!drag}
+              style={({ pressed }) => [styles.addExercise, (pressed || !!drag) && { opacity: 0.5 }]}
+            >
+              <View style={styles.addIcon}>
+                <Feather name="plus" size={18} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.addTitle}>Add exercise</Text>
+                <Text style={styles.addSub}>Search the library, then set each set’s weight</Text>
+              </View>
+              <Feather name="search" size={18} color={colors.text2} />
+            </Pressable>
+
+            {/* How to reorder */}
+            {count > 1 && (
+              <View style={styles.hint}>
+                <MaterialCommunityIcons name="drag" size={20} color={colors.text} />
+                <Text style={styles.hintText}>
+                  <Text style={styles.hintBold}>Hold and drag </Text>
+                  the handle on any exercise to change the order.
+                </Text>
+              </View>
+            )}
+
+            <View onLayout={(e) => (geo.current.listY = e.nativeEvent.layout.y)} style={{ gap: GAP }}>
+              {workout.exercises.map((ex, i) => {
+                const info = getExercise(ex.exId);
+                const isDragged = drag?.from === i;
+                const compact = !!drag;
+                return (
+                  <Animated.View
+                    key={ex.id}
+                    style={[
+                      card,
+                      styles.exCard,
+                      compact && styles.exCompact,
+                      isDragged && styles.exDragged,
+                      { transform: [{ translateY: isDragged ? dragY : shiftFor(i) }] },
+                    ]}
+                  >
+                    <View style={[styles.exHead, compact && { marginBottom: 0 }]}>
+                      <ExerciseThumb exId={ex.exId} size={compact ? 42 : 48} width={compact ? 58 : 66} radius={12} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.exName} numberOfLines={compact ? 1 : 2}>
+                          {info.name}
+                        </Text>
+                        <Text style={styles.exMeta}>
+                          {compact ? `${ex.sets.length} sets` : `${info.muscle} · ${info.equipment}`}
+                        </Text>
+                      </View>
+                      {!compact && (
+                        <>
+                          <Pressable onPress={() => setInfoId(ex.exId)} style={styles.info} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
+                            <Feather name="info" size={16} color={colors.text} />
+                          </Pressable>
+                          <Pressable onPress={() => removeExercise(ex.id)} style={styles.trash} hitSlop={6} accessibilityLabel="Remove exercise">
+                            <Feather name="trash-2" size={16} color={colors.danger} />
+                          </Pressable>
+                        </>
+                      )}
+                      {count > 1 && <DragHandle index={i} onStart={startDrag} onMove={moveDrag} onEnd={endDrag} active={isDragged} />}
+                    </View>
+
+                    {!compact && <PlanSetsTable exId={ex.exId} sets={ex.sets} onChange={(sets) => updateExercise(ex.id, { sets })} />}
+                  </Animated.View>
+                );
+              })}
+            </View>
+
+          </ScrollView>
+        </View>
+
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
+          <Pressable
+            onPress={onStart}
+            disabled={empty}
+            style={({ pressed }) => [styles.startBtn, empty && styles.startDisabled, pressed && { opacity: 0.85 }]}
+          >
+            <Feather name="play" size={17} color={colors.onPrimary} />
+            <Text style={styles.startText}>{empty ? 'Add an exercise to start' : isToday ? 'Start Today’s Workout' : 'Start Workout'}</Text>
+          </Pressable>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+
+      {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
+
+      {adding && (
+        <ExerciseModal
+          mode={{ kind: 'add' }}
+          existingIds={workout.exercises.map((e) => e.exId)}
+          onClose={() => setAdding(false)}
+          onSave={(exId, sets) => {
+            onChange({ ...workout, exercises: [...workout.exercises, { id: uid(), exId, sets }] });
+            setAdding(false);
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+// Grip handle. Touching it starts the drag right away (no long-press needed).
+function DragHandle(props: { index: number; active: boolean; onStart: (i: number) => void; onMove: (y: number) => void; onEnd: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
+  // The ref is only read inside the gesture callbacks (never during render), so it always sees the latest props.
+  /* eslint-disable react-hooks/refs */
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
+        onPanResponderGrant: () => latest.current.onStart(latest.current.index),
+        onPanResponderMove: (_e, g) => latest.current.onMove(g.moveY),
+        onPanResponderRelease: () => latest.current.onEnd(),
+        onPanResponderTerminate: () => latest.current.onEnd(),
+      }),
+    [],
+  );
+  /* eslint-enable react-hooks/refs */
+  return (
+    <View {...responder.panHandlers} style={[styles.handle, props.active && styles.handleActive]} accessibilityLabel="Drag to reorder" hitSlop={8}>
+      <MaterialCommunityIcons name="drag" size={22} color={props.active ? colors.ink : colors.text2} />
+    </View>
+  );
+}
+
+function Meta({ icon, text }: { icon: 'layers' | 'repeat' | 'clock'; text: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <View style={styles.meta}>
+      <Feather name={icon} size={12} color={colors.text2} />
+      <Text style={styles.metaText}>{text}</Text>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors, { kicker }) => ({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  modeText: { ...kicker, color: colors.text },
+
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
+  todayTag: { alignSelf: 'flex-start', backgroundColor: colors.lime, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  todayTagText: { ...kicker, color: colors.ink, fontSize: 10.5 },
+  nameInput: { fontFamily: font.black, fontSize: 32, color: colors.text, padding: 0, letterSpacing: -1 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: -4 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2 },
+  autosave: { fontFamily: font.medium, fontSize: 12, color: colors.text3 },
+
+  hint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.limeSoft,
+    borderWidth: 1,
+    borderColor: colors.limeBorder,
+  },
+  hintText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: colors.text, lineHeight: 18 },
+  hintBold: { fontFamily: font.bold },
+
+  exCard: { padding: 14 },
+  exCompact: { height: ROW, paddingVertical: 0, justifyContent: 'center' },
+  exDragged: { zIndex: 10, borderColor: colors.text, borderWidth: 1.5, shadowOpacity: 0.18, shadowRadius: 18, elevation: 8 },
+  exHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  exName: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, letterSpacing: -0.3 },
+  exMeta: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 2 },
+  info: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  trash: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
+  handle: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.soft,
+  },
+  handleActive: { backgroundColor: colors.lime },
+
+  addExercise: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.text3,
+  },
+  addIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
+  addTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  addSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 1 },
+
+  footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  startBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.primary,
+    borderRadius: radius.pill,
+    paddingVertical: 17,
+    marginBottom: 10,
+  },
+  startDisabled: { backgroundColor: colors.text3 },
+  startText: { fontFamily: font.bold, fontSize: 16, color: colors.onPrimary },
+}));
