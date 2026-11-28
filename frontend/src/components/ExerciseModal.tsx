@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatKg, getExercise, LIBRARY, LibraryExercise, makeSets, Muscle, MUSCLES, PlanSet } from '../data';
+import { formatKg, getExercise, isOfferedInSearch, LIBRARY, LibraryExercise, makeSets, Muscle, MUSCLES, PlanSet } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import ExerciseInfoSheet from './ExerciseInfoSheet';
 import ExerciseThumb from './ExerciseThumb';
@@ -36,6 +36,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
     const q = query.trim().toLowerCase();
     return LIBRARY.filter(
       (e) =>
+        isOfferedInSearch(e) &&
         (muscle === 'All' || e.muscle === muscle) &&
         (!q || e.name.toLowerCase().includes(q) || e.muscle.toLowerCase().includes(q) || e.equipment.toLowerCase().includes(q)),
     );

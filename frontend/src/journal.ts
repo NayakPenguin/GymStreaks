@@ -16,6 +16,9 @@ export type Profile = {
   gender: Gender;
   age: number;
   visibility: Visibility;
+  goal?: string; // from onboarding, e.g. "Build muscle"
+  experience?: string; // Beginner / Intermediate / Advanced
+  weeklyGoal?: number; // training days per week
 };
 
 export const seedProfile: Profile = {

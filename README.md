@@ -84,6 +84,8 @@ npx expo start
  
 Scan the QR code using Expo Go or press `w` to launch the web version.
 
+To connect to Supabase, copy `frontend/.env.example` to `frontend/.env.local` and fill in the project URL and publishable key. Without it, the app runs as a demo with sample data. [BACKEND_NEEDS.md](BACKEND_NEEDS.md) lists which backend endpoints the app uses and what it still needs.
+
 ### Run the backend
 
 Open Docker Desktop and run `npx --yes supabase@3.4.0 start` from `backend/`. The [backend README](backend/README.md) covers prerequisites, local endpoints and how to verify the seeded exercise catalog.

@@ -1,18 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
+import type { Session as AuthSession } from '@supabase/supabase-js';
 import TabBar, { Tab } from './src/components/TabBar';
 import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
+import { useToast } from './src/components/Toast';
+import { FlameMascot } from './src/components/Decor';
 import HomeScreen from './src/screens/HomeScreen';
 import WorkoutsTab from './src/screens/WorkoutsTab';
 import EditWorkoutScreen from './src/screens/EditWorkoutScreen';
 import LiveWorkoutScreen from './src/screens/LiveWorkoutScreen';
 import JournalScreen from './src/screens/JournalScreen';
 import ShareSummaryScreen from './src/screens/ShareSummaryScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import AuthScreen from './src/screens/AuthScreen';
+import OnboardingScreen, { OnboardingAnswers } from './src/screens/OnboardingScreen';
 import {
   baseStats,
   currentWeek,
@@ -24,11 +30,17 @@ import {
   seedWeek,
   seedWorkouts,
   SessionSummary,
+  uid,
   Workout,
 } from './src/data';
-import ProfileScreen from './src/screens/ProfileScreen';
-import { Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/journal';
+import { isoDate, Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/journal';
+import { supabase } from './src/lib/supabase';
+import * as api from './src/lib/api';
+import { isSavable } from './src/lib/catalog';
 import { makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+const longDate = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 
 // Theme mode (system / light / dark) wraps everything.
 export default function App() {
@@ -36,17 +48,29 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider mode={mode} setMode={setMode}>
-        <Main />
+        <Root />
       </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
-// All state lives here for now (no backend yet). It resets when the app reloads.
-function Main() {
-  const { scheme } = useTheme();
+const profileFromAnswers = (a: OnboardingAnswers, base: Profile): Profile => ({
+  ...base,
+  name: a.name,
+  handle: a.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+  tagline: a.goal,
+  gender: a.gender,
+  age: a.age,
+  height: a.height,
+  weight: a.weight,
+  goal: a.goal,
+  experience: a.experience,
+  weeklyGoal: a.weeklyGoal,
+});
+
+// Decides what to show: sign in → onboarding → the app. Without Supabase settings the app runs as a demo.
+function Root() {
   const styles = useStyles();
-  const barStyle = scheme === 'dark' ? 'light' : 'dark';
   const [fontsLoaded, fontError] = useFonts({
     DMSans_400Regular,
     DMSans_500Medium,
@@ -54,39 +78,209 @@ function Main() {
     BricolageGrotesque_700Bold,
     BricolageGrotesque_800ExtraBold,
   });
+  const [authReady, setAuthReady] = useState(!supabase);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [demo, setDemo] = useState(!supabase);
+  const [demoProfile, setDemoProfile] = useState<Profile | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [onboardError, setOnboardError] = useState('');
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if ((!fontsLoaded && !fontError) || !authReady) {
+    return (
+      <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}>
+        <FlameMascot size={96} />
+      </View>
+    );
+  }
+
+  // Signed in to Supabase
+  if (session) {
+    const meta = (session.user.user_metadata ?? {}) as api.ProfileMeta;
+    if (!meta.onboarding_completed) {
+      return (
+        <OnboardingScreen
+          initialName={meta.display_name ?? ''}
+          saving={saving}
+          onDone={async (a) => {
+            setSaving(true);
+            setOnboardError('');
+            try {
+              if (a.starterWorkouts) {
+                const existing = await api.fetchRoutines();
+                if (existing.length === 0) {
+                  for (const [i, w] of seedWorkouts.entries()) {
+                    await api.createRoutine({ ...w, exercises: w.exercises.filter((e) => isSavable(e.exId)) }, i + 1);
+                  }
+                }
+              }
+              await api.saveProfileMeta({
+                onboarding_completed: true,
+                display_name: a.name,
+                gender: a.gender,
+                age_years: a.age,
+                height_cm: a.height,
+                weight_kg: a.weight,
+                goal: a.goal,
+                experience: a.experience,
+                weekly_goal: a.weeklyGoal,
+              });
+            } catch (e) {
+              setOnboardError(e instanceof Error ? e.message : 'Could not save');
+            } finally {
+              setSaving(false);
+            }
+          }}
+          error={onboardError}
+        />
+      );
+    }
+    return <Main key={session.user.id} account={session} initialProfile={api.profileFromUser(session.user)} onSignOut={() => api.signOut()} />;
+  }
+
+  // Not signed in
+  if (!demo) return <AuthScreen onDemo={() => setDemo(true)} />;
+  if (!demoProfile) return <OnboardingScreen onDone={(a) => setDemoProfile(profileFromAnswers(a, seedProfile))} />;
+  return (
+    <Main
+      key="demo"
+      account={null}
+      initialProfile={demoProfile}
+      onSignOut={() => {
+        setDemoProfile(null);
+        if (supabase) setDemo(false);
+      }}
+    />
+  );
+}
+
+type MainProps = { account: AuthSession | null; initialProfile: Profile; onSignOut: () => void };
+
+// The app itself. With an account, data comes from Supabase; in the demo it's sample data in memory.
+function Main({ account, initialProfile, onSignOut }: MainProps) {
+  const { scheme } = useTheme();
+  const styles = useStyles();
+  const barStyle = scheme === 'dark' ? 'light' : 'dark';
+  const online = !!account;
+  const toast = useToast();
 
   const [tab, setTab] = useState<Tab>('home');
-  const [workouts, setWorkouts] = useState<Workout[]>(seedWorkouts);
-  const [history, setHistory] = useState<History>(seedHistory);
+  const [workouts, setWorkouts] = useState<Workout[]>(online ? [] : seedWorkouts);
+  const [history, setHistory] = useState<History>(online ? {} : seedHistory);
+  const [sessions, setSessions] = useState<Session[]>(online ? [] : seedSessions); // journal, newest first
+  const [calendar, setCalendar] = useState<api.CalendarDay[]>([]);
+  const [loading, setLoading] = useState(online);
   const [todayPlanId, setTodayPlanId] = useState<string | null>(null);
-  const [todayStatus, setTodayStatus] = useState<DayStatus>('none');
+  const [demoToday, setDemoToday] = useState<DayStatus>('none');
   const [lastSession, setLastSession] = useState<SessionSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null); // Edit workout screen
-  const [liveId, setLiveId] = useState<string | null>(null); // Live workout screen
-  const [showSummary, setShowSummary] = useState(false); // Share Summary screen
-  const [restSecs, setRestSecs] = useState(DEFAULT_REST); // shared rest time between sets
-  const [sessions, setSessions] = useState<Session[]>(seedSessions); // journal, newest first
-  const [todaySessionId, setTodaySessionId] = useState<string | null>(null);
-  const [profile, setProfile] = useState<Profile>(seedProfile);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [liveId, setLiveId] = useState<string | null>(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [restSecs, setRestSecs] = useState(DEFAULT_REST);
+  const [demoSessionId, setDemoSessionId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile>(initialProfile);
 
   const week = useMemo(() => currentWeek(), []);
-  const weekStatus: DayStatus[] = seedWeek.map((s, i) =>
-    i < week.todayIndex ? s : i === week.todayIndex ? todayStatus : 'none',
-  );
+  const today = useMemo(() => isoDate(new Date()), []);
+  const weekIsos = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: 7 }, (_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - week.todayIndex + i)));
+  }, [week.todayIndex]);
+
+  const showError = useCallback((e: unknown) => toast.show(e instanceof Error ? e.message : 'Something went wrong', { icon: 'alert-circle' }), [toast]);
+
+  // ---------- Loading from Supabase ----------
+  const buildHistory = (list: Session[]): History => {
+    const map: History = {};
+    for (const s of list) for (const e of s.exercises) if (!map[e.exId]) map[e.exId] = e.sets.map((x) => ({ type: x.type, kg: String(x.kg), reps: String(x.reps) }));
+    return map;
+  };
+
+  const refreshCalendar = useCallback(async () => {
+    const start = new Date();
+    start.setDate(start.getDate() - 364);
+    setCalendar(await api.fetchCalendar(isoDate(start), today, today));
+  }, [today]);
+
+  const refreshHistory = useCallback(async () => {
+    const list = await api.fetchHistory(profile);
+    setSessions(list);
+    setHistory(buildHistory(list));
+  }, [profile]);
+
+  const refreshRoutines = useCallback(async () => setWorkouts(await api.fetchRoutines()), []);
+
+  useEffect(() => {
+    if (!online) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await api.loadCatalog();
+        const [routines, list] = await Promise.all([api.fetchRoutines(), api.fetchHistory(initialProfile)]);
+        if (cancelled) return;
+        setWorkouts(routines);
+        setSessions(list);
+        setHistory(buildHistory(list));
+        await refreshCalendar();
+      } catch (e) {
+        showError(e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // load once per account
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+
+  // Save routine edits to Supabase shortly after the last change (one save at a time per routine).
+  const pendingSaves = useRef<Record<string, { timer: ReturnType<typeof setTimeout>; latest: Workout }>>({});
+  const queueSave = (w: Workout) => {
+    if (!online) return;
+    const p = pendingSaves.current[w.id];
+    if (p) clearTimeout(p.timer);
+    const timer = setTimeout(() => {
+      const latest = pendingSaves.current[w.id]?.latest ?? w;
+      delete pendingSaves.current[w.id];
+      api.saveRoutine(latest).catch(showError);
+    }, 900);
+    pendingSaves.current[w.id] = { timer, latest: w };
+  };
+
+  // ---------- Stats ----------
+  const calByDate = useMemo(() => new Map(calendar.map((d) => [d.local_date, d])), [calendar]);
+  const todayStatus: DayStatus = online ? api.dayStatusOf(calByDate.get(today)) : demoToday;
+  const weekStatus: DayStatus[] = online
+    ? weekIsos.map((iso, i) => (i > week.todayIndex ? 'none' : api.dayStatusOf(calByDate.get(iso))))
+    : seedWeek.map((s, i) => (i < week.todayIndex ? s : i === week.todayIndex ? demoToday : 'none'));
+  const workoutDays = online ? calendar.filter((d) => d.workout_count > 0).length : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0);
+  const restDays = online ? calendar.filter((d) => d.is_rest_day).length : baseStats.restDays + (demoToday === 'rest' ? 1 : 0);
+  const skipped = online ? calendar.filter((d) => d.day_status === 'skipped').length : baseStats.skipped;
+  const since = online ? longDate(new Date(account!.user.created_at)) : baseStats.since;
 
   const editing = workouts.find((w) => w.id === editingId) ?? null;
   const live = workouts.find((w) => w.id === liveId) ?? null;
   const planned = workouts.find((w) => w.id === todayPlanId) ?? null;
 
-  // Android back button: leave the edit screen. (The live screen handles its own discard pop-up.)
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (showSummary) {
         setShowSummary(false);
         return true;
       }
-      if (liveId) return true; // stay in the live workout; use Discard or Finish
+      if (liveId) return true;
       if (editingId) {
         setEditingId(null);
         return true;
@@ -96,15 +290,13 @@ function Main() {
     return () => sub.remove();
   }, [liveId, editingId, showSummary]);
 
-  if (!fontsLoaded && !fontError) return null;
-
+  // ---------- Actions ----------
   const openWorkout = (id: string) => {
     setTab('workouts');
     setEditingId(id);
   };
 
   const finishWorkout = (summary: SessionSummary, logged: LiveExercise[]) => {
-    // Remember what was lifted, for next time's "Previous" column.
     setHistory((prev) => {
       const next = { ...prev };
       for (const e of logged) {
@@ -113,25 +305,97 @@ function Main() {
       }
       return next;
     });
-    // Log it in the journal.
     if (live) {
       const session = sessionFromLive(live, logged, summary, profile);
-      setSessions((prev) => [session, ...prev.filter((x) => x.id !== todaySessionId)]);
-      setTodaySessionId(session.id);
+      setSessions((prev) => [session, ...prev.filter((x) => x.id !== demoSessionId)]);
+      if (online) {
+        api
+          .logWorkout(live.id, logged, today)
+          .then(() => Promise.all([refreshHistory(), refreshCalendar()]))
+          .catch(showError);
+      } else {
+        setDemoSessionId(session.id);
+        setDemoToday('workout');
+      }
     }
     setLastSession(summary);
-    setTodayStatus('workout');
     setLiveId(null);
     setEditingId(null);
     setTab('home');
     setShowSummary(true);
   };
 
+  const markRest = () => {
+    if (!online) return setDemoToday('rest');
+    setCalendar((prev) => prev.map((d) => (d.local_date === today ? { ...d, is_rest_day: true, day_status: 'rest' } : d)));
+    api.markRestDay(today).then(refreshCalendar).catch(showError);
+  };
+
+  const undoToday = () => {
+    if (!online) {
+      setDemoToday('none');
+      setLastSession(null);
+      if (demoSessionId) setSessions((prev) => prev.filter((x) => x.id !== demoSessionId));
+      setDemoSessionId(null);
+      return;
+    }
+    if (todayStatus === 'rest') {
+      api.unmarkRestDay(today).then(refreshCalendar).catch(showError);
+    } else {
+      toast.show('Finished workouts can’t be removed yet — coming with the next backend update.', { icon: 'info' });
+    }
+  };
+
+  const changeWorkout = (w: Workout) => {
+    setWorkouts((prev) => prev.map((x) => (x.id === w.id ? w : x)));
+    queueSave(w);
+  };
+
+  const newWorkout = async () => {
+    const draft: Workout = { id: uid(), name: 'New Workout', focus: [], exercises: [] };
+    if (!online) {
+      setWorkouts((prev) => [...prev, draft]);
+      return setEditingId(draft.id);
+    }
+    try {
+      const id = await api.createRoutine(draft, workouts.length + 1);
+      await refreshRoutines();
+      setEditingId(id);
+    } catch (e) {
+      showError(e);
+    }
+  };
+
+  const createStarters = async () => {
+    try {
+      setLoading(true);
+      for (const [i, w] of seedWorkouts.entries()) {
+        await api.createRoutine({ ...w, exercises: w.exercises.filter((e) => isSavable(e.exId)) }, workouts.length + i + 1);
+      }
+      await refreshRoutines();
+      toast.show('Starter workouts added', { icon: 'check-circle' });
+    } catch (e) {
+      showError(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const changeProfile = (p: Profile) => {
+    setProfile(p);
+    if (online)
+      api
+        .saveProfileMeta({ display_name: p.name, gender: p.gender, age_years: p.age, height_cm: p.height, weight_kg: p.weight })
+        .catch(showError);
+  };
+
+  // ---------- Screens ----------
   if (showSummary && lastSession) {
     return (
       <View style={styles.root}>
         <StatusBar style={barStyle} />
         <ShareSummaryScreen summary={lastSession} onDone={() => setShowSummary(false)} />
+        {toast.view}
       </View>
     );
   }
@@ -140,14 +404,7 @@ function Main() {
     return (
       <View style={styles.root}>
         <StatusBar style="light" />
-        <LiveWorkoutScreen
-          workout={live}
-          history={history}
-          onDiscard={() => setLiveId(null)}
-          onFinish={finishWorkout}
-          restSecs={restSecs}
-          onRestChange={setRestSecs}
-        />
+        <LiveWorkoutScreen workout={live} history={history} onDiscard={() => setLiveId(null)} onFinish={finishWorkout} restSecs={restSecs} onRestChange={setRestSecs} />
       </View>
     );
   }
@@ -159,7 +416,7 @@ function Main() {
         <EditWorkoutScreen
           workout={editing}
           isToday={editing.id === todayPlanId}
-          onChange={(w) => setWorkouts((prev) => prev.map((x) => (x.id === w.id ? w : x)))}
+          onChange={changeWorkout}
           onBack={() => setEditingId(null)}
           onStart={() => setLiveId(editing.id)}
           restSecs={restSecs}
@@ -176,11 +433,11 @@ function Main() {
         <View style={styles.body}>
           {tab === 'home' && (
             <HomeScreen
-              workoutDays={baseStats.workoutDays + (todayStatus === 'workout' ? 1 : 0)}
-              restDays={baseStats.restDays + (todayStatus === 'rest' ? 1 : 0)}
-              skipped={baseStats.skipped}
-              since={baseStats.since}
-              weeklyGoal={baseStats.weeklyGoal}
+              workoutDays={workoutDays}
+              restDays={restDays}
+              skipped={skipped}
+              since={since}
+              weeklyGoal={profile.weeklyGoal ?? 4}
               week={weekStatus}
               weekDates={week.dates}
               weekLabel={week.label}
@@ -191,27 +448,33 @@ function Main() {
               lastSession={lastSession}
               onChooseWorkout={() => setSheetOpen(true)}
               onOpenWorkout={() => planned && openWorkout(planned.id)}
-              onMarkRest={() => setTodayStatus('rest')}
+              onMarkRest={markRest}
               onShare={() => setShowSummary(true)}
-              onUndoToday={() => {
-                setTodayStatus('none');
-                setLastSession(null);
-                if (todaySessionId) setSessions((prev) => prev.filter((x) => x.id !== todaySessionId));
-                setTodaySessionId(null);
-              }}
+              onUndoToday={undoToday}
             />
           )}
-          {tab === 'workouts' && <WorkoutsTab workouts={workouts} todayId={todayPlanId} onOpen={(w) => setEditingId(w.id)} />}
-          {tab === 'journal' && <JournalScreen sessions={sessions} profile={profile} onProfileChange={setProfile} />}
+          {tab === 'workouts' && (
+            <WorkoutsTab
+              workouts={workouts}
+              todayId={todayPlanId}
+              onOpen={(w) => setEditingId(w.id)}
+              onNew={newWorkout}
+              onCreateStarters={online ? createStarters : undefined}
+              loading={loading}
+            />
+          )}
+          {tab === 'journal' && <JournalScreen sessions={sessions} profile={profile} onProfileChange={changeProfile} />}
           {tab === 'profile' && (
             <ProfileScreen
               profile={profile}
-              onProfileChange={setProfile}
-              workoutDays={baseStats.workoutDays + (todayStatus === 'workout' ? 1 : 0)}
-              since={baseStats.since}
+              onProfileChange={changeProfile}
+              workoutDays={workoutDays}
+              since={since}
               planCount={workouts.length}
               sessions={sessions}
               onOpenWorkouts={() => setTab('workouts')}
+              email={account?.user.email}
+              onLogOut={onSignOut}
             />
           )}
         </View>
@@ -227,6 +490,7 @@ function Main() {
           setSheetOpen(false);
         }}
       />
+      {toast.view}
     </View>
   );
 }

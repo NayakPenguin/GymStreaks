@@ -231,7 +231,7 @@ function JournalHome(props: {
           </View>
         </>
       )}
-      <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} WORKOUTS LOGGED</Text>
+      <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} {sessions.length === 1 ? 'WORKOUT' : 'WORKOUTS'} LOGGED</Text>
     </ScrollView>
   );
 }

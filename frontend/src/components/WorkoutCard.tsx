@@ -58,7 +58,7 @@ export default function WorkoutCard({ workout, isToday, action = 'open', onPress
         <View style={styles.metaRow}>
           <Feather name="layers" size={11} color={colors.text2} />
           <Text style={styles.metaText} numberOfLines={1}>
-            {workout.exercises.length} exercises · {countSets(workout)} sets · ~{estimateMinutes(workout)} min
+            {workout.exercises.length} {workout.exercises.length === 1 ? 'exercise' : 'exercises'} · {countSets(workout)} sets · ~{estimateMinutes(workout)} min
           </Text>
         </View>
       </View>

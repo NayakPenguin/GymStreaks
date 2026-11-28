@@ -15,10 +15,12 @@ export type LibraryExercise = {
   kg: number; // default weight
   reps: number; // default reps
   sets: number; // default working sets
+  fromCatalog?: boolean; // came from the backend catalog (no bundled photo)
 };
 
 export const MUSCLES: Muscle[] = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Conditioning'];
 
+// Mutable: the backend catalog is added at sign-in (see lib/catalog.ts).
 export const LIBRARY: LibraryExercise[] = [
   { id: 'bench', name: 'Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell', kg: 60, reps: 8, sets: 3 },
   { id: 'incline-bench', name: 'Incline Barbell Bench Press', muscle: 'Chest', equipment: 'Barbell', kg: 50, reps: 8, sets: 3 },
@@ -73,6 +75,19 @@ export const LIBRARY: LibraryExercise[] = [
 ];
 
 const LIB_BY_ID: Record<string, LibraryExercise> = Object.fromEntries(LIBRARY.map((e) => [e.id, e]));
+
+// When signed in, only exercises the backend can store are offered in search.
+let savableIds: Set<string> | null = null;
+export const isOfferedInSearch = (e: LibraryExercise) => !savableIds || savableIds.has(e.id) || !!e.fromCatalog;
+
+export function registerExercises(extra: LibraryExercise[], appIdsWithBackendMatch: string[]) {
+  for (const e of extra) {
+    if (LIB_BY_ID[e.id]) continue;
+    LIBRARY.push(e);
+    LIB_BY_ID[e.id] = e;
+  }
+  savableIds = new Set(appIdsWithBackendMatch);
+}
 export const getExercise = (id: string): LibraryExercise =>
   LIB_BY_ID[id] ?? { id, name: id, muscle: 'Core', equipment: '', kg: 0, reps: 10, sets: 3 };
 

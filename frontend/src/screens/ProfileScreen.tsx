@@ -16,11 +16,13 @@ type Props = {
   planCount: number;
   sessions: Session[];
   onOpenWorkouts: () => void;
+  email?: string; // signed-in account (none in the demo)
+  onLogOut: () => void;
 };
 
 type Sheet = 'visibility' | 'units' | 'appearance' | null;
 
-export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts }: Props) {
+export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, onLogOut }: Props) {
   const { colors, card, mode, setMode, scheme } = useTheme();
   const styles = useStyles();
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -82,7 +84,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
                 </Pressable>
               </View>
               <Text style={styles.handle} numberOfLines={1}>
-                @{profile.handle} · {profile.tagline}
+                {email ?? `@${profile.handle}`} · {profile.tagline}
               </Text>
               <View style={styles.badge}>
                 <MaterialCommunityIcons name="crown-outline" size={14} color={colors.ink} />
@@ -104,7 +106,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
               <View>
                 <Text style={styles.heroStatLabel}>Days Trained</Text>
                 <View style={styles.daysPill}>
-                  <Text style={styles.daysText}>{workoutDays} days</Text>
+                  <Text style={styles.daysText}>{workoutDays} {workoutDays === 1 ? 'day' : 'days'}</Text>
                 </View>
               </View>
             </View>
@@ -173,11 +175,11 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         </View>
 
         <View style={styles.accountRow}>
-          <Pressable onPress={() => flash('Accounts arrive with the backend.')} style={[styles.accountBtn, styles.logout]}>
+          <Pressable onPress={onLogOut} style={[styles.accountBtn, styles.logout]}>
             <Feather name="log-out" size={17} color={colors.text} />
-            <Text style={styles.logoutText}>Log Out</Text>
+            <Text style={styles.logoutText}>{email ? 'Log Out' : 'Exit demo'}</Text>
           </Pressable>
-          <Pressable onPress={() => flash('Accounts arrive with the backend.')} style={[styles.accountBtn, styles.delete]}>
+          <Pressable onPress={() => flash(email ? 'Deleting an account needs a backend endpoint — coming soon.' : 'The demo has no account to delete.')} style={[styles.accountBtn, styles.delete]}>
             <Feather name="trash-2" size={17} color={colors.danger} />
             <Text style={styles.deleteText}>Delete Account</Text>
           </Pressable>

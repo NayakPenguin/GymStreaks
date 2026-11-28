@@ -1,6 +1,6 @@
-import { ScrollView, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Brand } from '../components/Decor';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Brand, DumbbellMark } from '../components/Decor';
 import WorkoutCard from '../components/WorkoutCard';
 import { Workout } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -9,19 +9,51 @@ type Props = {
   workouts: Workout[];
   todayId: string | null;
   onOpen: (w: Workout) => void;
+  onNew: () => void;
+  onCreateStarters?: () => void; // signed-in accounts with no workouts yet
+  loading?: boolean;
 };
 
 // The Workouts section: every saved workout. Tap one to edit it or start it.
-export default function WorkoutsTab({ workouts, todayId, onOpen }: Props) {
-  const { colors } = useTheme();
+export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onCreateStarters, loading }: Props) {
+  const { colors, card } = useTheme();
   const styles = useStyles();
   const today = workouts.find((w) => w.id === todayId);
   const others = workouts.filter((w) => w.id !== todayId);
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Brand size={15} />
-      <Text style={styles.title}>Workouts</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>Workouts</Text>
+        <Pressable onPress={onNew} style={styles.plus} accessibilityLabel="New workout" disabled={loading}>
+          <Feather name="plus" size={22} color={colors.ink} />
+        </Pressable>
+      </View>
       <Text style={styles.sub}>Open a workout to edit it, then start it when you’re at the gym.</Text>
+
+      {loading && workouts.length === 0 && (
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.text2} />
+          <Text style={styles.loadingText}>Loading your workouts…</Text>
+        </View>
+      )}
+
+      {!loading && workouts.length === 0 && (
+        <View style={[card, styles.empty]}>
+          <DumbbellMark size={44} />
+          <Text style={styles.emptyTitle}>No workouts yet</Text>
+          <Text style={styles.emptySub}>Start from our Push / Pull / Legs plan or build your own.</Text>
+          {onCreateStarters && (
+            <Pressable onPress={onCreateStarters} style={styles.primary}>
+              <Text style={styles.primaryText}>Add starter workouts</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={onNew} style={styles.secondary}>
+            <Feather name="plus" size={16} color={colors.text} />
+            <Text style={styles.secondaryText}>New workout</Text>
+          </Pressable>
+        </View>
+      )}
 
       {today && (
         <View style={styles.section}>
@@ -33,21 +65,60 @@ export default function WorkoutsTab({ workouts, todayId, onOpen }: Props) {
         </View>
       )}
 
-      <View style={styles.section}>
-        {today && <Text style={styles.sectionTitle}>All workouts</Text>}
-        {others.map((w) => (
-          <WorkoutCard key={w.id} workout={w} onPress={() => onOpen(w)} />
-        ))}
-      </View>
+      {others.length > 0 && (
+        <View style={styles.section}>
+          {today && <Text style={styles.sectionTitle}>All workouts</Text>}
+          {others.map((w) => (
+            <WorkoutCard key={w.id} workout={w} onPress={() => onOpen(w)} />
+          ))}
+          <Pressable onPress={onNew} style={styles.newRow}>
+            <Feather name="plus" size={16} color={colors.text} />
+            <Text style={styles.secondaryText}>New workout</Text>
+          </Pressable>
+        </View>
+      )}
     </ScrollView>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32 },
-  title: { fontFamily: font.black, fontSize: 34, color: colors.text, marginTop: 10, letterSpacing: -1.2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  title: { fontFamily: font.black, fontSize: 34, color: colors.text, letterSpacing: -1.2 },
+  plus: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
   sub: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, marginTop: 4, lineHeight: 19 },
   section: { gap: 10, marginTop: 20 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sectionTitle: { fontFamily: font.bold, fontSize: 14, color: colors.text, borderRadius: radius.sm },
+  loading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 30, alignSelf: 'center' },
+  loadingText: { fontFamily: font.medium, fontSize: 14, color: colors.text2 },
+  empty: { marginTop: 20, padding: 22, alignItems: 'center', gap: 8 },
+  emptyTitle: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, marginTop: 6 },
+  emptySub: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, textAlign: 'center', lineHeight: 19 },
+  primary: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 15, borderRadius: radius.pill, backgroundColor: colors.primary, marginTop: 8 },
+  primaryText: { fontFamily: font.bold, fontSize: 15, color: colors.onPrimary },
+  secondary: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  secondaryText: { fontFamily: font.bold, fontSize: 14.5, color: colors.text },
+  newRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.text3,
+  },
 }));
