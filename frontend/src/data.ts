@@ -80,7 +80,8 @@ export const getExercise = (id: string): LibraryExercise =>
 
 export type PlanSet = { id: string; type: SetType; kg: string; reps: string };
 export type PlanExercise = { id: string; exId: string; sets: PlanSet[] };
-export type Workout = { id: string; name: string; focus: string[]; exercises: PlanExercise[] };
+// autoRest: start the rest timer automatically after every finished set (off by default).
+export type Workout = { id: string; name: string; focus: string[]; exercises: PlanExercise[]; autoRest?: boolean };
 
 // A set during a live workout.
 // duration = seconds from tapping Start to Done (only when the set timer was used).

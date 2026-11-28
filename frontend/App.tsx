@@ -2,22 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import {
-  useFonts,
-  InterTight_400Regular,
-  InterTight_500Medium,
-  InterTight_600SemiBold,
-  InterTight_700Bold,
-  InterTight_800ExtraBold,
-  InterTight_900Black,
-} from '@expo-google-fonts/inter-tight';
+import { useFonts } from 'expo-font';
+import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
+import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
 import TabBar, { Tab } from './src/components/TabBar';
 import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
 import HomeScreen from './src/screens/HomeScreen';
 import WorkoutsTab from './src/screens/WorkoutsTab';
 import EditWorkoutScreen from './src/screens/EditWorkoutScreen';
 import LiveWorkoutScreen from './src/screens/LiveWorkoutScreen';
-import ComingSoon from './src/screens/ComingSoon';
+import JournalScreen from './src/screens/JournalScreen';
 import ShareSummaryScreen from './src/screens/ShareSummaryScreen';
 import {
   baseStats,
@@ -33,6 +27,7 @@ import {
   Workout,
 } from './src/data';
 import ProfileScreen from './src/screens/ProfileScreen';
+import { Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/journal';
 import { makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
 
 // Theme mode (system / light / dark) wraps everything.
@@ -53,12 +48,11 @@ function Main() {
   const styles = useStyles();
   const barStyle = scheme === 'dark' ? 'light' : 'dark';
   const [fontsLoaded, fontError] = useFonts({
-    InterTight_400Regular,
-    InterTight_500Medium,
-    InterTight_600SemiBold,
-    InterTight_700Bold,
-    InterTight_800ExtraBold,
-    InterTight_900Black,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
   });
 
   const [tab, setTab] = useState<Tab>('home');
@@ -72,6 +66,9 @@ function Main() {
   const [liveId, setLiveId] = useState<string | null>(null); // Live workout screen
   const [showSummary, setShowSummary] = useState(false); // Share Summary screen
   const [restSecs, setRestSecs] = useState(DEFAULT_REST); // shared rest time between sets
+  const [sessions, setSessions] = useState<Session[]>(seedSessions); // journal, newest first
+  const [todaySessionId, setTodaySessionId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile>(seedProfile);
 
   const week = useMemo(() => currentWeek(), []);
   const weekStatus: DayStatus[] = seedWeek.map((s, i) =>
@@ -116,6 +113,12 @@ function Main() {
       }
       return next;
     });
+    // Log it in the journal.
+    if (live) {
+      const session = sessionFromLive(live, logged, summary, profile);
+      setSessions((prev) => [session, ...prev.filter((x) => x.id !== todaySessionId)]);
+      setTodaySessionId(session.id);
+    }
     setLastSession(summary);
     setTodayStatus('workout');
     setLiveId(null);
@@ -159,6 +162,8 @@ function Main() {
           onChange={(w) => setWorkouts((prev) => prev.map((x) => (x.id === w.id ? w : x)))}
           onBack={() => setEditingId(null)}
           onStart={() => setLiveId(editing.id)}
+          restSecs={restSecs}
+          onRestChange={setRestSecs}
         />
       </View>
     );
@@ -191,14 +196,24 @@ function Main() {
               onUndoToday={() => {
                 setTodayStatus('none');
                 setLastSession(null);
+                if (todaySessionId) setSessions((prev) => prev.filter((x) => x.id !== todaySessionId));
+                setTodaySessionId(null);
               }}
             />
           )}
           {tab === 'workouts' && <WorkoutsTab workouts={workouts} todayId={todayPlanId} onOpen={(w) => setEditingId(w.id)} />}
-          {tab === 'journal' && (
-            <ComingSoon kind="journal" title="Photo journal" body="Progress photos and notes from every session will live here." />
+          {tab === 'journal' && <JournalScreen sessions={sessions} profile={profile} onProfileChange={setProfile} />}
+          {tab === 'profile' && (
+            <ProfileScreen
+              profile={profile}
+              onProfileChange={setProfile}
+              workoutDays={baseStats.workoutDays + (todayStatus === 'workout' ? 1 : 0)}
+              since={baseStats.since}
+              planCount={workouts.length}
+              sessions={sessions}
+              onOpenWorkouts={() => setTab('workouts')}
+            />
           )}
-          {tab === 'profile' && <ProfileScreen />}
         </View>
         <TabBar active={tab} onChange={setTab} />
       </SafeAreaView>

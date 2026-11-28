@@ -1,83 +1,366 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { Brand } from '../components/Decor';
-import ExerciseThumb from '../components/ExerciseThumb';
+import { useState } from 'react';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import BodySheet from '../components/BodySheet';
+import { Avatar, Brand, DumbbellMark } from '../components/Decor';
+import OptionSheet from '../components/OptionSheet';
+import { formatKg, getExercise } from '../data';
+import { Profile, Session, Visibility } from '../journal';
 import { font, makeStyles, radius, ThemeMode, useTheme } from '../theme';
 
-const MODES: { mode: ThemeMode; label: string; icon: 'smartphone' | 'sun' | 'moon' }[] = [
-  { mode: 'system', label: 'System', icon: 'smartphone' },
-  { mode: 'light', label: 'Light', icon: 'sun' },
-  { mode: 'dark', label: 'Dark', icon: 'moon' },
-];
+type Props = {
+  profile: Profile;
+  onProfileChange: (p: Profile) => void;
+  workoutDays: number;
+  since: string;
+  planCount: number;
+  sessions: Session[];
+  onOpenWorkouts: () => void;
+};
 
-// Profile: appearance setting for now; goals, units and records come later.
-export default function ProfileScreen() {
-  const { colors, kicker, card, mode, setMode, scheme } = useTheme();
+type Sheet = 'visibility' | 'units' | 'appearance' | null;
+
+export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts }: Props) {
+  const { colors, card, mode, setMode, scheme } = useTheme();
+  const styles = useStyles();
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [bodyOpen, setBodyOpen] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const flash = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2400);
+  };
+
+  const shareProfile = async () => {
+    try {
+      await Share.share({
+        message: `${profile.name} on GymStreaks — ${workoutDays} days trained since ${since}. ${profile.tagline}. 🔥`,
+      });
+    } catch {
+      flash('Sharing isn’t available here — try it in the phone app.');
+    }
+  };
+
+  // Full history as CSV, sent through the share sheet (save to Files, email it, etc.).
+  const exportData = async () => {
+    const rows = ['date,workout,exercise,set,type,kg,reps'];
+    for (const s of [...sessions].reverse())
+      for (const e of s.exercises) e.sets.forEach((x, i) => rows.push([s.date, s.name, getExercise(e.exId).name, i + 1, x.type, x.kg, x.reps].join(',')));
+    try {
+      await Share.share({ message: rows.join('\n'), title: 'GymStreaks workout history (CSV)' });
+    } catch {
+      flash('Export works through the share sheet in the phone app.');
+    }
+  };
+
+  const soon = (what: string) => () => flash(`${what} is coming soon.`);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Brand size={15} />
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Profile</Text>
+          <Pressable onPress={shareProfile} style={styles.shareBtn}>
+            <Feather name="share-2" size={16} color={colors.text} />
+            <Text style={styles.shareText}>Share</Text>
+          </Pressable>
+        </View>
+
+        {/* Profile card */}
+        <View style={[card, styles.hero]}>
+          <View style={styles.heroTop}>
+            <Avatar size={92} />
+            <View style={{ flex: 1 }}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {profile.name}
+                </Text>
+                <Pressable onPress={soon('Editing your name')} hitSlop={8} accessibilityLabel="Edit name">
+                  <Feather name="edit-2" size={16} color={colors.text2} />
+                </Pressable>
+              </View>
+              <Text style={styles.handle} numberOfLines={1}>
+                @{profile.handle} · {profile.tagline}
+              </Text>
+              <View style={styles.badge}>
+                <MaterialCommunityIcons name="crown-outline" size={14} color={colors.ink} />
+                <Text style={styles.badgeText}>GymStreaks V1 Member</Text>
+              </View>
+            </View>
+          </View>
+          <View style={styles.heroStats}>
+            <View style={styles.heroStat}>
+              <Feather name="calendar" size={20} color={colors.text} />
+              <View>
+                <Text style={styles.heroStatLabel}>Fitness Start Date</Text>
+                <Text style={styles.heroStatValue}>{since}</Text>
+              </View>
+            </View>
+            <View style={styles.vline} />
+            <View style={styles.heroStat}>
+              <Feather name="bar-chart-2" size={20} color={colors.text} />
+              <View>
+                <Text style={styles.heroStatLabel}>Days Trained</Text>
+                <View style={styles.daysPill}>
+                  <Text style={styles.daysText}>{workoutDays} days</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Body measurements */}
+        <View style={styles.sectionHead}>
+          <Text style={styles.section}>Body Measurements</Text>
+          <Pressable onPress={() => setBodyOpen(true)} style={styles.editBtn}>
+            <Feather name="edit-2" size={13} color={colors.text} />
+            <Text style={styles.editText}>Edit</Text>
+          </Pressable>
+        </View>
+        <View style={[card, styles.body]}>
+          <Measure icon="briefcase" label="Weight" value={`${formatKg(profile.weight)} kg`} />
+          <View style={styles.vline} />
+          <Measure icon="maximize-2" label="Height" value={`${profile.height} cm`} />
+          <View style={styles.vline} />
+          <Measure icon="user" label="Gender" value={profile.gender} />
+          <View style={styles.vline} />
+          <Measure icon="gift" label="Age" value={`${profile.age} yrs`} />
+        </View>
+
+        {/* Visibility */}
+        <View style={[card, styles.visibility]}>
+          <Feather name="lock" size={20} color={colors.text} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Profile Visibility</Text>
+            <Text style={styles.rowSub}>Who can see your fitness profile and progress</Text>
+          </View>
+          <Pressable onPress={() => setSheet('visibility')} style={styles.visPill}>
+            <Text style={styles.visText}>{profile.visibility}</Text>
+            <Feather name="chevron-down" size={15} color={colors.ink} />
+          </Pressable>
+        </View>
+
+        {/* Training & Preferences */}
+        <Text style={styles.section}>Training & Preferences</Text>
+        <View style={[card, styles.list]}>
+          <Row icon={<DumbbellMark size={22} />} title="Workout Plans" value={`${planCount} plans`} onPress={onOpenWorkouts} />
+          <Row icon={<Feather name="sliders" size={18} color={colors.text} />} title="Measurement Units" value="Kilograms (kg)" onPress={() => setSheet('units')} />
+          <Row icon={<Feather name="bell" size={18} color={colors.text} />} title="Workout Reminders" value="6:30 PM" onPress={soon('Reminders')} />
+          <Row
+            icon={<Feather name={scheme === 'dark' ? 'moon' : 'sun'} size={18} color={colors.text} />}
+            title="Appearance"
+            value={mode === 'system' ? `System (${scheme})` : mode === 'dark' ? 'Dark' : 'Light'}
+            onPress={() => setSheet('appearance')}
+            last
+          />
+        </View>
+
+        {/* Data & Sharing */}
+        <Text style={styles.section}>Data & Sharing</Text>
+        <View style={[card, styles.list]}>
+          <Row icon={<Feather name="download" size={18} color={colors.text} />} title="Export Workout Data" sub="Your full history as a CSV file" onPress={exportData} />
+          <Row icon={<Feather name="share-2" size={18} color={colors.text} />} title="Share Fitness Profile" sub="A summary of your training and streak" onPress={shareProfile} last />
+        </View>
+
+        {/* Support & Legal */}
+        <Text style={styles.section}>Support & Legal</Text>
+        <View style={[card, styles.list]}>
+          <Row icon={<Feather name="message-square" size={18} color={colors.text} />} title="Feedback & Feature Requests" sub="Suggest improvements or report an issue" onPress={soon('Feedback')} />
+          <Row icon={<Feather name="help-circle" size={18} color={colors.text} />} title="Help & Support" sub="Guides, troubleshooting and FAQs" onPress={soon('Help & Support')} />
+          <Row icon={<Feather name="shield" size={18} color={colors.text} />} title="Privacy & Terms" sub="Data ownership, privacy policy and terms of use" onPress={soon('Privacy & Terms')} last />
+        </View>
+
+        <View style={styles.accountRow}>
+          <Pressable onPress={() => flash('Accounts arrive with the backend.')} style={[styles.accountBtn, styles.logout]}>
+            <Feather name="log-out" size={17} color={colors.text} />
+            <Text style={styles.logoutText}>Log Out</Text>
+          </Pressable>
+          <Pressable onPress={() => flash('Accounts arrive with the backend.')} style={[styles.accountBtn, styles.delete]}>
+            <Feather name="trash-2" size={17} color={colors.danger} />
+            <Text style={styles.deleteText}>Delete Account</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      <OptionSheet<Visibility>
+        visible={sheet === 'visibility'}
+        kicker="PROFILE VISIBILITY"
+        title="Who can see your profile?"
+        selected={profile.visibility}
+        options={[
+          { value: 'Private', label: 'Private', hint: 'Only you', icon: 'lock' },
+          { value: 'Friends', label: 'Friends', hint: 'People you follow back', icon: 'users' },
+          { value: 'Public', label: 'Public', hint: 'Anyone with your link', icon: 'globe' },
+        ]}
+        onSelect={(v) => {
+          onProfileChange({ ...profile, visibility: v });
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet<'kg' | 'lb'>
+        visible={sheet === 'units'}
+        kicker="MEASUREMENT UNITS"
+        title="Weight units"
+        selected="kg"
+        options={[
+          { value: 'kg', label: 'Kilograms (kg)', icon: 'check-circle' },
+          { value: 'lb', label: 'Pounds (lb)', hint: 'Coming soon', icon: 'circle', disabled: true },
+        ]}
+        onSelect={() => setSheet(null)}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet<ThemeMode>
+        visible={sheet === 'appearance'}
+        kicker="APPEARANCE"
+        title="Theme"
+        selected={mode}
+        options={[
+          { value: 'system', label: 'System', hint: `Follow your phone (currently ${scheme})`, icon: 'smartphone' },
+          { value: 'light', label: 'Light', icon: 'sun' },
+          { value: 'dark', label: 'Dark', icon: 'moon' },
+        ]}
+        onSelect={(m) => {
+          setMode(m);
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      {bodyOpen && (
+        <BodySheet
+          profile={profile}
+          onClose={() => setBodyOpen(false)}
+          onSave={(p) => {
+            onProfileChange(p);
+            setBodyOpen(false);
+          }}
+        />
+      )}
+      {!!toast && (
+        <View style={styles.toast}>
+          <Text style={styles.toastText}>{toast}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Measure({ icon, label, value }: { icon: keyof typeof Feather.glyphMap; label: string; value: string }) {
+  const { colors } = useTheme();
   const styles = useStyles();
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Brand size={15} />
-      <Text style={styles.title}>Profile</Text>
-
-      <View style={[card, styles.section]}>
-        <Text style={kicker}>APPEARANCE</Text>
-        <Text style={styles.sectionTitle}>Theme</Text>
-        <Text style={styles.sub}>
-          {mode === 'system' ? `Following your phone (currently ${scheme}).` : `Always ${mode}.`}
-        </Text>
-        <View style={styles.segment}>
-          {MODES.map((m) => {
-            const on = mode === m.mode;
-            return (
-              <Pressable
-                key={m.mode}
-                onPress={() => setMode(m.mode)}
-                style={[styles.option, on && styles.optionOn]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-              >
-                <Feather name={m.icon} size={18} color={on ? colors.ink : colors.text} />
-                <Text style={[styles.optionText, on && styles.optionTextOn]}>{m.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+    <View style={styles.measure}>
+      <View style={styles.measureHead}>
+        <Feather name={icon} size={14} color={colors.text2} />
+        <Text style={styles.measureLabel}>{label}</Text>
       </View>
+      <Text style={styles.measureValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  );
+}
 
-      <View style={[card, styles.soon]}>
-        <View style={styles.thumbs}>
-          {['pull-up', 'ohp', 'barbell-curl'].map((id) => (
-            <ExerciseThumb key={id} exId={id} size={44} width={62} radius={10} />
-          ))}
-        </View>
-        <Text style={kicker}>COMING SOON</Text>
-        <Text style={styles.soonText}>Your goals, units and personal records will live here.</Text>
+function Row({ icon, title, sub, value, onPress, last }: { icon: React.ReactNode; title: string; sub?: string; value?: string; onPress: () => void; last?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && { opacity: 0.7 }]}>
+      <View style={styles.rowIcon}>{icon}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {!!sub && <Text style={styles.rowSub}>{sub}</Text>}
       </View>
-    </ScrollView>
+      {!!value && <Text style={styles.rowValue}>{value}</Text>}
+      <Feather name="chevron-right" size={18} color={colors.text3} />
+    </Pressable>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 14 },
-  title: { fontFamily: font.black, fontSize: 34, color: colors.text, marginTop: 6, letterSpacing: -1.2 },
-  section: { padding: 16 },
-  sectionTitle: { fontFamily: font.extrabold, fontSize: 18, color: colors.text, marginTop: 4 },
-  sub: { fontFamily: font.regular, fontSize: 13, color: colors.text2, marginTop: 2 },
-  segment: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  option: {
-    flex: 1,
+  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  shareText: { fontFamily: font.bold, fontSize: 14.5, color: colors.text },
+
+  hero: { padding: 14, gap: 14, backgroundColor: colors.limeSoft, borderColor: colors.limeBorder },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { fontFamily: font.black, fontSize: 26, color: colors.text, letterSpacing: -0.6, flexShrink: 1 },
+  handle: { fontFamily: font.medium, fontSize: 13, color: colors.text2, marginTop: 2 },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.lime,
+  },
+  badgeText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  heroStats: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroStatLabel: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
+  heroStatValue: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, marginTop: 2 },
+  daysPill: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.lime },
+  daysText: { fontFamily: font.extrabold, fontSize: 15, color: colors.ink },
+  vline: { width: 1, alignSelf: 'stretch', backgroundColor: colors.line, marginHorizontal: 8 },
+
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  section: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, letterSpacing: -0.4, marginTop: 4 },
+  editBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 14,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.bg,
   },
-  optionOn: { backgroundColor: colors.lime, borderColor: colors.lime },
-  optionText: { fontFamily: font.semibold, fontSize: 13.5, color: colors.text },
-  optionTextOn: { fontFamily: font.bold, color: colors.ink },
-  soon: { padding: 16, gap: 6, alignItems: 'flex-start' },
-  thumbs: { flexDirection: 'row', gap: 8, marginBottom: 6 },
-  soonText: { fontFamily: font.medium, fontSize: 14, color: colors.text, lineHeight: 20 },
+  editText: { fontFamily: font.bold, fontSize: 13.5, color: colors.text },
+
+  body: { flexDirection: 'row', padding: 12 },
+  measure: { flex: 1, gap: 4 },
+  measureHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  measureLabel: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
+  measureValue: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
+
+  visibility: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  visPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.lime },
+  visText: { fontFamily: font.bold, fontSize: 13.5, color: colors.ink },
+
+  list: { paddingHorizontal: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.soft },
+  rowIcon: { width: 28, alignItems: 'center' },
+  rowTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  rowSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 1 },
+  rowValue: { fontFamily: font.medium, fontSize: 13, color: colors.text2 },
+
+  accountRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  accountBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, borderRadius: radius.pill, borderWidth: 1 },
+  logout: { backgroundColor: colors.card, borderColor: colors.line },
+  logoutText: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  delete: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerSoft },
+  deleteText: { fontFamily: font.bold, fontSize: 15, color: colors.danger },
+
+  toast: { position: 'absolute', left: 24, right: 24, bottom: 16, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 16 },
+  toastText: { fontFamily: font.semibold, fontSize: 13.5, color: colors.onPrimary, textAlign: 'center' },
 }));

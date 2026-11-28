@@ -107,14 +107,16 @@ export const radius = {
   pill: 999,
 };
 
-// Inter Tight, loaded in App.tsx. Use these instead of fontWeight so every platform shows the real weight.
+// Fonts (loaded in App.tsx). Use these instead of fontWeight so every platform shows the real weight.
+//   Bricolage Grotesque — characterful display face for headings, numbers, buttons and tags.
+//   DM Sans — clean text face for body copy and small labels.
 export const font = {
-  regular: 'InterTight_400Regular',
-  medium: 'InterTight_500Medium',
-  semibold: 'InterTight_600SemiBold',
-  bold: 'InterTight_700Bold',
-  extrabold: 'InterTight_800ExtraBold',
-  black: 'InterTight_900Black',
+  regular: 'DMSans_400Regular',
+  medium: 'DMSans_500Medium',
+  semibold: 'DMSans_600SemiBold',
+  bold: 'BricolageGrotesque_700Bold',
+  extrabold: 'BricolageGrotesque_800ExtraBold',
+  black: 'BricolageGrotesque_800ExtraBold',
 };
 
 export type Scheme = 'light' | 'dark';

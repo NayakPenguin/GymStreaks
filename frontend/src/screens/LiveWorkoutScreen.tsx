@@ -135,14 +135,15 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
     setSetTimer({ setId, startedAt: now });
   };
 
-  // Done: tick the set, save how long it took (if its timer ran) and start the shared rest timer.
+  // Done: tick the set and save how long it took (if its timer ran). The rest timer starts by itself only if
+  // "Auto rest timer" is on for this workout — otherwise use the floating rest button.
   const completeSet = (ex: LiveExercise, setId: string) => {
     const timed = setTimer?.setId === setId;
     updateSet(ex.id, setId, { done: true, duration: timed ? Math.max(1, Math.round((now - setTimer.startedAt) / 1000)) : undefined });
     if (timed) setSetTimer(null);
     const left = allSets.filter((x) => !x.done && x.id !== setId).length;
-    if (left > 0) startRest(ex);
-    else applyRest(null);
+    if (workout.autoRest && left > 0) startRest(ex);
+    else if (left === 0) applyRest(null);
   };
 
   const undoSet = (ex: LiveExercise, setId: string) => updateSet(ex.id, setId, { done: false, duration: undefined });
@@ -226,15 +227,16 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
                     <Text style={styles.exMeta}>
                       {info.muscle} · {ex.sets.filter((s) => s.type !== 'warmup').length} working sets
                     </Text>
+                    <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
+                      <Feather name="info" size={13} color={colors.ink} />
+                      <Text style={styles.howToText}>How to do it</Text>
+                    </Pressable>
                   </View>
                   {exDone && (
                     <View style={styles.exDone}>
                       <Feather name="check" size={13} color={colors.ink} />
                     </View>
                   )}
-                  <Pressable onPress={() => setInfoId(ex.exId)} style={styles.infoBtn} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-                    <Feather name="info" size={17} color={colors.text} />
-                  </Pressable>
                 </View>
 
                 <View style={styles.tableHead}>
@@ -322,15 +324,20 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
           <Text style={styles.tip}>Tap a set’s badge to change it to Warm-up, Normal or Drop set.</Text>
         </ScrollView>
 
-        {/* Floating button: one rest time for the whole workout */}
-        <Pressable
-          onPress={() => setRestSheet(true)}
-          style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.96 }] }]}
-          accessibilityLabel="Change rest time between sets"
-        >
-          <Feather name="clock" size={16} color={colors.onPrimary} />
-          <Text style={styles.fabText}>{restSecs > 0 ? `Rest ${formatClock(restSecs)}` : 'Rest off'}</Text>
-        </Pressable>
+        {/* Floating rest timer: tap to start a rest now; the small button changes the rest time */}
+        <View style={styles.fabWrap}>
+          <Pressable onPress={() => setRestSheet(true)} style={styles.fabMini} accessibilityLabel="Change rest time">
+            <Feather name="sliders" size={16} color={colors.text} />
+          </Pressable>
+          <Pressable
+            onPress={() => (restSecs > 0 ? startRest(null) : setRestSheet(true))}
+            style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.96 }] }]}
+            accessibilityLabel="Start rest timer"
+          >
+            <Feather name={restSecs > 0 ? 'play' : 'clock'} size={15} color={colors.onPrimary} />
+            <Text style={styles.fabText}>{restSecs > 0 ? `Rest ${formatClock(restSecs)}` : 'Set rest'}</Text>
+          </Pressable>
+        </View>
         </View>
 
         <SafeAreaView edges={['bottom']} style={styles.footer}>
@@ -533,10 +540,23 @@ const useStyles = makeStyles((colors, { card }) => ({
   runPill: { width: 62, height: 42, borderRadius: 14, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
   runTime: { fontFamily: font.black, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
   runDone: { fontFamily: font.extrabold, fontSize: 9, letterSpacing: 1, color: colors.ink, marginTop: -1 },
+  fabWrap: { position: 'absolute', right: 16, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fabMini: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
   fab: {
-    position: 'absolute',
-    right: 16,
-    bottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
@@ -551,6 +571,8 @@ const useStyles = makeStyles((colors, { card }) => ({
     elevation: 6,
   },
   fabText: { fontFamily: font.bold, fontSize: 14, color: colors.onPrimary },
+  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
+  howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   infoBtn: {
     width: 34,
     height: 34,

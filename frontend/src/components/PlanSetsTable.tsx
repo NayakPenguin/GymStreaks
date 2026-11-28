@@ -4,7 +4,6 @@ import { Feather } from '@expo/vector-icons';
 import { newSet, PlanSet, SetType, setLabels } from '../data';
 import { font, makeStyles, useTheme } from '../theme';
 import SetTypeBadge from './SetTypeBadge';
-import SetStepper, { STEPPER_WIDTH } from './SetStepper';
 import SetTypeSheet from './SetTypeSheet';
 
 type Props = {
@@ -13,7 +12,7 @@ type Props = {
   onChange: (sets: PlanSet[]) => void;
 };
 
-// Editable list of planned sets: type badge, kg, reps, remove — plus + Set / Warm-up / Drop buttons.
+// Planned sets by type only (Normal / Warm-up / Drop) — weights and reps are entered during the live workout.
 export default function PlanSetsTable({ exId, sets, onChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -31,22 +30,14 @@ export default function PlanSetsTable({ exId, sets, onChange }: Props) {
 
   return (
     <View>
-      <View style={styles.head}>
-        <Text style={[styles.th, styles.colSet]}>SET</Text>
-        <View style={{ flex: 1 }} />
-        <Text style={[styles.th, styles.colStep]}>KG</Text>
-        <Text style={[styles.th, styles.colStep]}>REPS</Text>
-        <View style={styles.colX} />
-      </View>
-
       {sets.map((s, i) => (
         <View key={s.id} style={[styles.row, s.type === 'warmup' && styles.rowWarm, s.type === 'drop' && styles.rowDrop]}>
           <View style={styles.colSet}>
             <SetTypeBadge type={s.type} label={labels[i]} onPress={() => setTypeTarget(s.id)} />
           </View>
-          <View style={{ flex: 1 }} />
-          <SetStepper value={s.kg} onChange={(kg) => update(s.id, { kg })} step={2.5} decimals label="weight in kg" />
-          <SetStepper value={s.reps} onChange={(reps) => update(s.id, { reps })} step={1} label="reps" max={100} />
+          <Pressable onPress={() => setTypeTarget(s.id)} style={{ flex: 1 }} accessibilityLabel="Change set type">
+            <Text style={styles.setName}>{s.type === 'warmup' ? 'Warm-up set' : s.type === 'drop' ? 'Drop set' : `Working set ${labels[i]}`}</Text>
+          </Pressable>
           <Pressable onPress={() => remove(s.id)} hitSlop={8} style={[styles.remove, styles.colX]} accessibilityLabel="Remove set">
             <Feather name="x" size={15} color={colors.text3} />
           </Pressable>
@@ -92,7 +83,7 @@ const useStyles = makeStyles((colors) => ({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, marginBottom: 6 },
   th: { fontFamily: font.bold, fontSize: 10.5, letterSpacing: 0.8, color: colors.text3 },
   colSet: { width: 34 },
-  colStep: { width: STEPPER_WIDTH, textAlign: 'center' },
+  setName: { fontFamily: font.semibold, fontSize: 14, color: colors.text },
   colX: { width: 24 },
   row: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 // Small hand-drawn style graphics: flame mascot, dumbbell logo, sparklines, doodle strokes.
 import { Text, View } from 'react-native';
-import Svg, { Ellipse, Line, Path, Polyline, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { font, makeStyles, useTheme } from '../theme';
 
 // Lime flame with a smiley face and doodle sparks — one self-contained drawing, no overlapping views.
@@ -41,6 +41,30 @@ export function DumbbellMark({ size = 26, color: colorProp }: { size?: number; c
       <Line x1={8} y1={12.5} x2={32} y2={12.5} stroke={color} strokeWidth={3} strokeLinecap="round" />
       <Rect x={3} y={4} width={7} height={17} rx={2.5} fill={colors.lime} stroke={color} strokeWidth={2.6} />
       <Rect x={30} y={4} width={7} height={17} rx={2.5} fill={colors.lime} stroke={color} strokeWidth={2.6} />
+    </Svg>
+  );
+}
+
+// Doodle avatar: friendly face on a lime tile (placeholder until profile photos exist).
+export function Avatar({ size = 96 }: { size?: number }) {
+  const { colors } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Rect x={0} y={0} width={100} height={100} rx={22} fill={colors.lime} />
+      {/* shirt */}
+      <Path d="M18 100 C20 80 34 72 50 72 C66 72 80 80 82 100 Z" fill={colors.ink} />
+      {/* neck + face */}
+      <Rect x={43} y={60} width={14} height={14} rx={5} fill="#F6D7BE" stroke={colors.ink} strokeWidth={2.5} />
+      <Ellipse cx={50} cy={46} rx={19} ry={21} fill="#F6D7BE" stroke={colors.ink} strokeWidth={3} />
+      {/* hair */}
+      <Path d="M30 44 C28 26 40 18 52 19 C64 19 73 27 70 42 C66 34 58 31 50 34 C43 36 36 37 30 44 Z" fill={colors.ink} />
+      {/* face */}
+      <Circle cx={43} cy={48} r={2.4} fill={colors.ink} />
+      <Circle cx={58} cy={48} r={2.4} fill={colors.ink} />
+      <Path d="M43 56 Q50.5 62 58 56" stroke={colors.ink} strokeWidth={2.8} strokeLinecap="round" fill="none" />
+      {/* sparks */}
+      <Line x1={82} y1={22} x2={88} y2={14} stroke={colors.ink} strokeWidth={3} strokeLinecap="round" />
+      <Line x1={84} y1={32} x2={93} y2={30} stroke={colors.ink} strokeWidth={3} strokeLinecap="round" />
     </Svg>
   );
 }

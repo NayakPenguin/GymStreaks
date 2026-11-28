@@ -6,6 +6,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Switch,
   StyleSheet,
   Text,
   TextInput,
@@ -17,7 +18,9 @@ import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseModal from '../components/ExerciseModal';
 import ExerciseThumb from '../components/ExerciseThumb';
 import PlanSetsTable from '../components/PlanSetsTable';
-import { countSets, estimateMinutes, getExercise, PlanExercise, uid, Workout } from '../data';
+import RestTimeSheet from '../components/RestTimeSheet';
+import { useToast } from '../components/Toast';
+import { countSets, estimateMinutes, formatClock, getExercise, PlanExercise, uid, Workout } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = {
@@ -26,6 +29,8 @@ type Props = {
   onChange: (w: Workout) => void;
   onBack: () => void;
   onStart: () => void;
+  restSecs: number; // shared rest time (used when the auto rest timer is on)
+  onRestChange: (secs: number) => void;
 };
 
 // While dragging, every exercise folds into a compact row of this height.
@@ -33,10 +38,12 @@ const ROW = 72;
 const GAP = 12;
 const STEP = ROW + GAP;
 
-export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart }: Props) {
+export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, restSecs, onRestChange }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [adding, setAdding] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
+  const toast = useToast();
   const [infoId, setInfoId] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [dragY] = useState(() => new Animated.Value(0));
@@ -51,7 +58,17 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   const updateExercise = (planId: string, patch: Partial<PlanExercise>) =>
     onChange({ ...workout, exercises: workout.exercises.map((e) => (e.id === planId ? { ...e, ...patch } : e)) });
 
-  const removeExercise = (planId: string) => onChange({ ...workout, exercises: workout.exercises.filter((e) => e.id !== planId) });
+  const removeExercise = (planId: string) => {
+    const before = workout;
+    const ex = workout.exercises.find((e) => e.id === planId);
+    onChange({ ...workout, exercises: workout.exercises.filter((e) => e.id !== planId) });
+    if (ex) toast.show(`${getExercise(ex.exId).name} removed`, { icon: 'trash-2', undo: () => onChange(before) });
+  };
+
+  const toggleAutoRest = (on: boolean) => {
+    onChange({ ...workout, autoRest: on });
+    toast.show(on ? `Auto rest timer on · ${formatClock(restSecs)} after every set` : 'Auto rest timer off', { icon: 'clock' });
+  };
 
   const measure = () => wrapRef.current?.measureInWindow((_x, y) => (geo.current.pageY = y));
 
@@ -86,6 +103,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
       const [moved] = list.splice(d.from, 1);
       list.splice(d.to, 0, moved);
       onChange({ ...workout, exercises: list });
+      toast.show(`Order saved · ${getExercise(moved.exId).name} is now #${d.to + 1}`, { icon: 'move' });
     }
   };
 
@@ -151,10 +169,34 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.addTitle}>Add exercise</Text>
-                <Text style={styles.addSub}>Search the library, then set each set’s weight</Text>
+                <Text style={styles.addSub}>Search the library and choose its sets</Text>
               </View>
               <Feather name="search" size={18} color={colors.text2} />
             </Pressable>
+
+            {/* Auto rest timer — optional for this workout */}
+            <View style={[card, styles.restRow]}>
+              <View style={styles.restIcon}>
+                <Feather name="clock" size={18} color={colors.text} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.restTitle}>Auto rest timer</Text>
+                <Pressable onPress={() => setRestOpen(true)} hitSlop={6}>
+                  <Text style={styles.restSub}>
+                    {workout.autoRest ? 'Starts after every set · ' : 'Off — start rest yourself with the timer button · '}
+                    <Text style={styles.restLink}>{formatClock(restSecs)}</Text>
+                  </Text>
+                </Pressable>
+              </View>
+              <Switch
+                value={!!workout.autoRest}
+                onValueChange={toggleAutoRest}
+                trackColor={{ false: colors.line, true: colors.lime }}
+                thumbColor="#FFFFFF"
+                {...({ activeThumbColor: '#FFFFFF' } as object)} // web: keep the knob white when on
+                accessibilityLabel="Auto rest timer"
+              />
+            </View>
 
             {/* How to reorder */}
             {count > 1 && (
@@ -192,12 +234,15 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                         <Text style={styles.exMeta}>
                           {compact ? `${ex.sets.length} sets` : `${info.muscle} · ${info.equipment}`}
                         </Text>
+                        {!compact && (
+                          <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
+                            <Feather name="info" size={13} color={colors.ink} />
+                            <Text style={styles.howToText}>How to do it</Text>
+                          </Pressable>
+                        )}
                       </View>
                       {!compact && (
                         <>
-                          <Pressable onPress={() => setInfoId(ex.exId)} style={styles.info} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-                            <Feather name="info" size={16} color={colors.text} />
-                          </Pressable>
                           <Pressable onPress={() => removeExercise(ex.id)} style={styles.trash} hitSlop={6} accessibilityLabel="Remove exercise">
                             <Feather name="trash-2" size={16} color={colors.danger} />
                           </Pressable>
@@ -227,6 +272,14 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
         </SafeAreaView>
       </KeyboardAvoidingView>
 
+      <RestTimeSheet
+        visible={restOpen}
+        title="Rest between sets"
+        value={restSecs}
+        onChange={onRestChange}
+        onClose={() => setRestOpen(false)}
+      />
+
       {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
 
       {adding && (
@@ -237,9 +290,11 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
           onSave={(exId, sets) => {
             onChange({ ...workout, exercises: [...workout.exercises, { id: uid(), exId, sets }] });
             setAdding(false);
+            toast.show(`${getExercise(exId).name} added · ${sets.length} sets`, { icon: 'plus-circle' });
           }}
         />
       )}
+      {toast.view}
     </SafeAreaView>
   );
 }
@@ -342,6 +397,13 @@ const useStyles = makeStyles((colors, { kicker }) => ({
   exHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   exName: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, letterSpacing: -0.3 },
   exMeta: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 2 },
+  restRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  restIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  restTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
+  restSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 2 },
+  restLink: { fontFamily: font.bold, color: colors.text, textDecorationLine: 'underline' },
+  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
+  howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   info: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   trash: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
   handle: {

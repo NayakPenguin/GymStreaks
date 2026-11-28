@@ -1,0 +1,427 @@
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import BodySheet from '../components/BodySheet';
+import { Brand, DumbbellMark } from '../components/Decor';
+import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
+import ExerciseThumb from '../components/ExerciseThumb';
+import LineChart from '../components/LineChart';
+import { formatKg, getExercise } from '../data';
+import {
+  dayLabel,
+  deltaVsPrevious,
+  e1rm,
+  exerciseHistory,
+  journalExercises,
+  longLabel,
+  Profile,
+  SCORE_LIFTS,
+  Session,
+  sessionVolume,
+  setsSummary,
+  shortLabel,
+  strengthSeries,
+} from '../journal';
+import { font, makeStyles, radius, useTheme } from '../theme';
+
+type Props = { sessions: Session[]; profile: Profile; onProfileChange: (p: Profile) => void };
+
+export default function JournalScreen({ sessions, profile, onProfileChange }: Props) {
+  const [view, setView] = useState<'daily' | 'exercise'>('daily');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [bodyOpen, setBodyOpen] = useState(false);
+
+  if (selected) return <ExerciseDetail exId={selected} sessions={sessions} onBack={() => setSelected(null)} />;
+
+  return (
+    <>
+      <JournalHome sessions={sessions} profile={profile} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} />
+      {bodyOpen && (
+        <BodySheet
+          profile={profile}
+          onClose={() => setBodyOpen(false)}
+          onSave={(p) => {
+            onProfileChange(p);
+            setBodyOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function JournalHome(props: {
+  sessions: Session[];
+  profile: Profile;
+  view: 'daily' | 'exercise';
+  setView: (v: 'daily' | 'exercise') => void;
+  onOpen: (exId: string) => void;
+  onEditBody: () => void;
+}) {
+  const { sessions, profile, view, setView, onOpen, onEditBody } = props;
+  const { colors, card, kicker } = useTheme();
+  const styles = useStyles();
+  const [showInfo, setShowInfo] = useState(false);
+  const [limit, setLimit] = useState(8);
+
+  const series = useMemo(() => strengthSeries(sessions, profile.weight), [sessions, profile.weight]);
+  const score = series.length ? series[series.length - 1].value : 0;
+  const gain = series.length > 1 ? score - series[0].value : 0;
+  const exercises = useMemo(() => journalExercises(sessions), [sessions]);
+
+  const share = async () => {
+    try {
+      await Share.share({
+        message: `My GymStreaks Strength Score is ${score}/100 (${gain >= 0 ? '+' : ''}${gain} pts since I started) across ${sessions.length} logged workouts. 💪`,
+      });
+    } catch {
+      // sharing not available (e.g. some browsers)
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <Brand size={15} />
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>Journal</Text>
+        <Pressable onPress={share} style={styles.circleBtn} accessibilityLabel="Share your progress">
+          <Feather name="share" size={18} color={colors.text} />
+        </Pressable>
+      </View>
+
+      {/* Strength score */}
+      <View style={[card, styles.scoreCard]}>
+        <View style={styles.scoreHead}>
+          <Pressable onPress={() => setShowInfo((v) => !v)} style={styles.scoreLabelRow} hitSlop={6}>
+            <Text style={styles.scoreLabel}>Strength Score</Text>
+            <Feather name="info" size={15} color={colors.text2} />
+          </Pressable>
+          <View style={{ alignItems: 'flex-end' }}>
+            <View style={styles.gainChip}>
+              <Feather name={gain >= 0 ? 'trending-up' : 'trending-down'} size={13} color={colors.ink} />
+              <Text style={styles.gainText}>
+                {gain >= 0 ? '+' : ''}
+                {gain} pts
+              </Text>
+            </View>
+            <Text style={styles.gainSub}>vs start</Text>
+          </View>
+        </View>
+        <View style={styles.scoreRow}>
+          <Text style={styles.score}>{score}</Text>
+          <Text style={styles.scoreOf}>/100</Text>
+        </View>
+        {showInfo && (
+          <Text style={styles.info}>
+            Your estimated 1-rep max on bench press, squat, deadlift and overhead press, compared with strong-lifter levels for your
+            bodyweight ({Object.values(SCORE_LIFTS).join('× / ')}× bodyweight). 100 means you’ve reached all four.
+          </Text>
+        )}
+        {series.length > 0 && <LineChart data={series} height={150} min={Math.max(0, Math.floor((Math.min(...series.map((p) => p.value)) - 3) / 10) * 10)} max={100} />}
+        <View style={styles.bodyRow}>
+          <Feather name="user" size={16} color={colors.text2} />
+          <Text style={styles.bodyText}>
+            {formatKg(profile.weight)} kg · {profile.height} cm · {profile.gender}
+          </Text>
+          <View style={styles.currentTag}>
+            <Text style={styles.currentText}>Current</Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={onEditBody} style={styles.editBtn} hitSlop={6}>
+            <Feather name="edit-2" size={13} color={colors.text} />
+            <Text style={styles.editText}>Edit</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* View switch */}
+      <View style={styles.segment}>
+        {(['daily', 'exercise'] as const).map((v) => {
+          const on = view === v;
+          return (
+            <Pressable key={v} onPress={() => setView(v)} style={[styles.segBtn, on && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+              {v === 'daily' ? (
+                <Feather name="bar-chart-2" size={16} color={on ? colors.ink : colors.text2} />
+              ) : (
+                <DumbbellMark size={22} color={on ? colors.ink : colors.text2} />
+              )}
+              <Text style={[styles.segText, on && styles.segTextOn]}>{v === 'daily' ? 'Daily View' : 'Exercise View'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {view === 'daily' ? (
+        <>
+          {sessions.slice(0, limit).map((s, idx) => (
+            <View key={s.id} style={styles.day}>
+              <View style={styles.dayHead}>
+                <Text style={styles.dayTitle}>{dayLabel(s.date)}</Text>
+                <View style={styles.dayBody}>
+                  <Feather name="briefcase" size={11} color={colors.text3} />
+                  <Text style={styles.dayBodyText}>{formatKg(s.bodyweight)} kg</Text>
+                  <Feather name="maximize-2" size={11} color={colors.text3} />
+                  <Text style={styles.dayBodyText}>{s.height} cm</Text>
+                </View>
+              </View>
+              <View style={styles.dayMeta}>
+                <View style={styles.workoutTag}>
+                  <Text style={styles.workoutTagText}>{s.name}</Text>
+                </View>
+                <Text style={styles.dayMetaText}>
+                  · {s.exercises.length} {s.exercises.length === 1 ? 'exercise' : 'exercises'} · {s.minutes} min · {sessionVolume(s).toLocaleString()} kg
+                </Text>
+              </View>
+              <View style={styles.exList}>
+                {s.exercises.map((e) => {
+                  const d = deltaVsPrevious(sessions, idx, e.exId);
+                  return (
+                    <Pressable key={e.exId} onPress={() => onOpen(e.exId)} style={styles.exRow}>
+                      <Text style={styles.exName} numberOfLines={1}>
+                        {getExercise(e.exId).name}
+                      </Text>
+                      <Text style={styles.exSets}>{setsSummary(e)}</Text>
+                      <View style={styles.delta}>
+                        {d ? (
+                          <>
+                            <Feather name={d.up ? 'trending-up' : 'trending-down'} size={12} color={d.up ? colors.limeDark : colors.danger} />
+                            <Text style={[styles.deltaText, { color: d.up ? colors.limeDark : colors.danger }]}>{d.text}</Text>
+                          </>
+                        ) : (
+                          <Text style={styles.deltaNone}>—</Text>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+          {limit < sessions.length && (
+            <Pressable onPress={() => setLimit((l) => l + 8)} style={styles.more}>
+              <Text style={styles.moreText}>Show older workouts</Text>
+              <Feather name="chevron-down" size={16} color={colors.text} />
+            </Pressable>
+          )}
+          {sessions.length === 0 && <Text style={styles.empty}>Finish a workout and it will show up here.</Text>}
+        </>
+      ) : (
+        <>
+          <Text style={styles.section}>Exercises</Text>
+          <View style={{ gap: 8 }}>
+            {exercises.map((exId) => {
+              const hist = exerciseHistory(sessions, exId);
+              const last = hist[hist.length - 1];
+              return (
+                <Pressable key={exId} onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
+                  <ExerciseThumb exId={exId} size={40} width={56} radius={10} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.exItemName} numberOfLines={1}>
+                      {getExercise(exId).name}
+                    </Text>
+                    <Text style={styles.exItemMeta}>
+                      {hist.length} sessions · last {last ? shortLabel(last.date) : '—'}
+                    </Text>
+                  </View>
+                  <Text style={styles.exItemKg}>{last && last.kg > 0 ? `${formatKg(last.kg)} kg` : 'BW'}</Text>
+                  <Feather name="chevron-right" size={18} color={colors.text3} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
+      <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} WORKOUTS LOGGED</Text>
+    </ScrollView>
+  );
+}
+
+function ExerciseDetail({ exId, sessions, onBack }: { exId: string; sessions: Session[]; onBack: () => void }) {
+  const { colors, card } = useTheme();
+  const styles = useStyles();
+  const [infoOpen, setInfoOpen] = useState(false);
+  const info = getExercise(exId);
+  const hist = useMemo(() => exerciseHistory(sessions, exId), [sessions, exId]);
+  const maxKg = Math.max(0, ...hist.map((h) => h.kg));
+  const best1rm = Math.max(0, ...hist.map((h) => h.e1rm));
+  const first = hist[0];
+  const last = hist[hist.length - 1];
+  const progress = first && last && first.kg > 0 ? Math.round(((last.kg - first.kg) / first.kg) * 100) : null;
+  const chart = hist.map((h) => ({ label: shortLabel(h.date), value: h.kg > 0 ? h.kg : h.reps }));
+
+  const share = async () => {
+    try {
+      await Share.share({
+        message: `${info.name} on GymStreaks: best ${formatKg(maxKg)} kg, est. 1RM ≈ ${Math.round(best1rm)} kg${progress !== null ? `, ${progress >= 0 ? '+' : ''}${progress}% since I started` : ''}.`,
+      });
+    } catch {
+      // sharing not available
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <View style={styles.titleRow}>
+        <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel="Back to journal">
+          <Feather name="chevron-left" size={22} color={colors.text} />
+        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable onPress={share} style={styles.circleBtn} accessibilityLabel="Share">
+            <Feather name="share" size={18} color={colors.text} />
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.detailTitle}>
+        <ExerciseThumb exId={exId} size={46} width={64} radius={12} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.detailName} numberOfLines={2}>
+            {info.name}
+          </Text>
+          <Pressable onPress={() => setInfoOpen(true)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
+            <Feather name="info" size={13} color={colors.ink} />
+            <Text style={styles.howToText}>How to do it</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.tiles}>
+        <Tile label="Max Weight" value={maxKg > 0 ? formatKg(maxKg) : '—'} unit={maxKg > 0 ? 'kg' : ''} />
+        <Tile label="Est. 1RM" value={best1rm > 0 ? `≈ ${Math.round(best1rm)}` : '—'} unit={best1rm > 0 ? 'kg' : ''} />
+        <Tile
+          label="Progress"
+          value={progress === null ? '—' : `${progress >= 0 ? '+' : ''}${progress}%`}
+          color={progress !== null && progress >= 0 ? colors.limeDark : undefined}
+          icon={progress !== null}
+        />
+      </View>
+
+      {chart.length > 1 && (
+        <View style={[card, { padding: 14 }]}>
+          <Text style={styles.chartLabel}>{maxKg > 0 ? 'Top set (kg)' : 'Reps'}</Text>
+          <LineChart data={chart} height={170} />
+        </View>
+      )}
+
+      <Text style={styles.section}>Workout History</Text>
+      <View style={{ gap: 8 }}>
+        {[...hist].reverse().map((h) => (
+          <View key={h.date} style={[card, styles.histRow]}>
+            <View style={styles.histIcon}>
+              <Feather name="calendar" size={16} color={colors.text} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.histDate}>{longLabel(h.date)}</Text>
+              <Text style={styles.histMeta}>
+                {h.sets} sets × {h.reps} reps
+              </Text>
+            </View>
+            <Text style={styles.histKg}>{h.kg > 0 ? `${formatKg(h.kg)} kg` : 'BW'}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.footnote}>Est. 1RM uses the Epley formula: weight × (1 + reps ÷ 30), from your heaviest set (e.g. {formatKg(last?.kg ?? 0)} kg × {last?.reps ?? 0} ≈ {Math.round(e1rm(last?.kg ?? 0, last?.reps ?? 0))} kg).</Text>
+      {infoOpen && <ExerciseInfoSheet exId={exId} onClose={() => setInfoOpen(false)} />}
+    </ScrollView>
+  );
+}
+
+function Tile({ label, value, unit, color, icon }: { label: string; value: string; unit?: string; color?: string; icon?: boolean }) {
+  const { card, colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <View style={[card, styles.tile]}>
+      <Text style={styles.tileLabel}>{label}</Text>
+      <View style={styles.tileRow}>
+        {icon && <Feather name="trending-up" size={16} color={color ?? colors.text} />}
+        <Text style={[styles.tileValue, color ? { color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+        {!!unit && <Text style={styles.tileUnit}>{unit}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
+  circleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  scoreCard: { padding: 16, gap: 6 },
+  scoreHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  scoreLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scoreLabel: { fontFamily: font.bold, fontSize: 16, color: colors.text },
+  gainChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
+  gainText: { fontFamily: font.bold, fontSize: 12.5, color: colors.ink },
+  gainSub: { fontFamily: font.medium, fontSize: 11.5, color: colors.text2, marginTop: 3 },
+  scoreRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: -16 },
+  score: { fontFamily: font.black, fontSize: 56, color: colors.text, letterSpacing: -2, lineHeight: 60 },
+  scoreOf: { fontFamily: font.bold, fontSize: 20, color: colors.text2, marginLeft: 4, marginBottom: 8 },
+  info: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, lineHeight: 18, backgroundColor: colors.bg, padding: 10, borderRadius: radius.md },
+  bodyRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.soft },
+  bodyText: { fontFamily: font.semibold, fontSize: 13.5, color: colors.text },
+  currentTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.lavenderSoft, borderWidth: 1, borderColor: colors.lavender },
+  currentText: { fontFamily: font.semibold, fontSize: 11.5, color: colors.text },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 4 },
+  editText: { fontFamily: font.bold, fontSize: 13.5, color: colors.text },
+
+  segment: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.pill, backgroundColor: colors.soft },
+  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: radius.pill },
+  segOn: { backgroundColor: colors.lime },
+  segText: { fontFamily: font.semibold, fontSize: 14, color: colors.text2 },
+  segTextOn: { fontFamily: font.bold, color: colors.ink },
+
+  day: { gap: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dayTitle: { fontFamily: font.extrabold, fontSize: 21, color: colors.text, letterSpacing: -0.4 },
+  dayBody: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dayBodyText: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginRight: 6 },
+  dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  workoutTag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.lime },
+  workoutTagText: { fontFamily: font.bold, fontSize: 12.5, color: colors.ink },
+  dayMetaText: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2 },
+  exList: { borderLeftWidth: 3, borderLeftColor: colors.lime, paddingLeft: 12, marginLeft: 4, gap: 2 },
+  exRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 8 },
+  exName: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: colors.text },
+  exSets: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, width: 104 },
+  delta: { flexDirection: 'row', alignItems: 'center', gap: 3, width: 74, justifyContent: 'flex-end' },
+  deltaText: { fontFamily: font.bold, fontSize: 12.5 },
+  deltaNone: { fontFamily: font.medium, fontSize: 13, color: colors.text3 },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  moreText: { fontFamily: font.bold, fontSize: 14, color: colors.text },
+  empty: { fontFamily: font.medium, fontSize: 14, color: colors.text2, textAlign: 'center', paddingVertical: 20 },
+
+  section: { fontFamily: font.extrabold, fontSize: 21, color: colors.text, letterSpacing: -0.4, marginTop: 4 },
+  exItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18 },
+  exItemName: { fontFamily: font.bold, fontSize: 15.5, color: colors.text },
+  exItemMeta: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginTop: 1 },
+  exItemKg: { fontFamily: font.bold, fontSize: 14, color: colors.text },
+
+  detailTitle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  detailName: { fontFamily: font.black, fontSize: 30, color: colors.text, letterSpacing: -0.8 },
+  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
+  howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  tiles: { flexDirection: 'row', gap: 8 },
+  tile: { flex: 1, padding: 12, borderRadius: 18 },
+  tileLabel: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text2 },
+  tileRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3, marginTop: 6 },
+  tileValue: { fontFamily: font.black, fontSize: 24, color: colors.text, letterSpacing: -0.6, flexShrink: 1 },
+  tileUnit: { fontFamily: font.semibold, fontSize: 13, color: colors.text2 },
+  chartLabel: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text2, marginBottom: 6 },
+  histRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
+  histIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  histDate: { fontFamily: font.bold, fontSize: 15.5, color: colors.text },
+  histMeta: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 1 },
+  histKg: { fontFamily: font.extrabold, fontSize: 16, color: colors.text },
+  footnote: { fontFamily: font.regular, fontSize: 11.5, color: colors.text3, lineHeight: 16 },
+}));
