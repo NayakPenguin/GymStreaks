@@ -1,0 +1,2 @@
+-- The required exercise catalog is installed by the migrations.
+-- Add optional local-only fixtures here.

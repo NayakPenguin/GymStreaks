@@ -59,11 +59,11 @@ Future versions may introduce:
 | Folder | Description | Responsibility |
 |---|---|---|
 | `frontend/` | React Native application built with Expo | UI, UX and analytics visualization |
-| `backend/` | API, business logic and database | Backend and database development |
+| [`backend/`](backend/README.md) | Supabase Auth, PostgreSQL migrations and exercise catalog | Backend and database development |
  
 The frontend currently uses sample data from `frontend/src/data.ts`.
  
-The backend is not yet implemented. Once available, the frontend will transition to real API integrations.
+The Supabase backend supports accounts, exercise search, routines, workout logging and history. The frontend currently runs independently of these APIs.
  
 ## Getting Started
  
@@ -83,6 +83,10 @@ npx expo start
 ```
  
 Scan the QR code using Expo Go or press `w` to launch the web version.
+
+### Run the backend
+
+Open Docker Desktop and run `npx --yes supabase@3.4.0 start` from `backend/`. The [backend README](backend/README.md) covers prerequisites, local endpoints and how to verify the seeded exercise catalog.
  
 ## Contributing
  
