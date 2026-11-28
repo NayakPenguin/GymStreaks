@@ -1,0 +1,11 @@
+# Private competitive research — keep out of this public repo
+GYM_STREAKS_CONTEXT.md
+gym-streaks-research.html
+gym-streaks-demo.html
+screenshots/
+
+# Local Claude Code config
+/.claude/
+
+# macOS
+.DS_Store
