@@ -3,12 +3,17 @@ An open-source fitness app to plan workouts, track strength progression, build c
 
 ## Project structure
 
-- `mobile/` — the React Native (Expo) app. Currently front end only: Home and Workout screens with sample data.
+| Folder | What it is | Who works on it |
+|---|---|---|
+| `frontend/` | The React Native (Expo) app: screens, UI and, later, the analytics views. | Front end + analytics |
+| `backend/` | API and database. Not created yet. | Backend + DB |
 
-## Run the app
+Keep changes inside your own folder so the two sides don't collide. Today the front end runs on sample data (`frontend/src/data.ts`); it will switch to the backend's API once that exists.
+
+## Run the front end
 
 ```bash
-cd mobile
+cd frontend
 npm install
 npx expo start
 ```
