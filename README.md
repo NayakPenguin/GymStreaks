@@ -19,3 +19,7 @@ npx expo start
 ```
 
 Scan the QR code with Expo Go (sign in to Expo on both your computer and phone), or press `w` to open it in the browser.
+
+## Credits
+
+Exercise photos in `frontend/assets/exercises/` come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) by yuhonas (public domain, Unlicense).
