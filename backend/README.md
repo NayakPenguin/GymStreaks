@@ -1,36 +1,76 @@
 # Gym Streaks backend
 
-The V1 backend uses Supabase and PostgreSQL 17. The first migration creates the exercise catalog, routine targets, completed workouts, and rest days. The seed file loads the starter exercise catalog.
+The V1 backend uses Supabase and PostgreSQL 17. The repo contains the database migrations, the starter exercise catalog, and the configuration needed to run the backend locally.
 
 ## Start locally
 
-Use Node.js 20 or newer and a running Docker-compatible container engine. From the repo root, run:
+Install Node.js 20 or newer (with npm) and a Docker-compatible container engine. On macOS, open Docker Desktop and wait for the engine to start. From the `GymStreaks` repo root, run:
 
 ```sh
 cd backend
+node --version
+docker info
 npx --yes supabase@3.4.0 start
 ```
 
-The first start downloads the local services, applies the SQL migrations in `supabase/migrations/`, and loads `supabase/seed.sql`. A hosted Supabase project or account is unnecessary for this workflow.
+Run all Supabase commands in this guide from `backend/`. If `docker info` reports that Docker is missing, install Docker Desktop or check that its CLI is on your PATH. If it reports that it cannot connect to the Docker daemon, start Docker Desktop and try again.
 
-Open Supabase Studio at `http://localhost:54323`. In its SQL Editor, confirm that the catalog is present:
+On the first start, the CLI reads [the local config](supabase/config.jsonc), Docker downloads the service images, and Supabase applies [the migrations](supabase/migrations/) in order. It then runs [`seed.sql`](supabase/seed.sql) automatically to populate the exercise catalog. The first download can take several minutes. The config is already in the repo, and this flow works without a hosted project or Supabase account.
+
+| Local service | Address | What to use it for |
+| --- | --- | --- |
+| Studio | http://localhost:54323 | Browse tables, run SQL, and manage local test users. |
+| Supabase API | http://127.0.0.1:54321 | Connect the app to Auth, the Data API, and Storage. |
+| PostgreSQL | `127.0.0.1:54322` | Connect directly using the database URL from `status`. |
+| Mailpit | http://localhost:54324 | Read local sign-up and password recovery emails. |
+
+### Verify the database and seed
+
+Open Studio and select **Table Editor → public → exercises**. A fresh setup with the current seed should show **143 exercises**, including Barbell Bench Press, Dumbbell Curl, and Romanian Deadlift. Routines and sessions start empty until you create them.
+
+In **SQL Editor**, run:
 
 ```sql
-select id, name, equipment
-from public.exercises
-order by name;
+select 'exercises' as table_name, count(*) as row_count from public.exercises
+union all
+select 'routines', count(*) from public.routines
+union all
+select 'workout_sessions', count(*) from public.workout_sessions;
+
+select current_database() as database_name,
+       current_user as sql_editor_role,
+       current_setting('server_version') as postgres_version;
 ```
 
-Expect entries such as Barbell Bench Press, Dumbbell Curl, and Romanian Deadlift.
+Studio uses a database role that can inspect the tables. To verify ownership rules, use signed-in API requests as described under [Accounts and access](#accounts-and-access).
 
-Run these commands from `backend/` to manage the local stack:
+### Connect directly to PostgreSQL
+
+Run `npx --yes supabase@3.4.0 status` and copy the **Database URL** into your database client. The CLI configures the local credentials when it creates the stack. The URL typically has this shape:
+
+```text
+postgresql://postgres:<local-password>@127.0.0.1:54322/postgres
+```
+
+The first `postgres` is the database user and the last is the database name. Use the values printed by your own stack. An app user signs in through Supabase Auth and uses the API URL and publishable key. Keep the database URL and privileged keys out of the app and Git.
+
+### Where local data lives
+
+- **Docker images** contain the service software. Docker can reuse downloaded images on later starts.
+- **Database data** such as test accounts, routines, and workouts lives in persistent Docker storage on your machine. The repo contains the SQL that creates and seeds the database. Docker Desktop on Mac keeps its managed data in a virtual disk.
+- **File uploads** to local Supabase Storage use Docker-managed file storage. PostgreSQL keeps the bucket and object metadata, including the file path. GymStreaks currently has no upload flow or configured bucket.
+- **Hosted data** lives in a separate Supabase project. Local Docker uses your own disk space and consumes no hosted Free or Pro quota. Local test records and uploads do not sync to a hosted project.
+
+### Restart, migrate, or reset
 
 | Command | Purpose |
 | --- | --- |
-| `npx --yes supabase@3.4.0 status` | Show the local URLs and keys. |
-| `npx --yes supabase@3.4.0 migration up` | Apply pending migrations to the running local database. |
-| `npx --yes supabase@3.4.0 db reset` | Recreate the local database and replay migrations and seed data. This deletes local data. |
-| `npx --yes supabase@3.4.0 stop` | Stop the stack and keep the local data. |
+| `npx --yes supabase@3.4.0 status` | Show the local URLs, keys, and database connection details. |
+| `npx --yes supabase@3.4.0 stop` | Stop the stack and keep local data for the next start. |
+| `npx --yes supabase@3.4.0 migration up` | Apply pending migrations to the running local database. Use this after pulling new migrations if you want to keep your test data. |
+| `npx --yes supabase@3.4.0 db reset` | Recreate the local database, replay migrations, and rerun the seed. **Deletes local database data**, including test accounts and workouts. |
+
+Restarting an existing stack keeps its database. Edits to `seed.sql` are loaded when you initialize a fresh database or reset it. Use a migration for data changes that must reach existing databases.
 
 ## Expo connection settings
 
@@ -49,9 +89,27 @@ Local Auth supports email and password. Sign-up requires email confirmation and 
 
 When wiring the app, use Supabase Auth's `signUp`, `signInWithPassword`, and `signOut`. For recovery, request a link with `resetPasswordForEmail`, establish the recovery session from the link, and call `updateUser` with the new password. The local configuration allows a web recovery callback at `http://localhost:8081/reset-password`; configure the actual app URL or deep link when integrating the corresponding screen.
 
-The Data API grants signed-in users read access to the catalog. Maintainers update it through Studio or SQL. Users can manage their own routines, workout history, and rest-day entries. Child records follow the access rules of their parent. Inserts into routines, workout sessions, and rest days can omit `user_id` because PostgreSQL defaults it to the signed-in user's ID.
+The Data API grants signed-in users read access to the catalog. Maintainers update it through Studio or SQL. Users can manage their own routines, workout history, and rest-day entries. Child records follow the access rules of their parent. Inserts into routines and rest days can omit `user_id` because PostgreSQL defaults it to the signed-in user's ID. Create sessions through `start_workout`, which sets the owner from the caller's identity.
 
-To check access locally, create and confirm two accounts. Using each account's session, check that both can read the catalog and that the second account cannot read, edit, delete, or attach records to the first account's data. Use the publishable key for these checks so the policies apply.
+### Smoke test with a signed-in user
+
+1. In Studio, open **Authentication → Users** and add a local user with an email and password. Confirm the account when creating it, or use the link in Mailpit when testing sign-up through the app.
+2. In an app or script with `@supabase/supabase-js`, sign in with the local API URL, publishable key from `status`, and your test credentials. Use this signed-in client for the API calls below.
+
+   ```ts
+   import { createClient } from '@supabase/supabase-js'
+
+   const supabase = createClient('http://127.0.0.1:54321', '<local-publishable-key>')
+   const { error: signInError } = await supabase.auth.signInWithPassword({
+     email: '<local-test-email>',
+     password: '<local-test-password>',
+   })
+   if (signInError) throw signInError
+   ```
+
+3. Search for `DB curl` and confirm the catalog returns Dumbbell Curl. Create a routine with that exercise and two planned sets, then call `start_workout`.
+4. Set `is_completed` to `true` for one draft set and call `finish_workout`. History should show one completed set, while the routine still has two planned sets. Calling `finish_workout` again should return the same session and finish time.
+5. Sign in as a second local user. Confirm that the catalog is available and that the first user's routine and session are hidden. Requests to edit, delete, or add child rows to the first user's records should leave those records unchanged.
 
 Before sending email to real users, configure the hosted project's production redirect URLs and a custom SMTP provider in the Supabase dashboard.
 
@@ -73,11 +131,55 @@ All arguments are optional. A blank search lists active exercises by name. A que
 
 The default page size is 30. The function clamps it to 1–100 and treats negative offsets as zero. Keep the same query and filters between pages to preserve the ordering.
 
+## Personal routines
+
+Create a row in `routines` with its name and a positive `position`; `user_id` defaults to the signed-in user. Add rows to `routine_exercises` with the routine ID, a catalog `exercise_id`, and a positive position. Add the planned sets to `routine_sets` with a positive position and `target_reps`. Set `target_weight_kg` to `null` for bodyweight exercises. These tables support normal authenticated Data API create, read, update, and delete operations, protected by row-level security.
+
+To reorder all of a user's routines, call `reorder_routines` with their routine IDs in the desired order. To reorder the exercises in one routine, call `reorder_routine_exercises` with the routine ID and its exercise-row IDs in the desired order. Each call validates that the supplied IDs are exactly the rows the user owns in that list and updates their positions atomically.
+
+`routine_weekdays` optionally assigns one routine per weekday. Weekday numbers follow ISO numbering: Monday is 1 and Sunday is 7. Use `set_routine_weekday` to assign, change, or clear a day; pass the user's local date so calendar history records when the change took effect. Pass `null` for `target_routine_id` to clear that weekday. `routine_weekday_history` preserves earlier assignments so changing a schedule does not relabel past dates. A routine can be started on any date whether or not it is assigned to that weekday. Deleting a routine removes its planned exercises, sets, and current weekday assignments. Completed sessions keep their saved name and exercise/set snapshots, while their `routine_id` is set to `null`.
+
+## Workout drafts and completion
+
+Start a saved routine as a draft with the signed-in client:
+
+```ts
+const { data: sessionId, error } = await supabase.rpc('start_workout', {
+  target_routine_id: routineId,
+  workout_local_date: '2026-11-28', // user's local calendar date
+})
+```
+
+This creates a draft session and copies the routine's name, exercise order, and target sets into the workout. It does not change the routine. Save the returned ID and fetch unfinished sessions (`finished_at IS NULL`) on app launch to offer resume or discard. The client can edit draft session exercises and sets through the Data API, including replacing an exercise with another catalog ID, changing reps or weight, toggling `is_completed`, and adding or deleting rows. A `null` weight represents bodyweight. Session child rows remain readable after completion but become read-only through the Data API.
+
+Finish a draft by calling `finish_workout` with its session ID. It requires at least one checked set, removes unchecked sets and empty exercises from the saved history, and sets `finished_at`. The operation is transactional. Repeating it for an already finished session returns the existing session without changing its completion time. Discard an unfinished draft by deleting its `workout_sessions` row; its draft exercises and sets cascade-delete with it.
+
+To show the most recent completed sets for an exercise, call `get_previous_exercise_sets` with its stable catalog ID. It returns the last completed session's date, workout name, and sets, in set order.
+
+## Workout history and progress
+
+Fetch paginated completed sessions and their set snapshots with the Data API. `range` is zero-based and inclusive:
+
+```ts
+const { data, error } = await supabase
+  .from('workout_sessions')
+  .select('id, workout_name, routine_id, started_at, finished_at, local_date, workout_session_exercises(id, exercise_id, position, workout_sets(position, reps, weight_kg))')
+  .not('finished_at', 'is', null)
+  .order('local_date', { ascending: false })
+  .order('finished_at', { ascending: false })
+  .range(0, 19)
+```
+
+Call `get_workout_calendar` with inclusive start/end dates and the user's current local date. It returns one row per date with the completed session count, rest-day flag, assigned routine ID, and a status: `trained`, `rest`, `scheduled`, `skipped`, or `none`. Multiple sessions on one date count as one training day for streak/calendar activity. A past date is `skipped` only when the schedule history shows a routine assigned to that weekday on that date and neither a completed workout nor a rest day exists.
+
+Mark a rest day by inserting its local date into `rest_days`; undo it by deleting that user's date. The composite primary key prevents duplicate rest-day entries. Call `get_exercise_progress` with a catalog ID and optional inclusive date bounds to get the highest logged weight per local date. Bodyweight sets have no weight and do not create a weight progress point.
+
 ## How the data is organized
 
 - `exercises` holds the project-managed catalog. Exercise IDs are stable slugs. Retire an exercise with `is_active` to preserve existing references.
 - `routines`, `routine_exercises`, and `routine_sets` hold the plan, with ordered exercises and a reps and weight target for each set.
-- `workout_sessions`, `workout_session_exercises`, and `workout_sets` hold completed work separately. Each session keeps its workout name and local date. Removing a routine clears its link from the session and preserves the completed sets.
+- `routine_weekdays` and `routine_weekday_history` hold current and historical weekday assignments.
+- `workout_sessions`, `workout_session_exercises`, and `workout_sets` hold drafts and completed workouts separately from routine targets. Each session keeps its workout name and local date. Removing a routine clears its link from the session and preserves the completed sets.
 - `rest_days` records explicit rest days by user and local date.
 
 Weights are stored in kilograms. A missing weight represents a bodyweight set or an unset routine target. A logged workout stores the local date separately from its timestamps so calendar queries can use the date recorded at the time.
