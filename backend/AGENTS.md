@@ -6,7 +6,7 @@ These instructions apply to `backend/`. For local setup, connection details, and
 
 - Run local Supabase commands from `backend/` with the CLI version documented in the README. Keep `supabase/config.jsonc`, the migrations, and the seed usable with PostgreSQL 17.
 - Add a new migration under `supabase/migrations/` for changes to an applied schema, required reference data, policies, or RPCs. Follow the existing timestamp and descriptive filename convention. Preserve existing user data when upgrading.
-- Keep `supabase/seed.sql` for the starter exercise catalog used by fresh local databases. Keep existing exercise IDs stable. Retire catalog entries with `is_active` to preserve routine and workout references. When a catalog change must reach an existing database, add a data migration as well.
+- Install the required exercise catalog through data migrations and reserve `supabase/seed.sql` for optional local fixtures. Keep existing exercise IDs stable. Retire catalog entries with `is_active` to preserve routine and workout references.
 - Keep database credentials and privileged keys out of Git and the app. Target local Supabase by default. Confirm the target before running a reset or applying migrations to a hosted project.
 
 ## Access and workout behavior

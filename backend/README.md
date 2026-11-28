@@ -15,7 +15,7 @@ npx --yes supabase@3.4.0 start
 
 Run all Supabase commands in this guide from `backend/`. If `docker info` reports that Docker is missing, install Docker Desktop or check that its CLI is on your PATH. If it reports that it cannot connect to the Docker daemon, start Docker Desktop and try again.
 
-On the first start, the CLI reads [the local config](supabase/config.jsonc), Docker downloads the service images, and Supabase applies [the migrations](supabase/migrations/) in order. It then runs [`seed.sql`](supabase/seed.sql) automatically to populate the exercise catalog. The first download can take several minutes. The config is already in the repo, and this flow works without a hosted project or Supabase account.
+On the first start, the CLI reads [the local config](supabase/config.jsonc), Docker downloads the service images, and Supabase applies [the migrations](supabase/migrations/) in order, including the required exercise catalog. Supabase then runs [`seed.sql`](supabase/seed.sql), which is reserved for optional local fixtures. Hosted databases also get the catalog when the migrations are applied. The first download can take several minutes. Local setup works without a hosted project or Supabase account.
 
 | Local service | Address | What to use it for |
 | --- | --- | --- |
@@ -24,9 +24,9 @@ On the first start, the CLI reads [the local config](supabase/config.jsonc), Doc
 | PostgreSQL | `127.0.0.1:54322` | Connect directly using the database URL from `status`. |
 | Mailpit | http://localhost:54324 | Read local sign-up and password recovery emails. |
 
-### Verify the database and seed
+### Verify the database and catalog
 
-Open Studio and select **Table Editor → public → exercises**. A fresh setup with the current seed should show **143 exercises**, including Barbell Bench Press, Dumbbell Curl, and Romanian Deadlift. Routines and sessions start empty until you create them.
+Open Studio and select **Table Editor → public → exercises**. A fresh setup should show **143 exercises**, including Barbell Bench Press, Dumbbell Curl, and Romanian Deadlift. Routines and sessions start empty until you create them.
 
 In **SQL Editor**, run:
 
@@ -139,6 +139,8 @@ To reorder all of a user's routines, call `reorder_routines` with their routine 
 
 `routine_weekdays` optionally assigns one routine per weekday. Weekday numbers follow ISO numbering: Monday is 1 and Sunday is 7. Use `set_routine_weekday` to assign, change, or clear a day; pass the user's local date so calendar history records when the change took effect. Pass `null` for `target_routine_id` to clear that weekday. `routine_weekday_history` preserves earlier assignments so changing a schedule does not relabel past dates. A routine can be started on any date whether or not it is assigned to that weekday. Deleting a routine removes its planned exercises, sets, and current weekday assignments. Completed sessions keep their saved name and exercise/set snapshots, while their `routine_id` is set to `null`.
 
+If a weekday change is older than the last recorded change for that weekday, the API rejects it. Refresh the current assignment before submitting again.
+
 ## Workout drafts and completion
 
 Start a saved routine as a draft with the signed-in client:
@@ -153,6 +155,8 @@ const { data: sessionId, error } = await supabase.rpc('start_workout', {
 This creates a draft session and copies the routine's name, exercise order, and target sets into the workout. It does not change the routine. Save the returned ID and fetch unfinished sessions (`finished_at IS NULL`) on app launch to offer resume or discard. The client can edit draft session exercises and sets through the Data API, including replacing an exercise with another catalog ID, changing reps or weight, toggling `is_completed`, and adding or deleting rows. A `null` weight represents bodyweight. Session child rows remain readable after completion but become read-only through the Data API.
 
 Finish a draft by calling `finish_workout` with its session ID. It requires at least one checked set, removes unchecked sets and empty exercises from the saved history, and sets `finished_at`. The operation is transactional. Repeating it for an already finished session returns the existing session without changing its completion time. Discard an unfinished draft by deleting its `workout_sessions` row; its draft exercises and sets cascade-delete with it.
+
+The discard request can only delete unfinished sessions. Request the deleted ID in the response and refresh the workout if no row was deleted. If a draft edit returns PostgreSQL error `55P03`, refresh the session before retrying so the client can detect whether the workout already finished.
 
 To show the most recent completed sets for an exercise, call `get_previous_exercise_sets` with its stable catalog ID. It returns the last completed session's date, workout name, and sets, in set order.
 
