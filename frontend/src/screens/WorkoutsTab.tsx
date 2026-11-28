@@ -1,6 +1,8 @@
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, DumbbellMark } from '../components/Decor';
+import { useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog';
 import WorkoutCard from '../components/WorkoutCard';
 import { Workout } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -10,14 +12,16 @@ type Props = {
   todayId: string | null;
   onOpen: (w: Workout) => void;
   onNew: () => void;
+  onDelete: (w: Workout) => void;
   onCreateStarters?: () => void; // signed-in accounts with no workouts yet
   loading?: boolean;
 };
 
 // The Workouts section: every saved workout. Tap one to edit it or start it.
-export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onCreateStarters, loading }: Props) {
+export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onDelete, onCreateStarters, loading }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
+  const [confirm, setConfirm] = useState<Workout | null>(null);
   const today = workouts.find((w) => w.id === todayId);
   const others = workouts.filter((w) => w.id !== todayId);
   return (
@@ -61,7 +65,7 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onCreate
             <MaterialCommunityIcons name="fire" size={15} color={colors.limeDark} />
             <Text style={styles.sectionTitle}>Planned for today</Text>
           </View>
-          <WorkoutCard workout={today} isToday onPress={() => onOpen(today)} />
+          <WorkoutCard workout={today} isToday onPress={() => onOpen(today)} onDelete={() => setConfirm(today)} />
         </View>
       )}
 
@@ -69,7 +73,7 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onCreate
         <View style={styles.section}>
           {today && <Text style={styles.sectionTitle}>All workouts</Text>}
           {others.map((w) => (
-            <WorkoutCard key={w.id} workout={w} onPress={() => onOpen(w)} />
+            <WorkoutCard key={w.id} workout={w} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} />
           ))}
           <Pressable onPress={onNew} style={styles.newRow}>
             <Feather name="plus" size={16} color={colors.text} />
@@ -77,6 +81,18 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onCreate
           </Pressable>
         </View>
       )}
+
+      <ConfirmDialog
+        visible={!!confirm}
+        title={`Delete ${confirm?.name ?? 'workout'}?`}
+        body="The workout plan is removed. Workouts you already finished stay in your Journal."
+        confirmLabel="Delete"
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          if (confirm) onDelete(confirm);
+          setConfirm(null);
+        }}
+      />
     </ScrollView>
   );
 }

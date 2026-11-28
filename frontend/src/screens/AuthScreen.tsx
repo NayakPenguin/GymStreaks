@@ -8,6 +8,21 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Mode = 'signup' | 'signin';
 
+// Turns Supabase Auth errors into plain-language messages.
+function friendly(e: unknown, mode: Mode): string {
+  const raw = e instanceof Error ? e.message.replace(/^.*?: /, '') : '';
+  const msg = raw.toLowerCase();
+  if (msg.includes('rate limit') && msg.includes('email'))
+    return mode === 'signup'
+      ? 'Too many confirmation emails were sent in the last hour, so we couldn’t send yours. Please try again in about an hour.'
+      : 'Too many emails were sent in the last hour. Please try again in about an hour.';
+  if (msg.includes('rate limit') || msg.includes('too many')) return 'Too many attempts. Wait a few minutes and try again.';
+  if (msg.includes('invalid login')) return 'Wrong email or password.';
+  if (msg.includes('email not confirmed')) return 'Please confirm your email first — check your inbox for the link.';
+  if (msg.includes('already registered')) return 'That email already has an account. Switch to Sign in.';
+  return raw || 'Something went wrong. Please try again.';
+}
+
 // Welcome + sign up / sign in (Supabase Auth, email and password). "Explore the demo" skips the account.
 export default function AuthScreen({ onDemo }: { onDemo: () => void }) {
   const { colors } = useTheme();
@@ -37,7 +52,7 @@ export default function AuthScreen({ onDemo }: { onDemo: () => void }) {
         await signIn(email.trim(), password);
       }
     } catch (e) {
-      setMessage({ kind: 'error', text: e instanceof Error ? e.message.replace(/^.*?: /, '') : 'Something went wrong.' });
+      setMessage({ kind: 'error', text: friendly(e, mode) });
     } finally {
       setBusy(false);
     }
@@ -49,7 +64,7 @@ export default function AuthScreen({ onDemo }: { onDemo: () => void }) {
       await sendPasswordReset(email.trim());
       setMessage({ kind: 'info', text: 'We sent a password reset link to your email.' });
     } catch (e) {
-      setMessage({ kind: 'error', text: e instanceof Error ? e.message.replace(/^.*?: /, '') : 'Could not send the email.' });
+      setMessage({ kind: 'error', text: friendly(e, 'signin') });
     }
   };
 

@@ -29,9 +29,10 @@ type Props = {
   isToday?: boolean;
   action?: 'open' | 'choose';
   onPress: () => void;
+  onDelete?: () => void; // shows a trash button (Workouts tab)
 };
 
-export default function WorkoutCard({ workout, isToday, action = 'open', onPress }: Props) {
+export default function WorkoutCard({ workout, isToday, action = 'open', onPress, onDelete }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
@@ -67,7 +68,15 @@ export default function WorkoutCard({ workout, isToday, action = 'open', onPress
           <Text style={styles.chooseText}>Choose</Text>
         </View>
       ) : (
-        <Feather name="chevron-right" size={20} color={colors.text3} />
+        <>
+          {onDelete ? (
+            <Pressable onPress={onDelete} style={styles.trash} hitSlop={8} accessibilityLabel={`Delete ${workout.name}`}>
+              <Feather name="trash-2" size={15} color={colors.danger} />
+            </Pressable>
+          ) : (
+            <Feather name="chevron-right" size={20} color={colors.text3} />
+          )}
+        </>
       )}
     </Pressable>
   );
@@ -90,5 +99,6 @@ const useStyles = makeStyles((colors, { card }) => ({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   metaText: { fontFamily: font.medium, fontSize: 11.5, color: colors.text2, flexShrink: 1 },
   choose: { backgroundColor: colors.primary, paddingHorizontal: 13, paddingVertical: 8, borderRadius: radius.pill },
+  trash: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
   chooseText: { fontFamily: font.bold, fontSize: 12.5, color: colors.onPrimary },
 }));

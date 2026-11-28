@@ -100,8 +100,9 @@ export type Workout = { id: string; name: string; focus: string[]; exercises: Pl
 
 // A set during a live workout.
 // duration = seconds from tapping Start to Done (only when the set timer was used).
-export type LiveSet = PlanSet & { done: boolean; previous: string; duration?: number };
-export type LiveExercise = { id: string; exId: string; sets: LiveSet[] };
+// planId: the plan set / exercise it came from, so edits made mid-workout can be merged in.
+export type LiveSet = PlanSet & { done: boolean; previous: string; duration?: number; planId?: string };
+export type LiveExercise = { id: string; exId: string; sets: LiveSet[]; planId?: string };
 
 // What was lifted last time, per exercise (shown as "Previous" in a live workout).
 export type History = Record<string, { type: SetType; kg: string; reps: string }[]>;
@@ -242,10 +243,39 @@ export function startSession(w: Workout, history: History): LiveExercise[] {
     const seen: Record<SetType, number> = { warmup: 0, normal: 0, drop: 0 };
     return {
       id: uid(),
+      planId: e.id,
       exId: e.exId,
       sets: e.sets.map((s) => {
         const prev = past.filter((p) => p.type === s.type)[seen[s.type]++];
-        return { ...s, id: uid(), done: false, previous: prev ? `${prev.kg}kg × ${prev.reps}` : '—' };
+        return { ...s, id: uid(), planId: s.id, done: false, previous: prev ? `${prev.kg}kg × ${prev.reps}` : '—' };
+      }),
+    };
+  });
+}
+
+// The plan was edited during a live workout ("Edit workout"): follow the new plan's exercises, sets and order,
+// but keep what was already logged. Finished sets keep their numbers; an unfinished set takes the plan's
+// kg / reps only if they were changed in the plan (so numbers tweaked during the workout aren't lost).
+export function syncSession(live: LiveExercise[], before: Workout, after: Workout, history: History): LiveExercise[] {
+  const fresh = startSession(after, history);
+  const oldPlan = new Map(before.exercises.flatMap((e) => e.sets.map((s) => [s.id, s] as const)));
+  return fresh.map((fe) => {
+    const old = live.find((e) => e.planId === fe.planId);
+    if (!old) return fe;
+    return {
+      ...old,
+      exId: fe.exId,
+      sets: fe.sets.map((fs) => {
+        const os = old.sets.find((s) => s.planId === fs.planId);
+        if (!os) return fs;
+        if (os.done) return { ...os, type: fs.type };
+        const was = oldPlan.get(fs.planId!);
+        return {
+          ...os,
+          type: fs.type,
+          kg: was && was.kg !== fs.kg ? fs.kg : os.kg,
+          reps: was && was.reps !== fs.reps ? fs.reps : os.reps,
+        };
       }),
     };
   });

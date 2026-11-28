@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ConfirmDialog from '../components/ConfirmDialog';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseModal from '../components/ExerciseModal';
 import ExerciseThumb from '../components/ExerciseThumb';
@@ -28,7 +29,10 @@ type Props = {
   isToday: boolean;
   onChange: (w: Workout) => void;
   onBack: () => void;
-  onStart: () => void;
+  onStart?: () => void; // not shown while a workout is live
+  onDelete?: () => void;
+  // 'live': opened from a running workout. Only a back button, no Start or Delete.
+  mode?: 'plan' | 'live';
   restSecs: number; // shared rest time (used when the auto rest timer is on)
   onRestChange: (secs: number) => void;
 };
@@ -38,7 +42,9 @@ const ROW = 72;
 const GAP = 12;
 const STEP = ROW + GAP;
 
-export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, restSecs, onRestChange }: Props) {
+export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, onDelete, mode = 'plan', restSecs, onRestChange }: Props) {
+  const isLive = mode === 'live';
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [adding, setAdding] = useState(false);
@@ -120,15 +126,34 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={onBack} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to workouts">
-          <Feather name="arrow-left" size={18} color={colors.text} />
-        </Pressable>
+        {isLive ? (
+          <Pressable onPress={onBack} style={styles.backLive} hitSlop={8} accessibilityLabel="Back to live workout">
+            <Feather name="arrow-left" size={16} color={colors.ink} />
+            <Text style={styles.backLiveText}>Back to workout</Text>
+          </Pressable>
+        ) : (
+          <Pressable onPress={onBack} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to workouts">
+            <Feather name="arrow-left" size={18} color={colors.text} />
+          </Pressable>
+        )}
         <View style={styles.modePill}>
-          <Feather name="edit-3" size={12} color={colors.text} />
-          <Text style={styles.modeText}>EDITING PLAN</Text>
+          {isLive ? <View style={styles.liveDot} /> : <Feather name="edit-3" size={12} color={colors.text} />}
+          <Text style={styles.modeText}>{isLive ? 'EDITING · LIVE' : 'EDITING PLAN'}</Text>
         </View>
-        <View style={{ width: 38 }} />
+        {!isLive && onDelete ? (
+          <Pressable onPress={() => setConfirmDelete(true)} style={[styles.iconBtn, styles.deleteBtn]} hitSlop={8} accessibilityLabel="Delete workout">
+            <Feather name="trash-2" size={17} color={colors.danger} />
+          </Pressable>
+        ) : (
+          <View style={{ width: 38 }} />
+        )}
       </View>
+      {isLive && (
+        <View style={styles.liveNote}>
+          <Feather name="clock" size={14} color={colors.text} />
+          <Text style={styles.liveNoteText}>Your workout timer keeps running. Changes show up in the live workout and are saved to this plan.</Text>
+        </View>
+      )}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View ref={wrapRef} style={{ flex: 1 }} onLayout={measure}>
@@ -138,7 +163,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
           >
-            {isToday && (
+            {isToday && !isLive && (
               <View style={styles.todayTag}>
                 <Text style={styles.todayTagText}>PLANNED FOR TODAY</Text>
               </View>
@@ -260,6 +285,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
           </ScrollView>
         </View>
 
+        {!isLive && onStart && (
         <SafeAreaView edges={['bottom']} style={styles.footer}>
           <Pressable
             onPress={onStart}
@@ -270,7 +296,20 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
             <Text style={styles.startText}>{empty ? 'Add an exercise to start' : isToday ? 'Start Today’s Workout' : 'Start Workout'}</Text>
           </Pressable>
         </SafeAreaView>
+        )}
       </KeyboardAvoidingView>
+
+      <ConfirmDialog
+        visible={confirmDelete}
+        title={`Delete ${workout.name}?`}
+        body="The workout plan is removed. Workouts you already finished stay in your Journal."
+        confirmLabel="Delete"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          onDelete?.();
+        }}
+      />
 
       <RestTimeSheet
         visible={restOpen}
@@ -367,6 +406,21 @@ const useStyles = makeStyles((colors, { kicker }) => ({
     borderColor: colors.line,
   },
   modeText: { ...kicker, color: colors.text },
+  deleteBtn: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerSoft },
+  backLive: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.lime },
+  backLiveText: { fontFamily: font.bold, fontSize: 13.5, color: colors.ink },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger },
+  liveNote: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'flex-start',
+    marginHorizontal: 16,
+    marginBottom: 6,
+    padding: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.limeSoft,
+  },
+  liveNoteText: { flex: 1, fontFamily: font.medium, fontSize: 12.5, color: colors.text, lineHeight: 17 },
 
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   todayTag: { alignSelf: 'flex-start', backgroundColor: colors.lime, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },

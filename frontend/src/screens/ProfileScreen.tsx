@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import BodySheet from '../components/BodySheet';
 import { Avatar, Brand, DumbbellMark } from '../components/Decor';
+import ConfirmDialog from '../components/ConfirmDialog';
 import OptionSheet from '../components/OptionSheet';
 import { formatKg, getExercise } from '../data';
 import { Profile, Session, Visibility } from '../journal';
@@ -28,6 +29,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
   const [sheet, setSheet] = useState<Sheet>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [confirm, setConfirm] = useState<'logout' | 'delete' | null>(null);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -175,16 +177,40 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         </View>
 
         <View style={styles.accountRow}>
-          <Pressable onPress={onLogOut} style={[styles.accountBtn, styles.logout]}>
+          <Pressable onPress={() => setConfirm('logout')} style={[styles.accountBtn, styles.logout]}>
             <Feather name="log-out" size={17} color={colors.text} />
             <Text style={styles.logoutText}>{email ? 'Log Out' : 'Exit demo'}</Text>
           </Pressable>
-          <Pressable onPress={() => flash(email ? 'Deleting an account needs a backend endpoint — coming soon.' : 'The demo has no account to delete.')} style={[styles.accountBtn, styles.delete]}>
+          <Pressable onPress={() => (email ? setConfirm('delete') : flash('The demo has no account to delete.'))} style={[styles.accountBtn, styles.delete]}>
             <Feather name="trash-2" size={17} color={colors.danger} />
             <Text style={styles.deleteText}>Delete Account</Text>
           </Pressable>
         </View>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={confirm === 'logout'}
+        icon="log-out"
+        title={email ? 'Log out?' : 'Exit the demo?'}
+        body={email ? `You’ll need your email and password to sign in again (${email}).` : 'The demo data you added will be cleared.'}
+        confirmLabel={email ? 'Log Out' : 'Exit demo'}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null);
+          onLogOut();
+        }}
+      />
+      <ConfirmDialog
+        visible={confirm === 'delete'}
+        title="Delete your account?"
+        body="This permanently deletes your account, workouts and history. It can’t be undone."
+        confirmLabel="Delete"
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          setConfirm(null);
+          flash('Deleting an account needs a backend endpoint — coming soon.');
+        }}
+      />
 
       <OptionSheet<Visibility>
         visible={sheet === 'visibility'}

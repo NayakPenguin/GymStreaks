@@ -18,6 +18,7 @@ import JournalScreen from './src/screens/JournalScreen';
 import ShareSummaryScreen from './src/screens/ShareSummaryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import AuthScreen from './src/screens/AuthScreen';
+import ConfirmDialog from './src/components/ConfirmDialog';
 import OnboardingScreen, { OnboardingAnswers } from './src/screens/OnboardingScreen';
 import {
   baseStats,
@@ -185,6 +186,9 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [liveId, setLiveId] = useState<string | null>(null);
+  const [liveEditing, setLiveEditing] = useState(false);
+  // Pop-ups: "Undo today?" and "You already logged today" (only one workout or rest day per day).
+  const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null); // "Edit workout" opened from the live workout
   const [showSummary, setShowSummary] = useState(false);
   const [restSecs, setRestSecs] = useState(DEFAULT_REST);
   const [demoSessionId, setDemoSessionId] = useState<string | null>(null);
@@ -280,7 +284,10 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
         setShowSummary(false);
         return true;
       }
-      if (liveId) return true;
+      if (liveId) {
+        setLiveEditing(false); // back from Edit workout to the live workout; never leave a live workout
+        return true;
+      }
       if (editingId) {
         setEditingId(null);
         return true;
@@ -320,6 +327,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     }
     setLastSession(summary);
     setLiveId(null);
+    setLiveEditing(false);
     setEditingId(null);
     setTab('home');
     setShowSummary(true);
@@ -346,9 +354,32 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     }
   };
 
+  // One workout per day: if today already has a workout or a rest day, undo it first.
+  const startWorkout = (id: string) => {
+    if (todayStatus !== 'none') return setDayDialog('blocked');
+    setLiveId(id);
+  };
+
+  // Finished workouts can only be undone in the demo for now (the backend can't delete a finished session yet).
+  const canUndoToday = !online || todayStatus === 'rest';
+
   const changeWorkout = (w: Workout) => {
     setWorkouts((prev) => prev.map((x) => (x.id === w.id ? w : x)));
     queueSave(w);
+  };
+
+  const deleteWorkout = (w: Workout) => {
+    const p = pendingSaves.current[w.id];
+    if (p) clearTimeout(p.timer);
+    delete pendingSaves.current[w.id];
+    setWorkouts((prev) => prev.filter((x) => x.id !== w.id));
+    if (todayPlanId === w.id) setTodayPlanId(null);
+    if (editingId === w.id) setEditingId(null);
+    toast.show(`${w.name} deleted`, { icon: 'trash-2' });
+    if (online) api.deleteRoutine(w.id).catch((e) => {
+      showError(e);
+      refreshRoutines().catch(() => {});
+    });
   };
 
   const newWorkout = async () => {
@@ -390,6 +421,54 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
   };
 
   // ---------- Screens ----------
+  const todayName = lastSession?.name ?? sessions.find((x) => x.date === today)?.name ?? 'workout';
+  const dayDialogView = (() => {
+    if (!dayDialog) return null;
+    const close = () => setDayDialog(null);
+    const isRest = todayStatus === 'rest';
+    const undo = () => {
+      close();
+      undoToday();
+      toast.show(isRest ? 'Rest day removed' : 'Today’s workout removed', { icon: 'rotate-ccw' });
+    };
+    if (!canUndoToday)
+      return (
+        <ConfirmDialog
+          visible
+          icon="info"
+          tone="primary"
+          title={dayDialog === 'blocked' ? 'You’ve already trained today' : 'Can’t undo a finished workout yet'}
+          body={
+            dayDialog === 'blocked'
+              ? `Only one workout counts per day, and today’s ${todayName} is already saved. Removing a finished workout needs a backend update, so come back tomorrow.`
+              : 'Removing a finished workout needs a backend update. It’s on the list for the next release.'
+          }
+          cancelLabel="OK"
+          onCancel={close}
+          onConfirm={close}
+        />
+      );
+    return (
+      <ConfirmDialog
+        visible
+        icon="rotate-ccw"
+        title={dayDialog === 'blocked' ? (isRest ? 'Today is a rest day' : 'You’ve already trained today') : 'Undo today?'}
+        body={
+          dayDialog === 'blocked'
+            ? isRest
+              ? 'Only one entry counts per day. Undo today’s rest day to start this workout.'
+              : `Only one workout counts per day. Undo today’s ${todayName} first — its sets will be removed.`
+            : isRest
+              ? 'This removes today’s rest day.'
+              : `This removes today’s ${todayName} and its sets from your days trained and Journal.`
+        }
+        confirmLabel={isRest ? 'Undo rest day' : 'Undo workout'}
+        onCancel={close}
+        onConfirm={undo}
+      />
+    );
+  })();
+
   if (showSummary && lastSession) {
     return (
       <View style={styles.root}>
@@ -403,8 +482,33 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
   if (live) {
     return (
       <View style={styles.root}>
-        <StatusBar style="light" />
-        <LiveWorkoutScreen workout={live} history={history} onDiscard={() => setLiveId(null)} onFinish={finishWorkout} restSecs={restSecs} onRestChange={setRestSecs} />
+        <StatusBar style={liveEditing ? barStyle : 'light'} />
+        {/* Kept mounted (just hidden) while editing, so the duration, set timer and rest keep running. */}
+        <View style={[styles.body, liveEditing && styles.hidden]}>
+          <LiveWorkoutScreen
+            workout={live}
+            history={history}
+            onDiscard={() => setLiveId(null)}
+            onEdit={() => setLiveEditing(true)}
+            onFinish={finishWorkout}
+            restSecs={restSecs}
+            onRestChange={setRestSecs}
+          />
+        </View>
+        {liveEditing && (
+          <View style={styles.body}>
+            <EditWorkoutScreen
+              mode="live"
+              workout={live}
+              isToday={false}
+              onChange={changeWorkout}
+              onBack={() => setLiveEditing(false)}
+              restSecs={restSecs}
+              onRestChange={setRestSecs}
+            />
+          </View>
+        )}
+        {toast.view}
       </View>
     );
   }
@@ -418,10 +522,13 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
           isToday={editing.id === todayPlanId}
           onChange={changeWorkout}
           onBack={() => setEditingId(null)}
-          onStart={() => setLiveId(editing.id)}
+          onStart={() => startWorkout(editing.id)}
+          onDelete={() => deleteWorkout(editing)}
           restSecs={restSecs}
           onRestChange={setRestSecs}
         />
+        {dayDialogView}
+        {toast.view}
       </View>
     );
   }
@@ -450,7 +557,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
               onOpenWorkout={() => planned && openWorkout(planned.id)}
               onMarkRest={markRest}
               onShare={() => setShowSummary(true)}
-              onUndoToday={undoToday}
+              onUndoToday={() => setDayDialog('undo')}
             />
           )}
           {tab === 'workouts' && (
@@ -459,6 +566,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
               todayId={todayPlanId}
               onOpen={(w) => setEditingId(w.id)}
               onNew={newWorkout}
+              onDelete={deleteWorkout}
               onCreateStarters={online ? createStarters : undefined}
               loading={loading}
             />
@@ -490,6 +598,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
           setSheetOpen(false);
         }}
       />
+      {dayDialogView}
       {toast.view}
     </View>
   );
@@ -499,4 +608,5 @@ const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
   safe: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
+  hidden: { display: 'none' },
 }));

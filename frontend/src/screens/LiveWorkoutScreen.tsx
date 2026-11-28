@@ -12,13 +12,12 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import ExerciseModal from '../components/ExerciseModal';
+import ConfirmDialog from '../components/ConfirmDialog';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
 import RestTimeSheet from '../components/RestTimeSheet';
 import SetStepper, { STEPPER_WIDTH } from '../components/SetStepper';
 import SetTypeBadge from '../components/SetTypeBadge';
-import SetTypeSheet from '../components/SetTypeSheet';
 import {
   buildSummary,
   formatClock,
@@ -27,11 +26,9 @@ import {
   LiveExercise,
   LiveSet,
   SessionSummary,
-  newSet,
-  SetType,
   setLabels,
   startSession,
-  uid,
+  syncSession,
   Workout,
 } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -40,6 +37,7 @@ type Props = {
   workout: Workout;
   history: History;
   onDiscard: () => void;
+  onEdit: () => void; // opens Edit workout; the timer keeps running
   onFinish: (summary: SessionSummary, logged: LiveExercise[]) => void;
   restSecs: number; // shared rest time between sets (0 = off)
   onRestChange: (secs: number) => void;
@@ -56,15 +54,20 @@ const formatTime = (secs: number) => {
   return h > 0 ? `${h}:${mmss}` : mmss;
 };
 
-export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinish, restSecs, onRestChange }: Props) {
+export default function LiveWorkoutScreen({ workout, history, onDiscard, onEdit, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [exercises, setExercises] = useState<LiveExercise[]>(() => startSession(workout, history));
+  // Merge edits made in "Edit workout" into the running session.
+  const [syncedPlan, setSyncedPlan] = useState(workout);
+  if (syncedPlan !== workout) {
+    setSyncedPlan(workout);
+    setExercises(syncSession(exercises, syncedPlan, workout, history));
+  }
   const [startedAt] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState(0);
   const [showDiscard, setShowDiscard] = useState(false);
-  const [typeTarget, setTypeTarget] = useState<{ exId: string; setId: string } | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [hint, setHint] = useState('');
   const [rest, setRest] = useState<RestState | null>(null);
@@ -108,14 +111,6 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
     setHint('');
     updateExercise(exId, (e) => ({ ...e, sets: e.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)) }));
   };
-
-  const addSet = (exId: string, type: SetType) =>
-    updateExercise(exId, (e) => {
-      const { set, index } = newSet(e.sets, type, e.exId);
-      const sets = [...e.sets];
-      sets.splice(index, 0, { ...set, done: false, previous: '—' });
-      return { ...e, sets };
-    });
 
   const startRest = (ex: LiveExercise | null) => {
     if (restSecs <= 0) return applyRest(null);
@@ -168,20 +163,18 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
   const restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
   const setSecs = setTimer ? Math.max(0, Math.floor((now - setTimer.startedAt) / 1000)) : 0;
 
-  const removeSet = (exId: string, setId: string) =>
-    updateExercise(exId, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }));
-
   const finish = () => {
     if (doneSets.length === 0) {
       setHint('Tick at least one set to save this workout.');
       return;
     }
-    onFinish(buildSummary(workout.name, exercises, history, elapsed), exercises);
+    setConfirmFinish(true);
   };
 
-  const currentType = typeTarget
-    ? exercises.find((e) => e.id === typeTarget.exId)?.sets.find((s) => s.id === typeTarget.setId)?.type ?? null
-    : null;
+  const reallyFinish = () => {
+    setConfirmFinish(false);
+    onFinish(buildSummary(workout.name, exercises, history, elapsed), exercises);
+  };
 
   return (
     <View style={styles.screen}>
@@ -192,9 +185,15 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
             <View style={styles.liveDot} />
             <Text style={styles.liveText}>LIVE</Text>
           </View>
-          <Pressable onPress={() => setShowDiscard(true)} style={styles.discardBtn}>
-            <Text style={styles.discardBtnText}>Discard</Text>
-          </Pressable>
+          <View style={styles.headerBtns}>
+            <Pressable onPress={onEdit} style={styles.editBtn} accessibilityLabel="Edit workout">
+              <Feather name="edit-3" size={13} color={colors.ink} />
+              <Text style={styles.editBtnText}>Edit workout</Text>
+            </Pressable>
+            <Pressable onPress={() => setShowDiscard(true)} style={styles.discardBtn}>
+              <Text style={styles.discardBtnText}>Discard</Text>
+            </Pressable>
+          </View>
         </View>
         <Text style={styles.title} numberOfLines={1}>
           {workout.name}
@@ -249,12 +248,7 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
                 {ex.sets.map((s, i) => (
                   <View key={s.id} style={[styles.row, s.done && styles.rowDone, setTimer?.setId === s.id && styles.rowRunning]}>
                     <View style={styles.colSet}>
-                      <SetTypeBadge
-                        type={s.type}
-                        label={labels[i]}
-                        dark={s.done}
-                        onPress={() => setTypeTarget({ exId: ex.id, setId: s.id })}
-                      />
+                      <SetTypeBadge type={s.type} label={labels[i]} dark={s.done} />
                     </View>
                     <View>
                       <View style={styles.steppers}>
@@ -293,35 +287,15 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
                   </View>
                 ))}
 
-                <View style={styles.addRow}>
-                  <Pressable onPress={() => addSet(ex.id, 'normal')} style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.7 }]}>
-                    <Feather name="plus" size={14} color={colors.text} />
-                    <Text style={styles.addText}>Set</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => addSet(ex.id, 'warmup')}
-                    style={({ pressed }) => [styles.addBtn, { backgroundColor: colors.warmupSoft }, pressed && { opacity: 0.7 }]}
-                  >
-                    <Text style={[styles.addLetter, { color: colors.warmup }]}>W</Text>
-                    <Text style={[styles.addText, { color: colors.warmup }]}>Warm-up</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => addSet(ex.id, 'drop')}
-                    style={({ pressed }) => [styles.addBtn, { backgroundColor: colors.dropSoft }, pressed && { opacity: 0.7 }]}
-                  >
-                    <Text style={[styles.addLetter, { color: colors.drop }]}>D</Text>
-                    <Text style={[styles.addText, { color: colors.drop }]}>Drop</Text>
-                  </Pressable>
-                </View>
               </View>
             );
           })}
 
-          <Pressable onPress={() => setAdding(true)} style={({ pressed }) => [styles.addExercise, pressed && { opacity: 0.7 }]}>
-            <Feather name="plus" size={16} color={colors.text} />
-            <Text style={styles.addExerciseText}>Add exercise</Text>
-          </Pressable>
-          <Text style={styles.tip}>Tap a set’s badge to change it to Warm-up, Normal or Drop set.</Text>
+          <Text style={styles.tip}>
+            {exercises.length === 0
+              ? 'No exercises yet. Tap Edit workout to add some.'
+              : 'Need to add or remove an exercise or set? Tap Edit workout — your timer keeps running.'}
+          </Text>
         </ScrollView>
 
         {/* Floating rest timer: tap to start a rest now; the small button changes the rest time */}
@@ -392,32 +366,6 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
         </SafeAreaView>
       </KeyboardAvoidingView>
 
-      <SetTypeSheet
-        visible={!!typeTarget}
-        current={currentType}
-        onClose={() => setTypeTarget(null)}
-        onSelect={(t) => {
-          if (typeTarget) updateSet(typeTarget.exId, typeTarget.setId, { type: t });
-          setTypeTarget(null);
-        }}
-        onRemove={() => {
-          if (typeTarget) removeSet(typeTarget.exId, typeTarget.setId);
-          setTypeTarget(null);
-        }}
-      />
-
-      {adding && (
-        <ExerciseModal
-          mode={{ kind: 'add' }}
-          existingIds={exercises.map((e) => e.exId)}
-          onClose={() => setAdding(false)}
-          onSave={(exId, sets) => {
-            setExercises((prev) => [...prev, { id: uid(), exId, sets: sets.map((s) => ({ ...s, done: false, previous: '—' })) }]);
-            setAdding(false);
-          }}
-        />
-      )}
-
       <RestTimeSheet
         visible={restSheet}
         title="Rest between sets"
@@ -431,6 +379,22 @@ export default function LiveWorkoutScreen({ workout, history, onDiscard, onFinis
       />
 
       {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
+
+      <ConfirmDialog
+        visible={confirmFinish}
+        tone="primary"
+        icon="flag"
+        title="Finish this workout?"
+        body={
+          doneSets.length < allSets.length
+            ? `You’ve done ${doneSets.length} of ${allSets.length} sets. Unfinished sets won’t be saved. This counts as today’s workout — you can’t start another one today.`
+            : `All ${allSets.length} sets done. This counts as today’s workout — you can’t start another one today.`
+        }
+        cancelLabel="Keep going"
+        confirmLabel="Finish"
+        onCancel={() => setConfirmFinish(false)}
+        onConfirm={reallyFinish}
+      />
 
       {/* "Are you sure you want to discard?" pop-up */}
       <Modal visible={showDiscard} transparent animationType="fade" onRequestClose={() => setShowDiscard(false)}>
@@ -486,6 +450,9 @@ const useStyles = makeStyles((colors, { card }) => ({
   statsRow: { flexDirection: 'row', marginTop: 14 },
   hsValue: { fontFamily: font.black, fontSize: 21, color: '#fff', letterSpacing: -0.5 },
   hsLabel: { fontFamily: font.medium, fontSize: 11.5, color: colors.inkText, marginTop: 1 },
+  headerBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.lime },
+  editBtnText: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
   discardBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.ink3 },
   discardBtnText: { fontFamily: font.bold, fontSize: 13, color: '#fff' },
   progressTrack: { height: 5, borderRadius: 3, backgroundColor: colors.ink3, marginTop: 14, overflow: 'hidden' },
@@ -594,31 +561,6 @@ const useStyles = makeStyles((colors, { card }) => ({
   checkOn: { backgroundColor: colors.lime, borderColor: colors.lime },
   checkSm: { width: 30, height: 30, borderRadius: 15 },
 
-  addRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  addBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 11,
-    backgroundColor: colors.soft,
-  },
-  addLetter: { fontFamily: font.extrabold, fontSize: 13 },
-  addText: { fontFamily: font.bold, fontSize: 13, color: colors.text },
-  addExercise: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.text3,
-  },
-  addExerciseText: { fontFamily: font.bold, fontSize: 14.5, color: colors.text },
   tip: { fontFamily: font.regular, fontSize: 12, color: colors.text3, textAlign: 'center' },
 
   footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
