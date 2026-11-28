@@ -55,6 +55,24 @@ To check access locally, create and confirm two accounts. Using each account's s
 
 Before sending email to real users, configure the hosted project's production redirect URLs and a custom SMTP provider in the Supabase dashboard.
 
+## Search exercises
+
+Use the signed-in Supabase client to call `search_exercises`. Use the returned `id` when adding an exercise to a routine or workout.
+
+```ts
+const { data, error } = await supabase.rpc('search_exercises', {
+  search_query: 'DB curl',
+  muscle_group: 'biceps',
+  equipment_filter: 'dumbbell',
+  result_limit: 30,
+  result_offset: 0,
+})
+```
+
+All arguments are optional. A blank search lists active exercises by name. A query ranks exact names, exact aliases, name or alias prefixes, keyword matches, and typo matches in that order. Keyword search includes names, aliases, muscles, equipment, and tags. Filters use the catalog's full muscle and equipment labels, ignore case, and combine when both are set. A search without matches returns an empty array.
+
+The default page size is 30. The function clamps it to 1–100 and treats negative offsets as zero. Keep the same query and filters between pages to preserve the ordering.
+
 ## How the data is organized
 
 - `exercises` holds the project-managed catalog. Exercise IDs are stable slugs. Retire an exercise with `is_active` to preserve existing references.
