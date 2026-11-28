@@ -6,9 +6,9 @@ An open-source fitness app to plan workouts, track strength progression, build c
 | Folder | What it is | Who works on it |
 |---|---|---|
 | `frontend/` | The React Native (Expo) app: screens, UI and, later, the analytics views. | Front end + analytics |
-| `backend/` | API and database. Not created yet. | Backend + DB |
+| [`backend/`](backend/README.md) | Supabase configuration, database migrations, and sample exercises. | Backend + DB |
 
-Keep changes inside your own folder so the two sides don't collide. Today the front end runs on sample data (`frontend/src/data.ts`); it will switch to the backend's API once that exists.
+Keep changes inside your own folder so the two sides don't collide. The front end uses sample data (`frontend/src/data.ts`) until it is connected to the backend.
 
 ## Run the front end
 
