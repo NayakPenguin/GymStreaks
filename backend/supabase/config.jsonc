@@ -17,5 +17,25 @@
   "studio": {
     "enabled": true,
     "port": 54323
+  },
+  "local_smtp": {
+    "enabled": true,
+    "port": 54324
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:8081",
+    "additional_redirect_urls": [
+      "http://127.0.0.1:8081",
+      "http://localhost:8081/reset-password",
+      "http://127.0.0.1:8081/reset-password"
+    ],
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 8,
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true
+    }
   }
 }

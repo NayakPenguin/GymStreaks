@@ -21,7 +21,7 @@ from public.exercises
 order by name;
 ```
 
-Expect entries such as Barbell Bench Press, Dumbbell Curl, and Romanian Deadlift. At this stage, inspect the data through Studio. App-facing grants and policies are part of the next backend task.
+Expect entries such as Barbell Bench Press, Dumbbell Curl, and Romanian Deadlift.
 
 Run these commands from `backend/` to manage the local stack:
 
@@ -42,6 +42,18 @@ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=replace-with-local-publishable-key
 ```
 
 Copy the **Publishable** key from `supabase status`. For web or the iOS simulator on the same machine, use the URL above. For a physical device, use the computer's LAN address and connect both devices to the same network. Expo exposes `EXPO_PUBLIC_*` values to the app. Keep service-role keys, secret keys, and database credentials server-side.
+
+## Accounts and access
+
+Local Auth supports email and password. Sign-up requires email confirmation and passwords must be at least eight characters. Open Mailpit at `http://localhost:54324` to find local confirmation and password recovery emails. Supabase routes these test messages to Mailpit on your machine.
+
+When wiring the app, use Supabase Auth's `signUp`, `signInWithPassword`, and `signOut`. For recovery, request a link with `resetPasswordForEmail`, establish the recovery session from the link, and call `updateUser` with the new password. The local configuration allows a web recovery callback at `http://localhost:8081/reset-password`; configure the actual app URL or deep link when integrating the corresponding screen.
+
+The Data API grants signed-in users read access to the catalog. Maintainers update it through Studio or SQL. Users can manage their own routines, workout history, and rest-day entries. Child records follow the access rules of their parent. Inserts into routines, workout sessions, and rest days can omit `user_id` because PostgreSQL defaults it to the signed-in user's ID.
+
+To check access locally, create and confirm two accounts. Using each account's session, check that both can read the catalog and that the second account cannot read, edit, delete, or attach records to the first account's data. Use the publishable key for these checks so the policies apply.
+
+Before sending email to real users, configure the hosted project's production redirect URLs and a custom SMTP provider in the Supabase dashboard.
 
 ## How the data is organized
 
