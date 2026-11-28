@@ -27,15 +27,30 @@
     "site_url": "http://localhost:8081",
     "additional_redirect_urls": [
       "http://127.0.0.1:8081",
-      "http://localhost:8081/reset-password",
-      "http://127.0.0.1:8081/reset-password"
+      "http://localhost:8081/**",
+      "http://127.0.0.1:8081/**",
+      "exp://**",
+      "gymstreaks://**"
     ],
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,
     "minimum_password_length": 8,
     "email": {
       "enabled": true,
-      "enable_confirmations": true
+      "enable_confirmations": true,
+      "otp_length": 6,
+      "otp_expiry": 600,
+      "max_frequency": "30s",
+      "template": {
+        "confirmation": {
+          "subject": "Your GymStreaks code",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "recovery": {
+          "subject": "Reset your GymStreaks password",
+          "content_path": "./supabase/templates/recovery.html"
+        }
+      }
     }
   }
 }

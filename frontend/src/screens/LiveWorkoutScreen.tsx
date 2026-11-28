@@ -36,6 +36,9 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 type Props = {
   workout: Workout;
   history: History;
+  startedAt?: number; // when the workout began (kept when resuming)
+  initialExercises?: LiveExercise[]; // progress to resume from
+  onProgress?: (exercises: LiveExercise[]) => void; // called after every change, to save a draft
   onDiscard: () => void;
   onEdit: () => void; // opens Edit workout; the timer keeps running
   onFinish: (summary: SessionSummary, logged: LiveExercise[]) => void;
@@ -54,18 +57,26 @@ const formatTime = (secs: number) => {
   return h > 0 ? `${h}:${mmss}` : mmss;
 };
 
-export default function LiveWorkoutScreen({ workout, history, onDiscard, onEdit, onFinish, restSecs, onRestChange }: Props) {
+export default function LiveWorkoutScreen({ workout, history, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const [exercises, setExercises] = useState<LiveExercise[]>(() => startSession(workout, history));
+  const [exercises, setExercises] = useState<LiveExercise[]>(() => initialExercises ?? startSession(workout, history));
   // Merge edits made in "Edit workout" into the running session.
   const [syncedPlan, setSyncedPlan] = useState(workout);
   if (syncedPlan !== workout) {
     setSyncedPlan(workout);
     setExercises(syncSession(exercises, syncedPlan, workout, history));
   }
-  const [startedAt] = useState(() => Date.now());
-  const [elapsed, setElapsed] = useState(0);
+  const [startedAt] = useState(() => startedAtProp ?? Date.now());
+  const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - startedAt) / 1000));
+
+  // Report every change so the app can save a draft (skips the first render).
+  const reported = useRef(exercises);
+  useEffect(() => {
+    if (reported.current === exercises) return;
+    reported.current = exercises;
+    onProgress?.(exercises);
+  }, [exercises, onProgress]);
   const [showDiscard, setShowDiscard] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);

@@ -2,29 +2,36 @@ import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKg } from '../data';
+import { cmToFtIn, ftInToCm, HeightUnit, kgToLb, lbToKg, WeightUnit } from '../lib/units';
 import { Gender, Profile } from '../journal';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import SetStepper from './SetStepper';
 
 const GENDERS: Gender[] = ['Male', 'Female', 'Other'];
 
-// Edit weight, height, gender and age. Mount it only while open (it copies the profile when it opens).
+// Edit weight, height, gender (and age if there's no date of birth), in kg/lb and cm/ft.
+// Mount it only while open (it copies the profile when it opens).
 export default function BodySheet({ profile, onSave, onClose }: { profile: Profile; onSave: (p: Profile) => void; onClose: () => void }) {
   const { kicker } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const [weight, setWeight] = useState(formatKg(profile.weight));
-  const [height, setHeight] = useState(String(profile.height));
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(profile.weightUnit ?? 'kg');
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>(profile.heightUnit ?? 'cm');
+  const [kg, setKg] = useState(profile.weight);
+  const [cm, setCm] = useState(profile.height);
   const [age, setAge] = useState(String(profile.age));
   const [gender, setGender] = useState<Gender>(profile.gender);
+  const { ft, inch } = cmToFtIn(cm);
 
   const save = () =>
     onSave({
       ...profile,
-      weight: parseFloat(weight) || profile.weight,
-      height: parseInt(height, 10) || profile.height,
-      age: parseInt(age, 10) || profile.age,
+      weight: Math.round(kg * 100) / 100,
+      height: cm,
+      age: profile.dateOfBirth ? profile.age : parseInt(age, 10) || profile.age,
       gender,
+      weightUnit,
+      heightUnit,
     });
 
   return (
@@ -37,15 +44,28 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
           <Text style={styles.title}>Edit your details</Text>
           <Text style={styles.sub}>Used for your Strength Score and journal entries.</Text>
 
-          <Row label="Weight" unit="kg">
-            <SetStepper value={weight} onChange={setWeight} step={0.5} decimals label="weight" max={300} />
+          <Row label="Weight" unit={<Units options={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />}>
+            {weightUnit === 'kg' ? (
+              <SetStepper value={formatKg(Math.round(kg * 2) / 2)} onChange={(v) => setKg(Math.min(300, Math.max(20, parseFloat(v) || 0)))} step={0.5} decimals label="weight in kilograms" max={300} />
+            ) : (
+              <SetStepper value={String(Math.round(kgToLb(kg)))} onChange={(v) => setKg(lbToKg(Math.min(660, Math.max(44, parseInt(v, 10) || 0))))} step={1} label="weight in pounds" max={660} />
+            )}
           </Row>
-          <Row label="Height" unit="cm">
-            <SetStepper value={height} onChange={setHeight} step={1} label="height" max={250} />
+          <Row label="Height" unit={<Units options={['cm', 'ft']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />}>
+            {heightUnit === 'cm' ? (
+              <SetStepper value={String(cm)} onChange={(v) => setCm(Math.min(250, Math.max(50, parseInt(v, 10) || 0)))} step={1} label="height in centimetres" max={250} />
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                <SetStepper value={String(ft)} onChange={(v) => setCm(ftInToCm(Math.min(8, Math.max(2, parseInt(v, 10) || 0)), inch))} step={1} label="feet" max={8} />
+                <SetStepper value={String(inch)} onChange={(v) => setCm(ftInToCm(ft, Math.min(11, Math.max(0, parseInt(v, 10) || 0))))} step={1} label="inches" max={11} />
+              </View>
+            )}
           </Row>
-          <Row label="Age" unit="years">
-            <SetStepper value={age} onChange={setAge} step={1} label="age" max={100} />
-          </Row>
+          {!profile.dateOfBirth && (
+            <Row label="Age" unit="years">
+              <SetStepper value={age} onChange={setAge} step={1} label="age" max={100} />
+            </Row>
+          )}
 
           <Text style={styles.label}>Gender</Text>
           <View style={styles.segment}>
@@ -65,19 +85,36 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
   );
 }
 
-function Row({ label, unit, children }: { label: string; unit: string; children: React.ReactNode }) {
+function Row({ label, unit, children }: { label: string; unit: React.ReactNode; children: React.ReactNode }) {
   const styles = useStyles();
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       <View style={{ flex: 1 }} />
       {children}
-      <Text style={styles.unit}>{unit}</Text>
+      {typeof unit === 'string' ? <Text style={styles.unit}>{unit}</Text> : <View style={{ marginLeft: 8 }}>{unit}</View>}
+    </View>
+  );
+}
+
+// Tiny kg|lb or cm|ft switch.
+function Units({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.units}>
+      {options.map((o) => (
+        <Pressable key={o} onPress={() => onChange(o)} style={[styles.unitBtn, value === o && styles.segOn]} accessibilityLabel={`Use ${o}`}>
+          <Text style={[styles.unitText, value === o && styles.segTextOn]}>{o}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
+  units: { borderRadius: radius.pill, backgroundColor: colors.soft, padding: 2, gap: 2 },
+  unitBtn: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, alignItems: 'center' },
+  unitText: { fontFamily: font.semibold, fontSize: 11.5, color: colors.text2 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingHorizontal: 18, paddingTop: 10 },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: 12 },

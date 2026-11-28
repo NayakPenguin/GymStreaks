@@ -46,7 +46,8 @@ export const TO_BACKEND: Record<string, string> = {
   'cable-crunch': 'cable-crunch',
   'ab-roller': 'ab-wheel-rollout',
   'kb-swing': 'kettlebell-swing',
-  // Not in the backend catalog yet (see BACKEND_NEEDS.md): plank, sled-push
+  plank: 'plank',
+  'sled-push': 'sled-push',
 };
 
 const FROM_BACKEND: Record<string, string> = Object.fromEntries(Object.entries(TO_BACKEND).map(([a, b]) => [b, a]));

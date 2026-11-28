@@ -85,9 +85,16 @@ Copy the **Publishable** key from `supabase status`. For web or the iOS simulato
 
 ## Accounts and access
 
-Local Auth supports email and password. Sign-up requires email confirmation and passwords must be at least eight characters. Open Mailpit at `http://localhost:54324` to find local confirmation and password recovery emails. Supabase routes these test messages to Mailpit on your machine.
+Local Auth supports email and password. Sign-up requires email confirmation and passwords must be at least eight characters. Confirmation and password-reset emails contain a **6-digit code** (templates in `supabase/templates/`), valid for 10 minutes, and can be resent after 30 seconds. Open Mailpit at `http://localhost:54324` to find local emails. Supabase routes these test messages to Mailpit on your machine.
 
-When wiring the app, use Supabase Auth's `signUp`, `signInWithPassword`, and `signOut`. For recovery, request a link with `resetPasswordForEmail`, establish the recovery session from the link, and call `updateUser` with the new password. The local configuration allows a web recovery callback at `http://localhost:8081/reset-password`; configure the actual app URL or deep link when integrating the corresponding screen.
+The app uses Supabase Auth like this:
+
+- Sign up: `signUp({ email, password })`, then `verifyOtp({ email, token, type: 'signup' })` with the code from the email. `resend({ type: 'signup', email })` sends a new code.
+- Sign in: `signInWithPassword`. An unconfirmed email returns "Email not confirmed"; the app sends a new code and shows the code screen.
+- Forgot password: `resetPasswordForEmail(email)`, then `verifyOtp({ email, token, type: 'recovery' })` and `updateUser({ password })`.
+- Google: `signInWithOAuth({ provider: 'google' })` with PKCE. Redirects go to `exp://…` (Expo Go), `gymstreaks://auth/callback` (builds) or the web origin; all are in `additional_redirect_urls`. Google is configured only on the hosted project (Client ID and secret in the dashboard).
+
+The hosted project must use the same code-based templates (Authentication → Emails), which Supabase only allows after custom SMTP is set up.
 
 The Data API grants signed-in users read access to the catalog. Maintainers update it through Studio or SQL. Users can manage their own routines, workout history, and rest-day entries. Child records follow the access rules of their parent. Inserts into routines and rest days can omit `user_id` because PostgreSQL defaults it to the signed-in user's ID. Create sessions through `start_workout`, which sets the owner from the caller's identity.
 
@@ -178,6 +185,22 @@ Call `get_workout_calendar` with inclusive start/end dates and the user's curren
 
 Mark a rest day by inserting its local date into `rest_days`; undo it by deleting that user's date. The composite primary key prevents duplicate rest-day entries. Call `get_exercise_progress` with a catalog ID and optional inclusive date bounds to get the highest logged weight per local date. Bodyweight sets have no weight and do not create a weight progress point.
 
+## Profile, stats and account
+
+- `account_preferences` (one row per user, upsert it): `display_name`, `gender`, `date_of_birth`, `height_cm`, `weight_kg`, `weight_unit` (`kg`/`lb`), `height_unit` (`cm`/`ft`), `experience`, `rest_seconds`, `onboarding_completed`. Weight and height are stored in kg and cm; the unit columns only control display.
+- `body_measurements (local_date, weight_kg, height_cm)`: bodyweight history, one row per user and day.
+- `get_profile_stats(today_local_date)`: all-time `training_days`, `rest_days`, `current_streak`, `best_streak` and `first_local_date`. A streak counts consecutive days with a workout or rest day and is current if the last one was today or yesterday.
+- `delete_workout(target_session_id)`: deletes one of the caller's sessions, including completed ones ("Undo today").
+- `delete_account()`: deletes the caller's Auth user; their data cascades.
+
+## Plans and live workouts used by the app
+
+- `save_routine_plan(target_routine_id, routine_name, routine_auto_rest, plan)` creates or replaces a routine in one transaction. Pass a client-generated UUID so retries can't duplicate it. `plan` is `[{ exercise_id, sets: [{ reps, weight_kg, type }] }]` where `type` is `normal`, `warmup` or `drop`.
+- `start_workout_plan(target_routine_id, workout_local_date, target_session_id)` starts a draft from the plan (including set types) with a client-generated session ID; repeating the call returns the same draft.
+- `save_workout_draft(target_session_id, draft, complete)` replaces the draft's exercises and sets with `[{ exercise_id, sets: [{ reps, weight_kg, type, done, duration_seconds }] }]`. The app calls it while you train so a workout survives the app closing, and with `complete = true` to finish (it calls `finish_workout`).
+- Only one workout can be **completed** per user and local date. Finishing a second one fails with "only one workout per day can be completed". Days that already had several workouts before this rule are left as they are.
+- `plank` (reps are seconds held) and `sled-push` are in the catalog.
+
 ## How the data is organized
 
 - `exercises` holds the project-managed catalog. Exercise IDs are stable slugs. Retire an exercise with `is_active` to preserve existing references.
@@ -185,5 +208,6 @@ Mark a rest day by inserting its local date into `rest_days`; undo it by deletin
 - `routine_weekdays` and `routine_weekday_history` hold current and historical weekday assignments.
 - `workout_sessions`, `workout_session_exercises`, and `workout_sets` hold drafts and completed workouts separately from routine targets. Each session keeps its workout name and local date. Removing a routine clears its link from the session and preserves the completed sets.
 - `rest_days` records explicit rest days by user and local date.
+- `account_preferences` and `body_measurements` hold the profile and bodyweight history.
 
 Weights are stored in kilograms. A missing weight represents a bodyweight set or an unset routine target. A logged workout stores the local date separately from its timestamps so calendar queries can use the date recorded at the time.

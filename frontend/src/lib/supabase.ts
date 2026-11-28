@@ -16,11 +16,24 @@ export const supabase: SupabaseClient | null =
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: Platform.OS === 'web',
+          flowType: 'pkce', // Google sign-in returns a one-time ?code= that is exchanged for a session
         },
       })
     : null;
 
 export const backendEnabled = !!supabase;
+
+// Public auth settings (e.g. whether Google sign-in is switched on). Null if they can't be read.
+export async function fetchAuthSettings(): Promise<{ google: boolean } | null> {
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    const data = (await res.json()) as { external?: Record<string, boolean> };
+    return { google: !!data.external?.google };
+  } catch {
+    return null;
+  }
+}
 
 // Refresh the session token only while the app is in the foreground (Supabase's recommendation for React Native).
 if (supabase && Platform.OS !== 'web') {

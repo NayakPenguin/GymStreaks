@@ -22,6 +22,7 @@ import {
   shortLabel,
   strengthSeries,
 } from '../journal';
+import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = { sessions: Session[]; profile: Profile; onProfileChange: (p: Profile) => void };
@@ -121,7 +122,7 @@ function JournalHome(props: {
         <View style={styles.bodyRow}>
           <Feather name="user" size={16} color={colors.text2} />
           <Text style={styles.bodyText}>
-            {formatKg(profile.weight)} kg · {profile.height} cm · {profile.gender}
+            {formatWeight(profile.weight, profile.weightUnit)} · {formatHeight(profile.height, profile.heightUnit)} · {profile.gender}
           </Text>
           <View style={styles.currentTag}>
             <Text style={styles.currentText}>Current</Text>

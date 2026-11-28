@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
@@ -9,7 +10,8 @@ import type { Session as AuthSession } from '@supabase/supabase-js';
 import TabBar, { Tab } from './src/components/TabBar';
 import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
 import { useToast } from './src/components/Toast';
-import { FlameMascot } from './src/components/Decor';
+import { LoadingOverlay, LoadingScreen } from './src/components/Loading';
+import ConfirmDialog from './src/components/ConfirmDialog';
 import HomeScreen from './src/screens/HomeScreen';
 import WorkoutsTab from './src/screens/WorkoutsTab';
 import EditWorkoutScreen from './src/screens/EditWorkoutScreen';
@@ -18,7 +20,6 @@ import JournalScreen from './src/screens/JournalScreen';
 import ShareSummaryScreen from './src/screens/ShareSummaryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import AuthScreen from './src/screens/AuthScreen';
-import ConfirmDialog from './src/components/ConfirmDialog';
 import OnboardingScreen, { OnboardingAnswers } from './src/screens/OnboardingScreen';
 import {
   baseStats,
@@ -34,14 +35,16 @@ import {
   uid,
   Workout,
 } from './src/data';
-import { isoDate, Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/journal';
+import { isoDate, parseDate, Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/journal';
 import { supabase } from './src/lib/supabase';
 import * as api from './src/lib/api';
 import { isSavable } from './src/lib/catalog';
+import { ageFromDob } from './src/lib/units';
 import { makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
 const longDate = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
 // Theme mode (system / light / dark) wraps everything.
 export default function App() {
@@ -59,19 +62,22 @@ const profileFromAnswers = (a: OnboardingAnswers, base: Profile): Profile => ({
   ...base,
   name: a.name,
   handle: a.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
-  tagline: a.goal,
   gender: a.gender,
-  age: a.age,
+  dateOfBirth: a.dateOfBirth,
+  age: ageFromDob(a.dateOfBirth),
   height: a.height,
   weight: a.weight,
-  goal: a.goal,
+  heightUnit: a.heightUnit,
+  weightUnit: a.weightUnit,
   experience: a.experience,
-  weeklyGoal: a.weeklyGoal,
 });
 
-// Decides what to show: sign in → onboarding → the app. Without Supabase settings the app runs as a demo.
+// Starter plans with real UUIDs so they can be saved with save_routine_plan.
+const starterRoutines = () =>
+  seedWorkouts.map((w) => ({ ...w, id: api.uuid(), exercises: w.exercises.filter((e) => isSavable(e.exId)) }));
+
+// Decides what to show: sign in → (loading account) → onboarding → the app. Without Supabase it's a demo.
 function Root() {
-  const styles = useStyles();
   const [fontsLoaded, fontError] = useFonts({
     DMSans_400Regular,
     DMSans_500Medium,
@@ -81,10 +87,16 @@ function Root() {
   });
   const [authReady, setAuthReady] = useState(!supabase);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [holdAuth, setHoldAuth] = useState(false); // password reset: stay on the auth screen until it's saved
+  const [finishingLink, setFinishingLink] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const [account, setAccount] = useState<api.AccountProfile | null>(null);
+  const [accountError, setAccountError] = useState('');
   const [demo, setDemo] = useState(!supabase);
   const [demoProfile, setDemoProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
   const [onboardError, setOnboardError] = useState('');
+  const userId = session?.user.id;
 
   useEffect(() => {
     if (!supabase) return;
@@ -96,60 +108,99 @@ function Root() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if ((!fontsLoaded && !fontError) || !authReady) {
-    return (
-      <View style={[styles.root, { alignItems: 'center', justifyContent: 'center' }]}>
-        <FlameMascot size={96} />
-      </View>
-    );
-  }
+  // Sign-in links that open the app directly (e.g. Google on Android, or a link from an email).
+  const url = Linking.useLinkingURL();
+  useEffect(() => {
+    if (!supabase || !url || Platform.OS === 'web' || !/[?#&](code|access_token|error_description)=/.test(url)) return;
+    setFinishingLink(true);
+    setLinkError('');
+    api
+      .finishOAuthRedirect(url)
+      .catch((e) => setLinkError(errorText(e)))
+      .finally(() => setFinishingLink(false));
+  }, [url]);
+
+  // Load the signed-in account's profile (it decides onboarding vs. the app).
+  const loadAccount = useCallback(async (s: AuthSession) => {
+    setAccountError('');
+    try {
+      setAccount(await api.fetchProfile(s.user));
+    } catch (e) {
+      setAccountError(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    setAccount(null);
+    if (session) loadAccount(session);
+    // only when the user changes (token refreshes keep the same account)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  if ((!fontsLoaded && !fontError) || !authReady) return <LoadingScreen />;
+  if (finishingLink) return <LoadingScreen message="Signing you in…" />;
 
   // Signed in to Supabase
-  if (session) {
-    const meta = (session.user.user_metadata ?? {}) as api.ProfileMeta;
-    if (!meta.onboarding_completed) {
+  if (session && !holdAuth) {
+    if (accountError)
+      return (
+        <LoadingScreen
+          error={`We couldn’t load your account.\n${accountError}`}
+          onRetry={() => loadAccount(session)}
+          onSecondary={() => api.signOut()}
+          secondaryLabel="Log out"
+        />
+      );
+    if (!account) return <LoadingScreen message="Loading your account…" />;
+    if (!account.onboarded) {
       return (
         <OnboardingScreen
-          initialName={meta.display_name ?? ''}
+          initialName={account.suggestedName}
           saving={saving}
+          error={onboardError}
           onDone={async (a) => {
             setSaving(true);
             setOnboardError('');
             try {
               if (a.starterWorkouts) {
                 const existing = await api.fetchRoutines();
-                if (existing.length === 0) {
-                  for (const [i, w] of seedWorkouts.entries()) {
-                    await api.createRoutine({ ...w, exercises: w.exercises.filter((e) => isSavable(e.exId)) }, i + 1);
-                  }
-                }
+                if (existing.length === 0) for (const w of starterRoutines()) await api.saveRoutine(w);
               }
-              await api.saveProfileMeta({
-                onboarding_completed: true,
+              await api.recordBody(isoDate(new Date()), a.weight, a.height);
+              await api.saveProfile({
                 display_name: a.name,
                 gender: a.gender,
-                age_years: a.age,
+                date_of_birth: a.dateOfBirth,
                 height_cm: a.height,
-                weight_kg: a.weight,
-                goal: a.goal,
+                weight_kg: Math.round(a.weight * 100) / 100,
+                height_unit: a.heightUnit,
+                weight_unit: a.weightUnit,
                 experience: a.experience,
-                weekly_goal: a.weeklyGoal,
+                onboarding_completed: true,
               });
+              setAccount({ ...account, ...profileFromAnswers(a, account), onboarded: true });
             } catch (e) {
-              setOnboardError(e instanceof Error ? e.message : 'Could not save');
+              setOnboardError(`Couldn’t finish setting up. ${errorText(e)}`);
             } finally {
               setSaving(false);
             }
           }}
-          error={onboardError}
         />
       );
     }
-    return <Main key={session.user.id} account={session} initialProfile={api.profileFromUser(session.user)} onSignOut={() => api.signOut()} />;
+    return <Main key={session.user.id} account={session} initialProfile={account} onSignOut={() => api.signOut()} />;
   }
 
   // Not signed in
-  if (!demo) return <AuthScreen onDemo={() => setDemo(true)} />;
+  if (!demo || holdAuth)
+    return (
+      <>
+        <AuthScreen onDemo={() => setDemo(true)} onHold={setHoldAuth} />
+        {!!linkError && (
+          <ConfirmDialog visible icon="alert-circle" title="Sign-in didn’t finish" body={linkError} cancelLabel="OK" onCancel={() => setLinkError('')} onConfirm={() => setLinkError('')} />
+        )}
+      </>
+    );
   if (!demoProfile) return <OnboardingScreen onDone={(a) => setDemoProfile(profileFromAnswers(a, seedProfile))} />;
   return (
     <Main
@@ -164,7 +215,10 @@ function Root() {
   );
 }
 
-type MainProps = { account: AuthSession | null; initialProfile: Profile; onSignOut: () => void };
+type MainProps = { account: AuthSession | null; initialProfile: Profile & { restSeconds?: number }; onSignOut: () => void | Promise<void> };
+
+// The live workout that's on screen: the plan it came from, its backend draft, and where to resume from.
+type LiveState = { routineId: string; sessionId: string | null; startedAt: number; initial?: LiveExercise[] };
 
 // The app itself. With an account, data comes from Supabase; in the demo it's sample data in memory.
 function Main({ account, initialProfile, onSignOut }: MainProps) {
@@ -179,20 +233,23 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
   const [history, setHistory] = useState<History>(online ? {} : seedHistory);
   const [sessions, setSessions] = useState<Session[]>(online ? [] : seedSessions); // journal, newest first
   const [calendar, setCalendar] = useState<api.CalendarDay[]>([]);
-  const [loading, setLoading] = useState(online);
+  const [stats, setStats] = useState<api.ProfileStats | null>(null);
+  const [loaded, setLoaded] = useState(!online);
+  const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState<string | null>(null); // blocking overlay message
   const [todayPlanId, setTodayPlanId] = useState<string | null>(null);
   const [demoToday, setDemoToday] = useState<DayStatus>('none');
   const [lastSession, setLastSession] = useState<SessionSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [liveId, setLiveId] = useState<string | null>(null);
-  const [liveEditing, setLiveEditing] = useState(false);
-  // Pop-ups: "Undo today?" and "You already logged today" (only one workout or rest day per day).
-  const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null); // "Edit workout" opened from the live workout
+  const [live, setLive] = useState<LiveState | null>(null);
+  const [liveEditing, setLiveEditing] = useState(false); // "Edit workout" opened from the live workout
+  const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null);
   const [showSummary, setShowSummary] = useState(false);
-  const [restSecs, setRestSecs] = useState(DEFAULT_REST);
+  const [restSecs, setRestSecs] = useState(initialProfile.restSeconds ?? DEFAULT_REST);
   const [demoSessionId, setDemoSessionId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile>(initialProfile);
+  const busyRef = useRef(false);
 
   const week = useMemo(() => currentWeek(), []);
   const today = useMemo(() => isoDate(new Date()), []);
@@ -201,7 +258,23 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     return Array.from({ length: 7 }, (_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - week.todayIndex + i)));
   }, [week.todayIndex]);
 
-  const showError = useCallback((e: unknown) => toast.show(e instanceof Error ? e.message : 'Something went wrong', { icon: 'alert-circle' }), [toast]);
+  const showError = useCallback((e: unknown) => toast.show(errorText(e), { icon: 'alert-circle' }), [toast]);
+
+  // Runs one blocking action at a time behind a loading overlay, so nothing can be tapped twice.
+  const withBusy = async <T,>(message: string, fn: () => Promise<T>): Promise<T | undefined> => {
+    if (busyRef.current) return undefined;
+    busyRef.current = true;
+    setBusy(message);
+    try {
+      return await fn();
+    } catch (e) {
+      showError(e);
+      return undefined;
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  };
 
   // ---------- Loading from Supabase ----------
   const buildHistory = (list: Session[]): History => {
@@ -213,43 +286,51 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
   const refreshCalendar = useCallback(async () => {
     const start = new Date();
     start.setDate(start.getDate() - 364);
-    setCalendar(await api.fetchCalendar(isoDate(start), today, today));
+    const [cal, st] = await Promise.all([api.fetchCalendar(isoDate(start), today, today), api.fetchStats(today)]);
+    setCalendar(cal);
+    setStats(st);
   }, [today]);
 
   const refreshHistory = useCallback(async () => {
-    const list = await api.fetchHistory(profile);
+    const weights = await api.fetchBodyweights();
+    const list = await api.fetchHistory(profile, weights);
     setSessions(list);
     setHistory(buildHistory(list));
+    return list;
   }, [profile]);
 
   const refreshRoutines = useCallback(async () => setWorkouts(await api.fetchRoutines()), []);
 
-  useEffect(() => {
-    if (!online) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        await api.loadCatalog();
-        const [routines, list] = await Promise.all([api.fetchRoutines(), api.fetchHistory(initialProfile)]);
-        if (cancelled) return;
-        setWorkouts(routines);
-        setSessions(list);
-        setHistory(buildHistory(list));
-        await refreshCalendar();
-      } catch (e) {
-        showError(e);
-      } finally {
-        if (!cancelled) setLoading(false);
+  const loadAll = useCallback(async () => {
+    setLoadError('');
+    try {
+      await api.loadCatalog();
+      const [routines, weights] = await Promise.all([api.fetchRoutines(), api.fetchBodyweights()]);
+      const list = await api.fetchHistory(initialProfile, weights);
+      const hist = buildHistory(list);
+      await refreshCalendar();
+      const draft = await api.fetchOpenDraft(hist);
+      setWorkouts(routines);
+      setSessions(list);
+      setHistory(hist);
+      if (draft && draft.routineId && routines.some((r) => r.id === draft.routineId)) {
+        setLive({ routineId: draft.routineId, sessionId: draft.id, startedAt: draft.startedAt, initial: draft.exercises });
+        toast.show('Picked up your workout where you left off', { icon: 'play-circle' });
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+      setLoaded(true);
+    } catch (e) {
+      setLoadError(errorText(e));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialProfile, refreshCalendar]);
+
+  useEffect(() => {
+    if (online) loadAll();
     // load once per account
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  // Save routine edits to Supabase shortly after the last change (one save at a time per routine).
+  // Save routine edits shortly after the last change (one save at a time per routine).
   const pendingSaves = useRef<Record<string, { timer: ReturnType<typeof setTimeout>; latest: Workout }>>({});
   const queueSave = (w: Workout) => {
     if (!online) return;
@@ -262,6 +343,36 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     }, 900);
     pendingSaves.current[w.id] = { timer, latest: w };
   };
+  // Saves a routine's pending edits right away (before starting it).
+  const flushSave = async (id: string) => {
+    const p = pendingSaves.current[id];
+    if (!p) return;
+    clearTimeout(p.timer);
+    delete pendingSaves.current[id];
+    await api.saveRoutine(p.latest);
+  };
+
+  // Rest time is a per-account setting.
+  const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changeRest = (secs: number) => {
+    setRestSecs(secs);
+    if (!online) return;
+    if (restTimer.current) clearTimeout(restTimer.current);
+    restTimer.current = setTimeout(() => api.saveProfile({ rest_seconds: secs }).catch(showError), 800);
+  };
+
+  // While a workout is live, save progress as a draft a moment after each change.
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveProgress = (logged: LiveExercise[]) => {
+    if (!online || !live?.sessionId) return;
+    const sid = live.sessionId;
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => api.saveWorkoutDraft(sid, logged).catch(() => {}), 1500);
+  };
+  const stopDraftTimer = () => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = null;
+  };
 
   // ---------- Stats ----------
   const calByDate = useMemo(() => new Map(calendar.map((d) => [d.local_date, d])), [calendar]);
@@ -269,22 +380,26 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
   const weekStatus: DayStatus[] = online
     ? weekIsos.map((iso, i) => (i > week.todayIndex ? 'none' : api.dayStatusOf(calByDate.get(iso))))
     : seedWeek.map((s, i) => (i < week.todayIndex ? s : i === week.todayIndex ? demoToday : 'none'));
-  const workoutDays = online ? calendar.filter((d) => d.workout_count > 0).length : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0);
-  const restDays = online ? calendar.filter((d) => d.is_rest_day).length : baseStats.restDays + (demoToday === 'rest' ? 1 : 0);
+  const workoutDays = online ? (stats?.training_days ?? 0) : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0);
+  const restDays = online ? (stats?.rest_days ?? 0) : baseStats.restDays + (demoToday === 'rest' ? 1 : 0);
   const skipped = online ? calendar.filter((d) => d.day_status === 'skipped').length : baseStats.skipped;
-  const since = online ? longDate(new Date(account!.user.created_at)) : baseStats.since;
+  const since = online
+    ? longDate(stats?.first_local_date ? parseDate(stats.first_local_date) : new Date(account!.user.created_at))
+    : baseStats.since;
 
   const editing = workouts.find((w) => w.id === editingId) ?? null;
-  const live = workouts.find((w) => w.id === liveId) ?? null;
+  const liveWorkout = live ? (workouts.find((w) => w.id === live.routineId) ?? null) : null;
   const planned = workouts.find((w) => w.id === todayPlanId) ?? null;
+  const todaySession = sessions.find((x) => x.date === today);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busyRef.current) return true;
       if (showSummary) {
         setShowSummary(false);
         return true;
       }
-      if (liveId) {
+      if (live) {
         setLiveEditing(false); // back from Edit workout to the live workout; never leave a live workout
         return true;
       }
@@ -295,7 +410,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
       return false;
     });
     return () => sub.remove();
-  }, [liveId, editingId, showSummary]);
+  }, [live, editingId, showSummary]);
 
   // ---------- Actions ----------
   const openWorkout = (id: string) => {
@@ -303,40 +418,61 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     setEditingId(id);
   };
 
-  const finishWorkout = (summary: SessionSummary, logged: LiveExercise[]) => {
-    setHistory((prev) => {
-      const next = { ...prev };
-      for (const e of logged) {
-        const done = e.sets.filter((s) => s.done).map(({ type, kg, reps }) => ({ type, kg, reps }));
-        if (done.length) next[e.exId] = done;
-      }
-      return next;
+  // One workout per day: if today already has a workout or a rest day, undo it first.
+  const startWorkout = (id: string) => {
+    if (todayStatus !== 'none') return setDayDialog('blocked');
+    if (!online) return setLive({ routineId: id, sessionId: null, startedAt: Date.now() });
+    return withBusy('Starting your workout…', async () => {
+      await flushSave(id);
+      const sessionId = api.uuid();
+      await api.startWorkoutDraft(id, today, sessionId);
+      setLive({ routineId: id, sessionId, startedAt: Date.now() });
     });
-    if (live) {
-      const session = sessionFromLive(live, logged, summary, profile);
-      setSessions((prev) => [session, ...prev.filter((x) => x.id !== demoSessionId)]);
-      if (online) {
-        api
-          .logWorkout(live.id, logged, today)
-          .then(() => Promise.all([refreshHistory(), refreshCalendar()]))
-          .catch(showError);
+  };
+
+  const discardWorkout = () => {
+    stopDraftTimer();
+    const sid = live?.sessionId;
+    setLive(null);
+    setLiveEditing(false);
+    if (online && sid) api.discardWorkoutDraft(sid).catch(showError);
+  };
+
+  const finishWorkout = (summary: SessionSummary, logged: LiveExercise[]) =>
+    withBusy('Saving your workout…', async () => {
+      if (!liveWorkout || !live) return;
+      stopDraftTimer();
+      if (online && live.sessionId) {
+        await api.saveWorkoutDraft(live.sessionId, logged, true);
+        await Promise.all([refreshHistory(), refreshCalendar()]);
       } else {
+        const session = sessionFromLive(liveWorkout, logged, summary, profile);
+        setSessions((prev) => [session, ...prev.filter((x) => x.id !== demoSessionId)]);
         setDemoSessionId(session.id);
         setDemoToday('workout');
+        setHistory((prev) => {
+          const next = { ...prev };
+          for (const e of logged) {
+            const done = e.sets.filter((s) => s.done).map(({ type, kg, reps }) => ({ type, kg, reps }));
+            if (done.length) next[e.exId] = done;
+          }
+          return next;
+        });
       }
-    }
-    setLastSession(summary);
-    setLiveId(null);
-    setLiveEditing(false);
-    setEditingId(null);
-    setTab('home');
-    setShowSummary(true);
-  };
+      setLastSession(summary);
+      setLive(null);
+      setLiveEditing(false);
+      setEditingId(null);
+      setTab('home');
+      setShowSummary(true);
+    });
 
   const markRest = () => {
     if (!online) return setDemoToday('rest');
-    setCalendar((prev) => prev.map((d) => (d.local_date === today ? { ...d, is_rest_day: true, day_status: 'rest' } : d)));
-    api.markRestDay(today).then(refreshCalendar).catch(showError);
+    return withBusy('Logging your rest day…', async () => {
+      await api.markRestDay(today);
+      await refreshCalendar();
+    });
   };
 
   const undoToday = () => {
@@ -345,23 +481,17 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
       setLastSession(null);
       if (demoSessionId) setSessions((prev) => prev.filter((x) => x.id !== demoSessionId));
       setDemoSessionId(null);
+      toast.show(todayStatus === 'rest' ? 'Rest day removed' : 'Today’s workout removed', { icon: 'rotate-ccw' });
       return;
     }
-    if (todayStatus === 'rest') {
-      api.unmarkRestDay(today).then(refreshCalendar).catch(showError);
-    } else {
-      toast.show('Finished workouts can’t be removed yet — coming with the next backend update.', { icon: 'info' });
-    }
+    return withBusy('Undoing today…', async () => {
+      if (todayStatus === 'rest') await api.unmarkRestDay(today);
+      else if (todaySession) await api.deleteWorkout(todaySession.id);
+      await Promise.all([refreshHistory(), refreshCalendar()]);
+      setLastSession(null);
+      toast.show(todayStatus === 'rest' ? 'Rest day removed' : 'Today’s workout removed', { icon: 'rotate-ccw' });
+    });
   };
-
-  // One workout per day: if today already has a workout or a rest day, undo it first.
-  const startWorkout = (id: string) => {
-    if (todayStatus !== 'none') return setDayDialog('blocked');
-    setLiveId(id);
-  };
-
-  // Finished workouts can only be undone in the demo for now (the backend can't delete a finished session yet).
-  const canUndoToday = !online || todayStatus === 'rest';
 
   const changeWorkout = (w: Workout) => {
     setWorkouts((prev) => prev.map((x) => (x.id === w.id ? w : x)));
@@ -372,82 +502,82 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     const p = pendingSaves.current[w.id];
     if (p) clearTimeout(p.timer);
     delete pendingSaves.current[w.id];
-    setWorkouts((prev) => prev.filter((x) => x.id !== w.id));
-    if (todayPlanId === w.id) setTodayPlanId(null);
-    if (editingId === w.id) setEditingId(null);
-    toast.show(`${w.name} deleted`, { icon: 'trash-2' });
-    if (online) api.deleteRoutine(w.id).catch((e) => {
-      showError(e);
-      refreshRoutines().catch(() => {});
+    if (!online) {
+      setWorkouts((prev) => prev.filter((x) => x.id !== w.id));
+      if (todayPlanId === w.id) setTodayPlanId(null);
+      if (editingId === w.id) setEditingId(null);
+      toast.show(`${w.name} deleted`, { icon: 'trash-2' });
+      return;
+    }
+    return withBusy('Deleting workout…', async () => {
+      await api.deleteRoutine(w.id);
+      setWorkouts((prev) => prev.filter((x) => x.id !== w.id));
+      if (todayPlanId === w.id) setTodayPlanId(null);
+      if (editingId === w.id) setEditingId(null);
+      toast.show(`${w.name} deleted`, { icon: 'trash-2' });
     });
   };
 
-  const newWorkout = async () => {
-    const draft: Workout = { id: uid(), name: 'New Workout', focus: [], exercises: [] };
+  const newWorkout = () => {
     if (!online) {
+      const draft: Workout = { id: uid(), name: 'New Workout', focus: [], exercises: [] };
       setWorkouts((prev) => [...prev, draft]);
       return setEditingId(draft.id);
     }
-    try {
-      const id = await api.createRoutine(draft, workouts.length + 1);
-      await refreshRoutines();
-      setEditingId(id);
-    } catch (e) {
-      showError(e);
-    }
+    return withBusy('Creating workout…', async () => {
+      const draft: Workout = { id: api.uuid(), name: 'New Workout', focus: [], exercises: [] };
+      await api.saveRoutine(draft);
+      setWorkouts((prev) => [...prev, draft]);
+      setEditingId(draft.id);
+    });
   };
 
-  const createStarters = async () => {
-    try {
-      setLoading(true);
-      for (const [i, w] of seedWorkouts.entries()) {
-        await api.createRoutine({ ...w, exercises: w.exercises.filter((e) => isSavable(e.exId)) }, workouts.length + i + 1);
-      }
+  const createStarters = () =>
+    withBusy('Adding starter workouts…', async () => {
+      for (const w of starterRoutines()) await api.saveRoutine(w);
       await refreshRoutines();
       toast.show('Starter workouts added', { icon: 'check-circle' });
-    } catch (e) {
-      showError(e);
-    } finally {
-      setLoading(false);
-    }
-  };
+    });
 
   const changeProfile = (p: Profile) => {
+    const bodyChanged = p.weight !== profile.weight || p.height !== profile.height;
     setProfile(p);
-    if (online)
-      api
-        .saveProfileMeta({ display_name: p.name, gender: p.gender, age_years: p.age, height_cm: p.height, weight_kg: p.weight })
-        .catch(showError);
+    if (!online) return;
+    api
+      .saveProfile({
+        display_name: p.name,
+        gender: p.gender,
+        height_cm: Math.round(p.height),
+        weight_kg: Math.round(p.weight * 100) / 100,
+        weight_unit: p.weightUnit ?? 'kg',
+        height_unit: p.heightUnit ?? 'cm',
+        ...(p.dateOfBirth ? {} : { age_years: p.age }),
+      })
+      .then(() => (bodyChanged ? api.recordBody(today, p.weight, p.height) : undefined))
+      .catch(showError);
   };
 
+  const logOut = () => withBusy(online ? 'Signing out…' : 'Leaving the demo…', async () => onSignOut());
+
+  const deleteAccount = () => withBusy('Deleting your account…', () => api.deleteAccount());
+
   // ---------- Screens ----------
-  const todayName = lastSession?.name ?? sessions.find((x) => x.date === today)?.name ?? 'workout';
+  if (online && !loaded)
+    return (
+      <LoadingScreen
+        message="Loading your workouts…"
+        error={loadError ? `We couldn’t load your data.\n${loadError}` : undefined}
+        onRetry={loadAll}
+        onSecondary={() => onSignOut()}
+        secondaryLabel="Log out"
+      />
+    );
+
+  const todayName = lastSession?.name ?? todaySession?.name ?? 'workout';
   const dayDialogView = (() => {
     if (!dayDialog) return null;
     const close = () => setDayDialog(null);
     const isRest = todayStatus === 'rest';
-    const undo = () => {
-      close();
-      undoToday();
-      toast.show(isRest ? 'Rest day removed' : 'Today’s workout removed', { icon: 'rotate-ccw' });
-    };
-    if (!canUndoToday)
-      return (
-        <ConfirmDialog
-          visible
-          icon="info"
-          tone="primary"
-          title={dayDialog === 'blocked' ? 'You’ve already trained today' : 'Can’t undo a finished workout yet'}
-          body={
-            dayDialog === 'blocked'
-              ? `Only one workout counts per day, and today’s ${todayName} is already saved. Removing a finished workout needs a backend update, so come back tomorrow.`
-              : 'Removing a finished workout needs a backend update. It’s on the list for the next release.'
-          }
-          cancelLabel="OK"
-          onCancel={close}
-          onConfirm={close}
-        />
-      );
     return (
       <ConfirmDialog
         visible
@@ -464,7 +594,10 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
         }
         confirmLabel={isRest ? 'Undo rest day' : 'Undo workout'}
         onCancel={close}
-        onConfirm={undo}
+        onConfirm={() => {
+          close();
+          undoToday();
+        }}
       />
     );
   })();
@@ -479,35 +612,39 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
     );
   }
 
-  if (live) {
+  if (live && liveWorkout) {
     return (
       <View style={styles.root}>
         <StatusBar style={liveEditing ? barStyle : 'light'} />
         {/* Kept mounted (just hidden) while editing, so the duration, set timer and rest keep running. */}
         <View style={[styles.body, liveEditing && styles.hidden]}>
           <LiveWorkoutScreen
-            workout={live}
+            workout={liveWorkout}
             history={history}
-            onDiscard={() => setLiveId(null)}
+            startedAt={live.startedAt}
+            initialExercises={live.initial}
+            onProgress={saveProgress}
+            onDiscard={discardWorkout}
             onEdit={() => setLiveEditing(true)}
             onFinish={finishWorkout}
             restSecs={restSecs}
-            onRestChange={setRestSecs}
+            onRestChange={changeRest}
           />
         </View>
         {liveEditing && (
           <View style={styles.body}>
             <EditWorkoutScreen
               mode="live"
-              workout={live}
+              workout={liveWorkout}
               isToday={false}
               onChange={changeWorkout}
               onBack={() => setLiveEditing(false)}
               restSecs={restSecs}
-              onRestChange={setRestSecs}
+              onRestChange={changeRest}
             />
           </View>
         )}
+        <LoadingOverlay message={busy} />
         {toast.view}
       </View>
     );
@@ -525,9 +662,10 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
           onStart={() => startWorkout(editing.id)}
           onDelete={() => deleteWorkout(editing)}
           restSecs={restSecs}
-          onRestChange={setRestSecs}
+          onRestChange={changeRest}
         />
         {dayDialogView}
+        <LoadingOverlay message={busy} />
         {toast.view}
       </View>
     );
@@ -568,7 +706,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
               onNew={newWorkout}
               onDelete={deleteWorkout}
               onCreateStarters={online ? createStarters : undefined}
-              loading={loading}
+              loading={!!busy}
             />
           )}
           {tab === 'journal' && <JournalScreen sessions={sessions} profile={profile} onProfileChange={changeProfile} />}
@@ -582,7 +720,8 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
               sessions={sessions}
               onOpenWorkouts={() => setTab('workouts')}
               email={account?.user.email}
-              onLogOut={onSignOut}
+              onLogOut={logOut}
+              onDeleteAccount={online ? deleteAccount : undefined}
             />
           )}
         </View>
@@ -599,6 +738,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
         }}
       />
       {dayDialogView}
+      <LoadingOverlay message={busy} />
       {toast.view}
     </View>
   );

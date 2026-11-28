@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ComponentRef, RefObject, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,26 +6,20 @@ import { Avatar, FlameMascot } from '../components/Decor';
 import SetStepper from '../components/SetStepper';
 import { formatKg } from '../data';
 import { Gender } from '../journal';
+import { ageFromDob, cmToFtIn, formatHeight, formatWeight, ftInToCm, HeightUnit, kgToLb, lbToKg, toIsoDate, WeightUnit } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 export type OnboardingAnswers = {
   name: string;
   gender: Gender;
-  age: number;
-  height: number;
-  weight: number;
-  goal: string;
+  dateOfBirth: string; // YYYY-MM-DD
+  height: number; // cm
+  weight: number; // kg
+  heightUnit: HeightUnit;
+  weightUnit: WeightUnit;
   experience: string;
-  weeklyGoal: number;
   starterWorkouts: boolean;
 };
-
-const GOALS: { label: string; hint: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
-  { label: 'Build muscle', hint: 'Grow size with steady volume', icon: 'arm-flex-outline' },
-  { label: 'Get stronger', hint: 'Lift heavier on the big lifts', icon: 'weight-lifter' },
-  { label: 'Lose fat', hint: 'Train regularly, keep muscle', icon: 'fire' },
-  { label: 'Stay consistent', hint: 'Build the gym habit first', icon: 'calendar-check-outline' },
-];
 
 const LEVELS: { label: string; hint: string }[] = [
   { label: 'Beginner', hint: 'Less than 6 months of lifting' },
@@ -33,46 +27,76 @@ const LEVELS: { label: string; hint: string }[] = [
   { label: 'Advanced', hint: 'More than 2 years' },
 ];
 
-const STEPS = 6;
+const STEPS = 4;
+const MIN_AGE = 13;
+const MAX_AGE = 100;
 
-// Short first-run setup: name → gender & age → height & weight → goal → experience → weekly goal.
-export default function OnboardingScreen({ initialName = '', saving, error, onDone }: { initialName?: string; saving?: boolean; error?: string; onDone: (a: OnboardingAnswers) => void }) {
+type Props = { initialName?: string; saving?: boolean; error?: string; onDone: (a: OnboardingAnswers) => void };
+
+// Short first-run setup: name → gender & date of birth → height & weight → experience (+ starter workouts).
+export default function OnboardingScreen({ initialName = '', saving, error, onDone }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [step, setStep] = useState(0);
   const [name, setName] = useState(initialName);
   const [gender, setGender] = useState<Gender | null>(null);
-  const [age, setAge] = useState('25');
-  const [height, setHeight] = useState('170');
-  const [weight, setWeight] = useState('70');
-  const [goal, setGoal] = useState<string | null>(null);
+  const [day, setDay] = useState('');
+  const [month, setMonth] = useState('');
+  const [year, setYear] = useState('');
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm');
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
+  const [heightCm, setHeightCm] = useState(170);
+  const [weightKg, setWeightKg] = useState(70);
   const [experience, setExperience] = useState<string | null>(null);
-  const [weeklyGoal, setWeeklyGoal] = useState(4);
   const [starter, setStarter] = useState(true);
+  const monthRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const yearRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const canNext = [name.trim().length > 0, !!gender, true, !!goal, !!experience, true][step];
+  const dob = toIsoDate(day, month, year);
+  const age = dob ? ageFromDob(dob) : null;
+  const dobComplete = day.length > 0 && month.length > 0 && year.length === 4;
+  const dobError = !dobComplete
+    ? ''
+    : !dob
+      ? 'That date doesn’t exist — check the day and month.'
+      : age! < MIN_AGE
+        ? `You need to be at least ${MIN_AGE} to use GymStreaks.`
+        : age! > MAX_AGE
+          ? 'Check the year — that’s over 100 years ago.'
+          : '';
+  const dobOk = !!dob && !dobError;
+
+  const canNext = [name.trim().length > 0, !!gender && dobOk, heightCm > 0 && weightKg > 0, !!experience][step];
 
   const next = () => {
-    if (!canNext) return;
+    if (!canNext || saving) return;
     if (step < STEPS - 1) return setStep(step + 1);
     onDone({
       name: name.trim(),
       gender: gender ?? 'Other',
-      age: parseInt(age, 10) || 25,
-      height: parseInt(height, 10) || 170,
-      weight: parseFloat(weight) || 70,
-      goal: goal ?? 'Stay consistent',
+      dateOfBirth: dob!,
+      height: heightCm,
+      weight: Math.round(weightKg * 100) / 100,
+      heightUnit,
+      weightUnit,
       experience: experience ?? 'Beginner',
-      weeklyGoal,
       starterWorkouts: starter,
     });
   };
+
+  const { ft, inch } = cmToFtIn(heightCm);
+  const bmi = weightKg / Math.pow(heightCm / 100, 2);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       {/* Progress */}
       <View style={styles.top}>
-        <Pressable onPress={() => setStep(Math.max(0, step - 1))} disabled={step === 0} style={[styles.back, step === 0 && { opacity: 0 }]} accessibilityLabel="Back">
+        <Pressable
+          onPress={() => setStep(Math.max(0, step - 1))}
+          disabled={step === 0 || saving}
+          style={[styles.back, step === 0 && { opacity: 0 }]}
+          accessibilityLabel="Back"
+        >
           <Feather name="arrow-left" size={18} color={colors.text} />
         </Pressable>
         <View style={styles.track}>
@@ -100,6 +124,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                 autoCapitalize="words"
                 maxLength={30}
                 onSubmitEditing={next}
+                returnKeyType="next"
               />
             </>
           )}
@@ -108,19 +133,45 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
             <>
               <Avatar size={84} />
               <Text style={styles.title}>A bit about you</Text>
-              <Text style={styles.sub}>Used to compare your lifts with others of your body type.</Text>
+              <Text style={styles.sub}>Used to compare your lifts with others of your age and body type.</Text>
               <Text style={styles.label}>Gender</Text>
               <View style={styles.row3}>
                 {(['Male', 'Female', 'Other'] as Gender[]).map((g) => (
                   <Choice key={g} label={g} on={gender === g} onPress={() => setGender(g)} />
                 ))}
               </View>
-              <View style={styles.stepRow}>
-                <Text style={styles.label}>Age</Text>
-                <View style={{ flex: 1 }} />
-                <SetStepper value={age} onChange={setAge} step={1} label="age" max={99} />
-                <Text style={styles.unit}>years</Text>
+              <Text style={[styles.label, { marginTop: 18 }]}>Date of birth</Text>
+              <View style={styles.dobRow}>
+                <DateField
+                  value={day}
+                  placeholder="DD"
+                  maxLength={2}
+                  onChange={(v) => {
+                    setDay(v);
+                    if (v.length === 2) monthRef.current?.focus();
+                  }}
+                  label="Day"
+                />
+                <Text style={styles.dobSlash}>/</Text>
+                <DateField
+                  inputRef={monthRef}
+                  value={month}
+                  placeholder="MM"
+                  maxLength={2}
+                  onChange={(v) => {
+                    setMonth(v);
+                    if (v.length === 2) yearRef.current?.focus();
+                  }}
+                  label="Month"
+                />
+                <Text style={styles.dobSlash}>/</Text>
+                <DateField inputRef={yearRef} value={year} placeholder="YYYY" maxLength={4} onChange={setYear} label="Year" wide />
               </View>
+              {dobError ? (
+                <Text style={styles.fieldError}>{dobError}</Text>
+              ) : dobOk ? (
+                <Text style={styles.note}>You’re {age}.</Text>
+              ) : null}
             </>
           )}
 
@@ -129,59 +180,67 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
               <MaterialCommunityIcons name="human-male-height" size={56} color={colors.text} />
               <Text style={styles.title}>Height & weight</Text>
               <Text style={styles.sub}>Your Strength Score compares your lifts to your bodyweight. You can change these any time.</Text>
-              <View style={styles.stepRow}>
+
+              <View style={styles.unitHead}>
                 <Text style={styles.label}>Height</Text>
-                <View style={{ flex: 1 }} />
-                <SetStepper value={height} onChange={setHeight} step={1} label="height" max={250} />
-                <Text style={styles.unit}>cm</Text>
+                <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />
+              </View>
+              {heightUnit === 'cm' ? (
+                <View style={styles.stepRow}>
+                  <View style={{ flex: 1 }} />
+                  <SetStepper value={String(heightCm)} onChange={(v) => setHeightCm(Math.min(250, Math.max(50, parseInt(v, 10) || 0)))} step={1} label="height in centimetres" max={250} />
+                  <Text style={styles.unit}>cm</Text>
+                </View>
+              ) : (
+                <View style={styles.stepRow}>
+                  <SetStepper value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(Math.min(8, Math.max(2, parseInt(v, 10) || 0)), inch))} step={1} label="feet" max={8} />
+                  <Text style={styles.unitShort}>ft</Text>
+                  <View style={{ flex: 1 }} />
+                  <SetStepper value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, Math.min(11, Math.max(0, parseInt(v, 10) || 0))))} step={1} label="inches" max={11} />
+                  <Text style={styles.unitShort}>in</Text>
+                </View>
+              )}
+
+              <View style={styles.unitHead}>
+                <Text style={styles.label}>Weight</Text>
+                <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />
               </View>
               <View style={styles.stepRow}>
-                <Text style={styles.label}>Weight</Text>
                 <View style={{ flex: 1 }} />
-                <SetStepper value={weight} onChange={(v) => setWeight(v)} step={0.5} decimals label="weight" max={300} />
-                <Text style={styles.unit}>kg</Text>
+                {weightUnit === 'kg' ? (
+                  <SetStepper
+                    value={formatKg(Math.round(weightKg * 2) / 2)}
+                    onChange={(v) => setWeightKg(Math.min(300, Math.max(20, parseFloat(v) || 0)))}
+                    step={0.5}
+                    decimals
+                    label="weight in kilograms"
+                    max={300}
+                  />
+                ) : (
+                  <SetStepper
+                    value={String(Math.round(kgToLb(weightKg)))}
+                    onChange={(v) => setWeightKg(lbToKg(Math.min(660, Math.max(44, parseInt(v, 10) || 0))))}
+                    step={1}
+                    label="weight in pounds"
+                    max={660}
+                  />
+                )}
+                <Text style={styles.unit}>{weightUnit}</Text>
               </View>
               <Text style={styles.note}>
-                BMI ≈ {formatKg(Math.round(((parseFloat(weight) || 0) / Math.pow((parseInt(height, 10) || 1) / 100, 2)) * 10) / 10)}
+                {formatHeight(heightCm, heightUnit === 'cm' ? 'ft' : 'cm')} · {formatWeight(weightKg, weightUnit === 'kg' ? 'lb' : 'kg')} · BMI ≈{' '}
+                {formatKg(Math.round(bmi * 10) / 10)}
               </Text>
             </>
           )}
 
           {step === 3 && (
             <>
-              <Text style={styles.title}>What’s your main goal?</Text>
-              <Text style={styles.sub}>We’ll tune your tips and starter plan around it.</Text>
-              <View style={{ gap: 10, marginTop: 8 }}>
-                {GOALS.map((g) => (
-                  <BigChoice key={g.label} icon={g.icon} label={g.label} hint={g.hint} on={goal === g.label} onPress={() => setGoal(g.label)} />
-                ))}
-              </View>
-            </>
-          )}
-
-          {step === 4 && (
-            <>
               <Text style={styles.title}>How long have you been training?</Text>
               <Text style={styles.sub}>Helps us suggest sensible starting weights.</Text>
               <View style={{ gap: 10, marginTop: 8 }}>
                 {LEVELS.map((l) => (
                   <BigChoice key={l.label} icon="dumbbell" label={l.label} hint={l.hint} on={experience === l.label} onPress={() => setExperience(l.label)} />
-                ))}
-              </View>
-            </>
-          )}
-
-          {step === 5 && (
-            <>
-              <FlameMascot size={84} />
-              <Text style={styles.title}>How many days a week?</Text>
-              <Text style={styles.sub}>Your weekly goal. Rest days never break your progress.</Text>
-              <View style={styles.days}>
-                {[2, 3, 4, 5, 6].map((d) => (
-                  <Pressable key={d} onPress={() => setWeeklyGoal(d)} style={[styles.day, weeklyGoal === d && styles.dayOn]}>
-                    <Text style={[styles.dayNum, weeklyGoal === d && { color: colors.ink }]}>{d}</Text>
-                    <Text style={[styles.dayLabel, weeklyGoal === d && { color: colors.ink }]}>days</Text>
-                  </Pressable>
                 ))}
               </View>
               <View style={styles.starter}>
@@ -205,7 +264,10 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
           {!!error && <Text style={styles.error}>{error}</Text>}
           <Pressable onPress={next} disabled={!canNext || saving} style={({ pressed }) => [styles.next, (!canNext || saving) && styles.nextOff, pressed && { opacity: 0.85 }]}>
             {saving ? (
-              <ActivityIndicator color={colors.onPrimary} />
+              <>
+                <ActivityIndicator color={colors.onPrimary} />
+                <Text style={styles.nextText}>Setting up…</Text>
+              </>
             ) : (
               <>
                 <Text style={styles.nextText}>{step === STEPS - 1 ? 'Start training' : 'Continue'}</Text>
@@ -216,6 +278,45 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function DateField({ inputRef, ...props }: {
+  value: string;
+  placeholder: string;
+  maxLength: number;
+  onChange: (v: string) => void;
+  label: string;
+  wide?: boolean;
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <TextInput
+      ref={inputRef}
+      value={props.value}
+      onChangeText={(v) => props.onChange(v.replace(/[^0-9]/g, ''))}
+      placeholder={props.placeholder}
+      placeholderTextColor={colors.text3}
+      keyboardType="number-pad"
+      maxLength={props.maxLength}
+      style={[styles.dobInput, props.wide && { width: 104 }]}
+      accessibilityLabel={`Birth ${props.label.toLowerCase()}`}
+    />
+  );
+}
+
+function UnitToggle({ options, labels, value, onChange }: { options: string[]; labels: string[]; value: string; onChange: (v: string) => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.toggle}>
+      {options.map((o, i) => (
+        <Pressable key={o} onPress={() => onChange(o)} style={[styles.toggleBtn, value === o && styles.toggleOn]} accessibilityLabel={`Use ${labels[i]}`}>
+          <Text style={[styles.toggleText, value === o && styles.toggleTextOn]}>{labels[i]}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -281,11 +382,28 @@ const useStyles = makeStyles((colors) => ({
   bigIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   bigLabel: { fontFamily: font.bold, fontSize: 16, color: colors.text },
   bigHint: { fontFamily: font.regular, fontSize: 13, color: colors.text2, marginTop: 1 },
-  days: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  day: { flex: 1, height: 74, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  dayOn: { backgroundColor: colors.lime, borderColor: colors.lime },
-  dayNum: { fontFamily: font.black, fontSize: 26, color: colors.text },
-  dayLabel: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
+  dobRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  dobInput: {
+    width: 72,
+    height: 56,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    textAlign: 'center',
+    fontFamily: font.bold,
+    fontSize: 19,
+    color: colors.text,
+  },
+  dobSlash: { fontFamily: font.bold, fontSize: 20, color: colors.text3 },
+  fieldError: { fontFamily: font.semibold, fontSize: 13, color: colors.danger, marginTop: 6 },
+  unitHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  unitShort: { marginLeft: 8, fontFamily: font.medium, fontSize: 13.5, color: colors.text2 },
+  toggle: { flexDirection: 'row', padding: 3, borderRadius: radius.pill, backgroundColor: colors.soft, marginTop: 8 },
+  toggleBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
+  toggleOn: { backgroundColor: colors.lime },
+  toggleText: { fontFamily: font.semibold, fontSize: 13, color: colors.text2 },
+  toggleTextOn: { fontFamily: font.bold, color: colors.ink },
   starter: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 14, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   starterTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   starterSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 2, lineHeight: 17 },

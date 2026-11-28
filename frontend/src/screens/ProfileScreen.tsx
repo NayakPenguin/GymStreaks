@@ -5,8 +5,9 @@ import BodySheet from '../components/BodySheet';
 import { Avatar, Brand, DumbbellMark } from '../components/Decor';
 import ConfirmDialog from '../components/ConfirmDialog';
 import OptionSheet from '../components/OptionSheet';
-import { formatKg, getExercise } from '../data';
+import { getExercise } from '../data';
 import { Profile, Session, Visibility } from '../journal';
+import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, ThemeMode, useTheme } from '../theme';
 
 type Props = {
@@ -19,11 +20,12 @@ type Props = {
   onOpenWorkouts: () => void;
   email?: string; // signed-in account (none in the demo)
   onLogOut: () => void;
+  onDeleteAccount?: () => void; // signed-in accounts only
 };
 
 type Sheet = 'visibility' | 'units' | 'appearance' | null;
 
-export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, onLogOut }: Props) {
+export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, onLogOut, onDeleteAccount }: Props) {
   const { colors, card, mode, setMode, scheme } = useTheme();
   const styles = useStyles();
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -124,9 +126,9 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
           </Pressable>
         </View>
         <View style={[card, styles.body]}>
-          <Measure icon="briefcase" label="Weight" value={`${formatKg(profile.weight)} kg`} />
+          <Measure icon="briefcase" label="Weight" value={formatWeight(profile.weight, profile.weightUnit)} />
           <View style={styles.vline} />
-          <Measure icon="maximize-2" label="Height" value={`${profile.height} cm`} />
+          <Measure icon="maximize-2" label="Height" value={formatHeight(profile.height, profile.heightUnit)} />
           <View style={styles.vline} />
           <Measure icon="user" label="Gender" value={profile.gender} />
           <View style={styles.vline} />
@@ -150,7 +152,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         <Text style={styles.section}>Training & Preferences</Text>
         <View style={[card, styles.list]}>
           <Row icon={<DumbbellMark size={22} />} title="Workout Plans" value={`${planCount} plans`} onPress={onOpenWorkouts} />
-          <Row icon={<Feather name="sliders" size={18} color={colors.text} />} title="Measurement Units" value="Kilograms (kg)" onPress={() => setSheet('units')} />
+          <Row icon={<Feather name="sliders" size={18} color={colors.text} />} title="Measurement Units" value={profile.weightUnit === 'lb' ? 'Pounds, feet' : 'Kilograms, cm'} onPress={() => setSheet('units')} />
           <Row icon={<Feather name="bell" size={18} color={colors.text} />} title="Workout Reminders" value="6:30 PM" onPress={soon('Reminders')} />
           <Row
             icon={<Feather name={scheme === 'dark' ? 'moon' : 'sun'} size={18} color={colors.text} />}
@@ -181,7 +183,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
             <Feather name="log-out" size={17} color={colors.text} />
             <Text style={styles.logoutText}>{email ? 'Log Out' : 'Exit demo'}</Text>
           </Pressable>
-          <Pressable onPress={() => (email ? setConfirm('delete') : flash('The demo has no account to delete.'))} style={[styles.accountBtn, styles.delete]}>
+          <Pressable onPress={() => (onDeleteAccount ? setConfirm('delete') : flash('The demo has no account to delete.'))} style={[styles.accountBtn, styles.delete]}>
             <Feather name="trash-2" size={17} color={colors.danger} />
             <Text style={styles.deleteText}>Delete Account</Text>
           </Pressable>
@@ -192,7 +194,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         visible={confirm === 'logout'}
         icon="log-out"
         title={email ? 'Log out?' : 'Exit the demo?'}
-        body={email ? `You’ll need your email and password to sign in again (${email}).` : 'The demo data you added will be cleared.'}
+        body={email ? `You can sign back in any time as ${email}.` : 'The demo data you added will be cleared.'}
         confirmLabel={email ? 'Log Out' : 'Exit demo'}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
@@ -208,7 +210,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          flash('Deleting an account needs a backend endpoint — coming soon.');
+          onDeleteAccount?.();
         }}
       />
 
@@ -228,16 +230,19 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         }}
         onClose={() => setSheet(null)}
       />
-      <OptionSheet<'kg' | 'lb'>
+      <OptionSheet<'metric' | 'imperial'>
         visible={sheet === 'units'}
         kicker="MEASUREMENT UNITS"
-        title="Weight units"
-        selected="kg"
+        title="Bodyweight & height"
+        selected={profile.weightUnit === 'lb' ? 'imperial' : 'metric'}
         options={[
-          { value: 'kg', label: 'Kilograms (kg)', icon: 'check-circle' },
-          { value: 'lb', label: 'Pounds (lb)', hint: 'Coming soon', icon: 'circle', disabled: true },
+          { value: 'metric', label: 'Kilograms & centimetres', hint: 'e.g. 70 kg · 175 cm', icon: 'globe' },
+          { value: 'imperial', label: 'Pounds & feet', hint: 'e.g. 154 lb · 5′ 9″', icon: 'flag' },
         ]}
-        onSelect={() => setSheet(null)}
+        onSelect={(v) => {
+          onProfileChange({ ...profile, weightUnit: v === 'imperial' ? 'lb' : 'kg', heightUnit: v === 'imperial' ? 'ft' : 'cm' });
+          setSheet(null);
+        }}
         onClose={() => setSheet(null)}
       />
       <OptionSheet<ThemeMode>

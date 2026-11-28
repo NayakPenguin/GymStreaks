@@ -16,7 +16,10 @@ export type Profile = {
   gender: Gender;
   age: number;
   visibility: Visibility;
-  goal?: string; // from onboarding, e.g. "Build muscle"
+  dateOfBirth?: string; // YYYY-MM-DD (age is worked out from it)
+  weightUnit?: 'kg' | 'lb'; // how bodyweight is shown; always stored in kg
+  heightUnit?: 'cm' | 'ft'; // how height is shown; always stored in cm
+  goal?: string;
   experience?: string; // Beginner / Intermediate / Advanced
   weeklyGoal?: number; // training days per week
 };

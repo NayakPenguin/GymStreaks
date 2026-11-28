@@ -4,6 +4,7 @@
     "slug": "gym-streaks",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "gymstreaks",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -24,7 +25,8 @@
     "backgroundColor": "#F6F6F1",
     "plugins": [
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser"
     ]
   }
 }
