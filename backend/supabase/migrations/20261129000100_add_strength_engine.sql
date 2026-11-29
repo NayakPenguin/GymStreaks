@@ -110,7 +110,7 @@ begin
     sex_value := case prefs.gender when 'Male' then 'male' when 'Female' then 'female' end;
     if sex_value is null then
         sex_value := 'male';
-        defaults := defaults || 'sex';
+        defaults := array_append(defaults, 'sex');
     end if;
 
     select weight_kg into bodyweight from public.body_measurements
@@ -118,7 +118,7 @@ begin
     order by local_date desc limit 1;
     bodyweight := coalesce(bodyweight, prefs.weight_kg);
     if bodyweight is null then
-        defaults := defaults || 'bodyweightKg';
+        defaults := array_append(defaults, 'bodyweightKg');
     end if;
 
     if prefs.date_of_birth is not null then
@@ -127,12 +127,12 @@ begin
         age_value := prefs.age_years;
     end if;
     if age_value is null then
-        defaults := defaults || 'age';
+        defaults := array_append(defaults, 'age');
     elsif age_value < 18 then
         return; -- V1 uses adult benchmarks only
     end if;
     if prefs.height_cm is null then
-        defaults := defaults || 'heightCm';
+        defaults := array_append(defaults, 'heightCm');
     end if;
 
     for exercise_record in
