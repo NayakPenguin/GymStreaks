@@ -15,28 +15,28 @@ import {
   journalExercises,
   longLabel,
   Profile,
-  SCORE_LIFTS,
   Session,
   sessionVolume,
   setsSummary,
   shortLabel,
-  strengthSeries,
 } from '../journal';
+import { toBackendId } from '../lib/catalog';
+import { formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
-type Props = { sessions: Session[]; profile: Profile; onProfileChange: (p: Profile) => void };
+type Props = { sessions: Session[]; profile: Profile; strength: StrengthOverview | null; onProfileChange: (p: Profile) => void };
 
-export default function JournalScreen({ sessions, profile, onProfileChange }: Props) {
+export default function JournalScreen({ sessions, profile, strength, onProfileChange }: Props) {
   const [view, setView] = useState<'daily' | 'exercise'>('daily');
   const [selected, setSelected] = useState<string | null>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
 
-  if (selected) return <ExerciseDetail exId={selected} sessions={sessions} onBack={() => setSelected(null)} />;
+  if (selected) return <ExerciseDetail exId={selected} sessions={sessions} strength={strength} onBack={() => setSelected(null)} />;
 
   return (
     <>
-      <JournalHome sessions={sessions} profile={profile} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} />
+      <JournalHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} />
       {bodyOpen && (
         <BodySheet
           profile={profile}
@@ -54,26 +54,36 @@ export default function JournalScreen({ sessions, profile, onProfileChange }: Pr
 function JournalHome(props: {
   sessions: Session[];
   profile: Profile;
+  strength: StrengthOverview | null;
   view: 'daily' | 'exercise';
   setView: (v: 'daily' | 'exercise') => void;
   onOpen: (exId: string) => void;
   onEditBody: () => void;
 }) {
-  const { sessions, profile, view, setView, onOpen, onEditBody } = props;
+  const { sessions, profile, strength, view, setView, onOpen, onEditBody } = props;
   const { colors, card, kicker } = useTheme();
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
   const [limit, setLimit] = useState(8);
 
-  const series = useMemo(() => strengthSeries(sessions, profile.weight), [sessions, profile.weight]);
-  const score = series.length ? series[series.length - 1].value : 0;
-  const gain = series.length > 1 ? score - series[0].value : 0;
+  const overall = strength?.overall ?? null;
+  const total = overall?.score ?? null;
+  const history = strength?.history ?? [];
+  const complete = history.filter((h) => h.score !== null);
+  const gain = complete.length > 1 ? Math.round(complete[complete.length - 1].score! - complete[0].score!) : null;
+  const series = history.map((h) => ({ label: shortLabel(h.date), value: Math.round(h.score ?? h.knownContribution) }));
+  const chartMax = Math.max(100, Math.ceil((Math.max(0, ...series.map((p) => p.value)) + 20) / 50) * 50);
+  const chartMin = Math.max(0, Math.floor((Math.min(...series.map((p) => p.value), chartMax) - 20) / 50) * 50);
+  const exerciseScore = useMemo(() => new Map((strength?.exercises ?? []).map((e) => [e.exerciseId, e])), [strength]);
   const exercises = useMemo(() => journalExercises(sessions), [sessions]);
 
   const share = async () => {
     try {
       await Share.share({
-        message: `My GymStreaks Strength Score is ${score}/100 (${gain >= 0 ? '+' : ''}${gain} pts since I started) across ${sessions.length} logged workouts. 💪`,
+        message:
+          total !== null
+            ? `My GymStreaks Strength Score is ${Math.round(total)}/1000 across ${sessions.length} logged workouts. 💪`
+            : `I've logged ${sessions.length} workouts on GymStreaks. 💪`,
       });
     } catch {
       // sharing not available (e.g. some browsers)
@@ -90,35 +100,61 @@ function JournalHome(props: {
         </Pressable>
       </View>
 
-      {/* Strength score */}
+      {/* Strength score (Strength Engine V1, 1,000-point scale) */}
       <View style={[card, styles.scoreCard]}>
         <View style={styles.scoreHead}>
           <Pressable onPress={() => setShowInfo((v) => !v)} style={styles.scoreLabelRow} hitSlop={6}>
             <Text style={styles.scoreLabel}>Strength Score</Text>
+            {overall?.experimental !== false && (
+              <View style={styles.previewChip}>
+                <Text style={styles.previewText}>PREVIEW</Text>
+              </View>
+            )}
             <Feather name="info" size={15} color={colors.text2} />
           </Pressable>
-          <View style={{ alignItems: 'flex-end' }}>
-            <View style={styles.gainChip}>
-              <Feather name={gain >= 0 ? 'trending-up' : 'trending-down'} size={13} color={colors.ink} />
-              <Text style={styles.gainText}>
-                {gain >= 0 ? '+' : ''}
-                {gain} pts
-              </Text>
+          {gain !== null && (
+            <View style={{ alignItems: 'flex-end' }}>
+              <View style={styles.gainChip}>
+                <Feather name={gain >= 0 ? 'trending-up' : 'trending-down'} size={13} color={colors.ink} />
+                <Text style={styles.gainText}>
+                  {gain >= 0 ? '+' : ''}
+                  {gain} pts
+                </Text>
+              </View>
+              <Text style={styles.gainSub}>vs first full score</Text>
             </View>
-            <Text style={styles.gainSub}>vs start</Text>
-          </View>
+          )}
         </View>
         <View style={styles.scoreRow}>
-          <Text style={styles.score}>{score}</Text>
-          <Text style={styles.scoreOf}>/100</Text>
+          <Text style={styles.score}>{total !== null ? Math.round(total) : '—'}</Text>
+          <Text style={styles.scoreOf}>/1000</Text>
+        </View>
+        {total === null && (
+          <Text style={styles.unlock}>
+            {overall && overall.coveragePct > 0
+              ? `${overall.coveragePct}% measured · ${Math.round(overall.knownContribution)} pts so far. Log a lift in every movement type to unlock your score.`
+              : 'Log bench press, rows or pulldowns, squats and deadlifts to unlock your score.'}
+          </Text>
+        )}
+        <View style={styles.groups}>
+          {GROUPS.map((g) => {
+            const v = overall?.categoryScores[g] ?? null;
+            return (
+              <View key={g} style={[styles.group, v !== null && styles.groupOn]}>
+                <Text style={styles.groupLabel}>{GROUP_LABELS[g]}</Text>
+                <Text style={styles.groupValue}>{v !== null ? formatScore(v) : '—'}</Text>
+              </View>
+            );
+          })}
         </View>
         {showInfo && (
           <Text style={styles.info}>
-            Your estimated 1-rep max on bench press, squat, deadlift and overhead press, compared with strong-lifter levels for your
-            bodyweight ({Object.values(SCORE_LIFTS).join('× / ')}× bodyweight). 100 means you’ve reached all four.
+            Each lift gets a score (about 50 = typical trained lifter, 100+ = elite) from your best set, adjusted for bodyweight. Your
+            overall score adds four movement types — push, pull, knee and hip — up to 1,000. Current scores use the median of your last three
+            sessions. Benchmarks are experimental, so treat this as a preview.
           </Text>
         )}
-        {series.length > 0 && <LineChart data={series} height={150} min={Math.max(0, Math.floor((Math.min(...series.map((p) => p.value)) - 3) / 10) * 10)} max={100} />}
+        {series.length > 1 && <LineChart data={series} height={150} min={chartMin} max={chartMax} />}
         <View style={styles.bodyRow}>
           <Feather name="user" size={16} color={colors.text2} />
           <Text style={styles.bodyText}>
@@ -224,6 +260,11 @@ function JournalHome(props: {
                       {hist.length} sessions · last {last ? shortLabel(last.date) : '—'}
                     </Text>
                   </View>
+                  {exerciseScore.get(toBackendId(exId)) ? (
+                    <View style={styles.scoreChip}>
+                      <Text style={styles.scoreChipText}>{formatScore(exerciseScore.get(toBackendId(exId))!.score)}</Text>
+                    </View>
+                  ) : null}
                   <Text style={styles.exItemKg}>{last && last.kg > 0 ? `${formatKg(last.kg)} kg` : 'BW'}</Text>
                   <Feather name="chevron-right" size={18} color={colors.text3} />
                 </Pressable>
@@ -237,7 +278,7 @@ function JournalHome(props: {
   );
 }
 
-function ExerciseDetail({ exId, sessions, onBack }: { exId: string; sessions: Session[]; onBack: () => void }) {
+function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; sessions: Session[]; strength: StrengthOverview | null; onBack: () => void }) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -249,6 +290,7 @@ function ExerciseDetail({ exId, sessions, onBack }: { exId: string; sessions: Se
   const last = hist[hist.length - 1];
   const progress = first && last && first.kg > 0 ? Math.round(((last.kg - first.kg) / first.kg) * 100) : null;
   const chart = hist.map((h) => ({ label: shortLabel(h.date), value: h.kg > 0 ? h.kg : h.reps }));
+  const current = strength?.exercises.find((e) => e.exerciseId === toBackendId(exId)) ?? null;
 
   const share = async () => {
     try {
@@ -285,6 +327,18 @@ function ExerciseDetail({ exId, sessions, onBack }: { exId: string; sessions: Se
         </View>
       </View>
 
+      {current && (
+        <View style={[card, styles.exScore]}>
+          <Text style={styles.exScoreValue}>{formatScore(current.score)}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.exScoreLabel}>Strength score · out of 100</Text>
+            <Text style={styles.exScoreSub}>
+              Median of your last {Math.min(3, current.sessions)} {current.sessions === 1 ? 'session' : 'sessions'}
+              {current.stale ? ' · not trained for 90+ days' : ''}
+            </Text>
+          </View>
+        </View>
+      )}
       <View style={styles.tiles}>
         <Tile label="Max Weight" value={maxKg > 0 ? formatKg(maxKg) : '—'} unit={maxKg > 0 ? 'kg' : ''} />
         <Tile label="Est. 1RM" value={best1rm > 0 ? `≈ ${Math.round(best1rm)}` : '—'} unit={best1rm > 0 ? 'kg' : ''} />
@@ -359,6 +413,20 @@ const useStyles = makeStyles((colors) => ({
   },
 
   scoreCard: { padding: 16, gap: 6 },
+  previewChip: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.lavenderSoft },
+  previewText: { fontFamily: font.extrabold, fontSize: 9.5, letterSpacing: 0.6, color: colors.text },
+  unlock: { fontFamily: font.medium, fontSize: 13, color: colors.text2, lineHeight: 18 },
+  groups: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  group: { flex: 1, paddingVertical: 8, borderRadius: radius.md, backgroundColor: colors.soft, alignItems: 'center' },
+  groupOn: { backgroundColor: colors.limeSoft },
+  groupLabel: { fontFamily: font.semibold, fontSize: 11.5, color: colors.text2 },
+  groupValue: { fontFamily: font.black, fontSize: 17, color: colors.text, marginTop: 1 },
+  scoreChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.limeSoft, marginRight: 6 },
+  scoreChipText: { fontFamily: font.extrabold, fontSize: 12.5, color: colors.text },
+  exScore: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  exScoreValue: { fontFamily: font.black, fontSize: 34, color: colors.text, letterSpacing: -1 },
+  exScoreLabel: { fontFamily: font.bold, fontSize: 14, color: colors.text },
+  exScoreSub: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 2 },
   scoreHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   scoreLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   scoreLabel: { fontFamily: font.bold, fontSize: 16, color: colors.text },

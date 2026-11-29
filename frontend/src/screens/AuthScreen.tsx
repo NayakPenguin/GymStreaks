@@ -1,9 +1,11 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand, FlameMascot } from '../components/Decor';
+import KeyboardAwareScrollView from '../components/KeyboardAwareScrollView';
 import * as api from '../lib/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchAuthSettings } from '../lib/supabase';
 import { AuthFlowError } from '../lib/api';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -13,6 +15,7 @@ type Step = 'form' | 'verify' | 'reset';
 type Message = { kind: 'error' | 'info'; text: string; action?: { label: string; run: () => void } } | null;
 
 const CODE_LENGTH = 6;
+const GOOGLE_KEY = 'gymstreaks.googleEnabled';
 const RESEND_SECONDS = 30;
 
 // Plain-language versions of Supabase Auth errors.
@@ -53,11 +56,18 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const [resetVerified, setResetVerified] = useState(false);
   const lock = useRef(false); // stops double taps between the press and the re-render
-  const [googleOn, setGoogleOn] = useState(false);
+  // Show "Continue with Google" straight away (it's enabled on the project); the settings check only hides it if
+  // Google gets switched off, and the last answer is remembered so the next launch is right from the first frame.
+  const [googleOn, setGoogleOn] = useState(true);
 
   useEffect(() => {
     let alive = true;
-    fetchAuthSettings().then((s) => alive && setGoogleOn(!!s?.google));
+    AsyncStorage.getItem(GOOGLE_KEY).then((v) => alive && v === 'off' && setGoogleOn(false));
+    fetchAuthSettings().then((s) => {
+      if (!alive || !s) return;
+      setGoogleOn(s.google);
+      AsyncStorage.setItem(GOOGLE_KEY, s.google ? 'on' : 'off').catch(() => {});
+    });
     return () => {
       alive = false;
     };
@@ -231,7 +241,7 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <KeyboardAwareScrollView contentContainerStyle={styles.content}>
             <Pressable onPress={backToForm} disabled={disabled || resetVerified} style={styles.back} accessibilityLabel="Back">
               <Feather name="arrow-left" size={18} color={colors.text} />
             </Pressable>
@@ -290,7 +300,7 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
                 Change it
               </Text>
             </Text>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -300,7 +310,7 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerStyle={styles.content}>
           <Brand />
           <View style={styles.hero}>
             <FlameMascot size={100} />
@@ -384,7 +394,7 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
             <Feather name="play-circle" size={17} color={colors.text} />
             <Text style={styles.demoText}>Explore the demo (no account)</Text>
           </Pressable>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

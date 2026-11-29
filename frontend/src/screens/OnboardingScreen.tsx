@@ -1,8 +1,9 @@
 import { ComponentRef, RefObject, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, FlameMascot } from '../components/Decor';
+import KeyboardAwareScrollView from '../components/KeyboardAwareScrollView';
 import SetStepper from '../components/SetStepper';
 import { formatKg } from '../data';
 import { Gender } from '../journal';
@@ -108,7 +109,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerStyle={styles.content}>
           {step === 0 && (
             <>
               <FlameMascot size={96} />
@@ -258,7 +259,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
               </View>
             </>
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         <View style={styles.footer}>
           {!!error && <Text style={styles.error}>{error}</Text>}

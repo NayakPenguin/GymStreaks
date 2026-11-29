@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import KeyboardAwareScrollView from './KeyboardAwareScrollView';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -147,7 +148,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
               <View style={{ width: 38 }} />
             </View>
 
-            <ScrollView contentContainerStyle={styles.setsContent} keyboardShouldPersistTaps="handled">
+            <KeyboardAwareScrollView contentContainerStyle={styles.setsContent} keyboardShouldPersistTaps="handled">
               {info && (
                 <View style={[card, styles.exCard]}>
                   <ExerciseThumb exId={info.id} size={84} width={118} radius={16} />
@@ -190,7 +191,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
                   <Text style={styles.removeText}>Remove from workout</Text>
                 </Pressable>
               )}
-            </ScrollView>
+            </KeyboardAwareScrollView>
 
             <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
               <Pressable

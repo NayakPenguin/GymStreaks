@@ -73,6 +73,31 @@ Tested locally with two accounts:
    - **Android Expo Go:** start Expo with `npx expo start --tunnel`, so the address has a hostname.
    - **App builds:** use `gymstreaks://`, which is allowed, so they aren't affected.
 
+## Strength Engine: how it's built
+
+| Question | Answer |
+| --- | --- |
+| Where is the source of truth? | `gymstreaks_benchmarks.csv`. `scripts/generate-strength-benchmarks.mjs` turns it into the `strength_benchmarks` seed for the database and `frontend/src/strength/benchmarks.json` for the app. |
+| Where are scores calculated? | **In the database**, when a workout is finished (trigger on `workout_sessions.finished_at`). Scores are then the same on every device, the app can't fake them (needed later for sharing and leaderboards), and each row keeps the profile snapshot and versions the spec asks for. |
+| What does the app calculate? | The same formula in TypeScript (`frontend/src/strength/`), used by the demo and for instant previews. `engine.test.ts` runs the spec's regression table, and the database passed the same cases. |
+| How often is it updated? | Each workout is scored once, when it's finished. Undo removes its scores. Changing sex or date of birth re-scores everything. Bodyweight changes affect only workouts after the change, because past workouts keep the weight they were done at. A new benchmark version applies to new workouts; rebuild old ones with `recompute_strength_scores()`. |
+| Current and overall scores | Calculated when read, in one RPC: median of the last three sessions per exercise, average per category, then 2.5 × the four categories. That's about 5 ms for a year of training locally, so no extra table needs to be kept in sync. |
+| Overall eligibility | Every CSV row is still `overall_eligible_now = False`, so the app shows the overall score as **Preview** (`allow_experimental`). When rows are approved in the CSV, the preview label goes away on its own. |
+
+## Performance: what changed and the trade-offs
+
+- **One round of requests after sign-in.** Profile, exercises, workouts, bodyweight, history, calendar, stats, unfinished workout and strength now load in parallel (`api.loadEverything`). Before, it was about six requests in a row (~0.2 s each warm, 0.5–1 s cold, from Seoul). Now it's roughly one request's time.
+- **Instant start from a cached copy.** The last loaded data is kept on the phone per account (AsyncStorage, ~60 KB) and shown immediately, while fresh data loads in the background. It's cleared on logout and account deletion.
+  - *Trade-off:* for about a second after opening, Home can show yesterday's numbers.
+  - *Trade-off:* if the network fails, the app stays on the cached copy (saving still needs the network).
+- **History is capped at the latest 200 workouts in one request.** That's fine for about a year of training; after that the Journal should page (load older workouts on scroll).
+- **The calendar covers 365 days** and the all-time totals come from `get_profile_stats`. Both are computed on each request; fine at current sizes, and cheap to cache later.
+- **Strength overview** recalculates the history on each request (one pass per training date). At several thousand workouts per user, a `strength_snapshots` table updated when a workout is finished would be faster.
+- **Ideas not done yet:**
+  - a single `get_home()` RPC that returns everything in one round trip, instead of nine parallel requests
+  - an image CDN for exercise photos
+  - moving the Supabase project closer to users (Mumbai `ap-south-1` instead of Seoul) would cut every request by roughly 100 ms
+
 ### Nice to have next
 
 3. **Today's plan.** The planned workout for today is kept on the phone. `routine_weekdays` / `set_routine_weekday` could back a weekly schedule once that screen exists.

@@ -8,6 +8,7 @@ import { Gender, Profile, Session } from '../journal';
 import { CatalogRow, fromBackendId, registerCatalog, toBackendId } from './catalog';
 import { supabase } from './supabase';
 import { ageFromDob, HeightUnit, WeightUnit } from './units';
+import type { StrengthOverview } from '../strength';
 
 const db = () => {
   if (!supabase) throw new Error('Supabase is not configured');
@@ -235,10 +236,14 @@ export async function fetchBodyweights(): Promise<{ date: string; kg: number }[]
 
 // ---------- Exercise catalog ----------
 
-export async function loadCatalog() {
+export async function fetchCatalogRows(): Promise<CatalogRow[]> {
   const { data, error } = await db().from('exercises').select('id, name, equipment, muscle_groups').eq('is_active', true);
   fail(error, 'Could not load exercises');
-  registerCatalog((data ?? []) as CatalogRow[]);
+  return (data ?? []) as CatalogRow[];
+}
+
+export async function loadCatalog() {
+  registerCatalog(await fetchCatalogRows());
 }
 
 // ---------- Routines (the app's "workouts") ----------
@@ -358,19 +363,26 @@ type DraftRow = {
   }[];
 };
 
-// The newest unfinished workout, if it was started in the last 12 hours. Older drafts are discarded.
-export async function fetchOpenDraft(history: History): Promise<OpenDraft | null> {
+export async function fetchDraftRows(): Promise<DraftRow[]> {
   const { data, error } = await db()
     .from('workout_sessions')
     .select('id, routine_id, started_at, local_date, workout_session_exercises(exercise_id, position, workout_sets(position, reps, weight_kg, set_type, is_completed, duration_seconds))')
     .is('finished_at', null)
     .order('started_at', { ascending: false });
   fail(error, 'Could not check for an unfinished workout');
-  const rows = (data ?? []) as DraftRow[];
+  return (data ?? []) as DraftRow[];
+}
+
+// The newest unfinished workout, if it was started in the last 12 hours. Older drafts are discarded.
+export async function fetchOpenDraft(history: History): Promise<OpenDraft | null> {
+  return pickOpenDraft(await fetchDraftRows(), history);
+}
+
+export function pickOpenDraft(rows: DraftRow[], history: History): OpenDraft | null {
   const cutoff = Date.now() - 12 * 3600 * 1000;
   const fresh = rows.find((r) => new Date(r.started_at).getTime() > cutoff && r.routine_id);
   const stale = rows.filter((r) => r !== fresh);
-  if (stale.length) await db().from('workout_sessions').delete().in('id', stale.map((r) => r.id)).is('finished_at', null);
+  if (stale.length) void db().from('workout_sessions').delete().in('id', stale.map((r) => r.id)).is('finished_at', null);
   if (!fresh) return null;
   return {
     id: fresh.id,
@@ -428,7 +440,7 @@ type SessionRow = {
 };
 
 // Finished workouts, newest first. Bodyweight is the latest measurement on or before each day.
-export async function fetchHistory(profile: Profile, bodyweights: { date: string; kg: number }[] = [], limit = 200): Promise<Session[]> {
+export async function fetchHistoryRows(limit = 200): Promise<SessionRow[]> {
   const { data, error } = await db()
     .from('workout_sessions')
     .select('id, workout_name, routine_id, started_at, finished_at, local_date, workout_session_exercises(exercise_id, position, workout_sets(position, reps, weight_kg, set_type))')
@@ -437,12 +449,21 @@ export async function fetchHistory(profile: Profile, bodyweights: { date: string
     .order('finished_at', { ascending: false })
     .range(0, limit - 1);
   fail(error, 'Could not load your history');
+  return (data ?? []) as SessionRow[];
+}
+
+export async function fetchHistory(profile: Profile, bodyweights: { date: string; kg: number }[] = [], limit = 200): Promise<Session[]> {
+  return mapSessions(await fetchHistoryRows(limit), profile, bodyweights);
+}
+
+// Bodyweights must be oldest first.
+export function mapSessions(rows: SessionRow[], profile: Profile, bodyweights: { date: string; kg: number }[]): Session[] {
   const weightOn = (date: string) => {
     let kg = profile.weight;
     for (const b of bodyweights) if (b.date <= date) kg = b.kg;
     return kg;
   };
-  return ((data ?? []) as SessionRow[]).map((s) => ({
+  return rows.map((s) => ({
     id: s.id,
     date: s.local_date,
     workoutId: s.routine_id ?? '',
@@ -478,6 +499,56 @@ export async function fetchStats(today: string): Promise<ProfileStats> {
   fail(error, 'Could not load your stats');
   const row = ((data ?? []) as ProfileStats[])[0];
   return row ?? { training_days: 0, rest_days: 0, current_streak: 0, best_streak: 0, first_local_date: null };
+}
+
+// ---------- Strength Engine (scored in the database when a workout is finished) ----------
+
+export async function fetchStrength(today: string): Promise<StrengthOverview> {
+  const { data, error } = await db().rpc('get_strength_overview', { today_local_date: today, allow_experimental: true });
+  fail(error, 'Could not load your strength score');
+  return data as StrengthOverview;
+}
+
+// Re-scores past workouts (after a sex or date-of-birth change).
+export async function recomputeStrength() {
+  const { error } = await db().rpc('recompute_strength_scores');
+  fail(error, 'Could not update your strength scores');
+}
+
+// ---------- Everything the app needs after sign-in, in one parallel round ----------
+
+export type Bootstrap = {
+  profile: AccountProfile;
+  catalog: CatalogRow[];
+  workouts: Workout[];
+  sessions: Session[];
+  calendar: CalendarDay[];
+  stats: ProfileStats;
+  strength: StrengthOverview | null;
+  draft: OpenDraft | null;
+};
+
+const buildLastSets = (list: Session[]): History => {
+  const map: History = {};
+  for (const s of list) for (const e of s.exercises) if (!map[e.exId]) map[e.exId] = e.sets.map((x) => ({ type: x.type, kg: String(x.kg), reps: String(x.reps) }));
+  return map;
+};
+
+export async function loadEverything(user: User, today: string, calendarStart: string): Promise<Bootstrap> {
+  const [profile, catalog, workouts, weights, historyRows, calendar, stats, draftRows, strength] = await Promise.all([
+    fetchProfile(user),
+    fetchCatalogRows(),
+    fetchRoutines(),
+    fetchBodyweights(),
+    fetchHistoryRows(),
+    fetchCalendar(calendarStart, today, today),
+    fetchStats(today),
+    fetchDraftRows(),
+    fetchStrength(today).catch(() => null), // the Journal can live without it
+  ]);
+  registerCatalog(catalog);
+  const sessions = mapSessions(historyRows, profile, weights);
+  return { profile, catalog, workouts, sessions, calendar, stats, strength, draft: pickOpenDraft(draftRows, buildLastSets(sessions)) };
 }
 
 export const dayStatusOf = (d: CalendarDay | undefined): DayStatus =>

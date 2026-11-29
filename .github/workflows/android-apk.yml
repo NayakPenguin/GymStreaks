@@ -52,6 +52,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Strength engine tests
+        run: npx --yes tsx src/strength/engine.test.ts
+
       - name: Build APK on EAS
         id: build
         run: |

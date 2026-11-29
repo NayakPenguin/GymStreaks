@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  useWindowDimensions,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   Vibration,
@@ -13,6 +13,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ConfirmDialog from '../components/ConfirmDialog';
+import KeyboardAwareScrollView from '../components/KeyboardAwareScrollView';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
 import RestTimeSheet from '../components/RestTimeSheet';
@@ -60,6 +61,13 @@ const formatTime = (secs: number) => {
 export default function LiveWorkoutScreen({ workout, history, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
+  // Each set row: badge (34) + two steppers + timer buttons (64) + gaps, inside list (16) + card (14) + row (6) padding.
+  // The steppers shrink so the row fits narrow phones instead of pushing the tick button off the card.
+  const { width: screenWidth } = useWindowDimensions();
+  const narrow = screenWidth < 350; // e.g. iPhone SE (1st gen): tighter padding
+  const listPad = narrow ? 10 : 16;
+  const cardPad = narrow ? 10 : 14;
+  const stepW = Math.max(72, Math.min(STEPPER_WIDTH, Math.floor((Math.min(screenWidth, 600) - 2 * (listPad + cardPad + 6 + 1) - 34 - 64 - 3 * 8) / 2)));
   const [exercises, setExercises] = useState<LiveExercise[]>(() => initialExercises ?? startSession(workout, history));
   // Merge edits made in "Edit workout" into the running session.
   const [syncedPlan, setSyncedPlan] = useState(workout);
@@ -221,13 +229,13 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerStyle={[styles.list, { padding: listPad }]}>
           {exercises.map((ex) => {
             const info = getExercise(ex.exId);
             const labels = setLabels(ex.sets);
             const exDone = ex.sets.length > 0 && ex.sets.every((s) => s.done);
             return (
-              <View key={ex.id} style={styles.card}>
+              <View key={ex.id} style={[styles.card, { padding: cardPad }]}>
                 <View style={styles.exHead}>
                   <ExerciseThumb exId={ex.exId} size={46} width={64} radius={12} />
                   <View style={{ flex: 1 }}>
@@ -251,8 +259,8 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
 
                 <View style={styles.tableHead}>
                   <Text style={[styles.th, styles.colSet]}>SET</Text>
-                  <Text style={[styles.th, styles.colStep]}>KG</Text>
-                  <Text style={[styles.th, styles.colStep]}>REPS</Text>
+                  <Text style={[styles.th, styles.colStep, { width: stepW }]}>KG</Text>
+                  <Text style={[styles.th, styles.colStep, { width: stepW }]}>REPS</Text>
                   <Text style={[styles.th, styles.colDone]}>TIMER</Text>
                 </View>
 
@@ -263,8 +271,8 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
                     </View>
                     <View>
                       <View style={styles.steppers}>
-                        <SetStepper value={s.kg} onChange={(kg) => updateSet(ex.id, s.id, { kg })} step={2.5} decimals label="weight in kg" />
-                        <SetStepper value={s.reps} onChange={(reps) => updateSet(ex.id, s.id, { reps })} step={1} label="reps" max={100} />
+                        <SetStepper value={s.kg} onChange={(kg) => updateSet(ex.id, s.id, { kg })} step={2.5} decimals label="weight in kg" width={stepW} />
+                        <SetStepper value={s.reps} onChange={(reps) => updateSet(ex.id, s.id, { reps })} step={1} label="reps" max={100} width={stepW} />
                       </View>
                       <Text style={styles.prev} numberOfLines={1}>
                         {s.done && s.duration ? `Done in ${formatClock(s.duration)} · ` : ''}
@@ -307,7 +315,7 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
               ? 'No exercises yet. Tap Edit workout to add some.'
               : 'Need to add or remove an exercise or set? Tap Edit workout — your timer keeps running.'}
           </Text>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {/* Floating rest timer: tap to start a rest now; the small button changes the rest time */}
         <View style={styles.fabWrap}>

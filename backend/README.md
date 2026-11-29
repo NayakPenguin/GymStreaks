@@ -201,6 +201,22 @@ Mark a rest day by inserting its local date into `rest_days`; undo it by deletin
 - Only one workout can be **completed** per user and local date. Finishing a second one fails with "only one workout per day can be completed". Days that already had several workouts before this rule are left as they are.
 - `plank` (reps are seconds held) and `sled-push` are in the catalog.
 
+## Strength Engine (scores)
+
+Formula and benchmarks: `/STRENGTH_ENGINE.md` and `/gymstreaks_benchmarks.csv`. After editing the CSV, run `node scripts/generate-strength-benchmarks.mjs <new-version>`, add a migration that inserts the generated `supabase/seed-data/strength_benchmarks.sql`, and bump `strength_versions()`.
+
+- `strength_benchmarks (benchmark_version, exercise_id, …)`: the CSV, versioned. Read-only for users.
+- `exercise_scores (session_id, exercise_id, …)`: one row per exercise per finished workout. It holds the score, its parts (estimated 1RM, normalized performance, qualifying sets, multiplier), a profile snapshot (bodyweight on the day, sex, age, which fields used defaults), and the benchmark and formula versions. Users can read their own rows; only the database writes them.
+- Scores are written by a trigger when a workout is finished (the same transaction as `finish_workout`) and deleted with the workout. Warm-ups and unfinished sets are ignored, and unrated exercises get no row.
+- `get_strength_overview(today_local_date, allow_experimental default true)` returns everything the Journal shows in one call:
+  - the overall score (1,000 scale), category scores and coverage
+  - each exercise's current score (median of its last up-to-three sessions)
+  - the overall score as of every training date
+  - per-session scores
+
+  The app passes `allow_experimental = true` and labels the result **Preview**, because no benchmark row is approved for the overall score yet.
+- `recompute_strength_scores()` re-scores the caller's workouts. The app calls it when sex or date of birth changes.
+
 ## How the data is organized
 
 - `exercises` holds the project-managed catalog. Exercise IDs are stable slugs. Retire an exercise with `is_active` to preserve existing references.
