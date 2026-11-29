@@ -57,7 +57,8 @@ Tested locally with two accounts:
 ### Live on hosted now
 
 - **Email via Resend SMTP.**
-  - Sender `onboarding@resend.dev`, sending-only API key.
+  - Domain `gymstreaks.com` verified in Resend (DKIM, SPF and DMARC records on Hostinger); sender `no-reply@gymstreaks.com`, sending-only API key.
+  - Codes reach any address (tested with a non-Resend address).
   - Email limit 100 per hour; resend allowed every 30 seconds per user.
 - **Code-based templates.** "Confirm sign up" and "Reset password" now send a 6-digit code. Tested: a reset email was delivered.
 - **Google sign-in.**
@@ -66,17 +67,15 @@ Tested locally with two accounts:
 
 ### Open
 
-1. **Register gymstreaks.com.** Hostinger lists it as "Not registered", so no DNS can be added yet. Once it's registered:
-   - add it in Resend → Domains and add the DNS records Resend shows
-   - change the Supabase SMTP sender to e.g. `no-reply@gymstreaks.com`
-
-   Until then, Resend's test sender only delivers to the Resend account's own email, so **other people can't receive sign-up codes yet**.
-2. **Publish the Google consent screen.** It's in Testing mode, so only test users can sign in (Google Auth Platform → Audience → Test users, up to 100). Publishing needs a homepage, privacy policy and terms URLs on the Branding page, which needs the website. Google's screen also shows the Supabase project address rather than "GymStreaks"; a custom auth domain fixes that.
-3. **Test Google in Expo Go and a build.** Only tested on web so far. The `exp://**` and `gymstreaks://**` redirects are allowed in Supabase.
+1. **Publish the Google consent screen.** It's in Testing mode, so only test users can sign in (Google Auth Platform → Audience → Test users, up to 100). Publishing needs a homepage, privacy policy and terms URLs on the Branding page, which needs the website. Google's screen also shows the Supabase project address rather than "GymStreaks"; a custom auth domain fixes that.
+2. **Google sign-in in Expo Go.** Supabase refuses redirects to IP addresses, and Expo Go on Wi-Fi uses one (`exp://192.168.x.x:8081`).
+   - **iOS:** the app sends `exp://localhost:…` instead, because the sign-in sheet returns on any `exp://` address.
+   - **Android Expo Go:** start Expo with `npx expo start --tunnel`, so the address has a hostname.
+   - **App builds:** use `gymstreaks://`, which is allowed, so they aren't affected.
 
 ### Nice to have next
 
-4. **Today's plan.** The planned workout for today is kept on the phone. `routine_weekdays` / `set_routine_weekday` could back a weekly schedule once that screen exists.
-5. **Exercise media.** The catalog has no images or how-to steps. The app bundles photos and steps for its 44 exercises only. Optional `image_url` and `instructions` columns would cover the rest.
-6. **Lift weights in pounds.** Bodyweight and height follow the kg/lb and cm/ft setting. Weights on sets are still entered in kg.
-7. **Later:** profile visibility and sharing (public profile pages) and workout reminders (push notifications).
+3. **Today's plan.** The planned workout for today is kept on the phone. `routine_weekdays` / `set_routine_weekday` could back a weekly schedule once that screen exists.
+4. **Exercise media.** The catalog has no images or how-to steps. The app bundles photos and steps for its 44 exercises only. Optional `image_url` and `instructions` columns would cover the rest.
+5. **Lift weights in pounds.** Bodyweight and height follow the kg/lb and cm/ft setting. Weights on sets are still entered in kg.
+6. **Later:** profile visibility and sharing (public profile pages) and workout reminders (push notifications).

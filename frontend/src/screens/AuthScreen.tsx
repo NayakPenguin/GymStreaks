@@ -206,6 +206,7 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
         const done = await api.signInWithGoogle();
         if (!done) setMessage({ kind: 'info', text: 'Google sign-in was cancelled.' });
       } catch (e) {
+        console.warn('[google] failed:', e instanceof Error ? e.message : e);
         setMessage({ kind: 'error', text: friendly(e) });
       }
     });

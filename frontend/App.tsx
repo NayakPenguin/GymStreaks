@@ -48,7 +48,8 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something w
 
 // Theme mode (system / light / dark) wraps everything.
 export default function App() {
-  const [mode, setMode] = useState<ThemeMode>('system');
+  // Opens in the light cream look; dark mode is one tap away (sun/moon button on Home).
+  const [mode, setMode] = useState<ThemeMode>('light');
   return (
     <SafeAreaProvider>
       <ThemeProvider mode={mode} setMode={setMode}>
@@ -696,6 +697,7 @@ function Main({ account, initialProfile, onSignOut }: MainProps) {
               onMarkRest={markRest}
               onShare={() => setShowSummary(true)}
               onUndoToday={() => setDayDialog('undo')}
+              onOpenSettings={() => setTab('profile')}
             />
           )}
           {tab === 'workouts' && (

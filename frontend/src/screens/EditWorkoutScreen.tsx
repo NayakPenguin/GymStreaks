@@ -223,16 +223,6 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
               />
             </View>
 
-            {/* How to reorder */}
-            {count > 1 && (
-              <View style={styles.hint}>
-                <MaterialCommunityIcons name="drag" size={20} color={colors.text} />
-                <Text style={styles.hintText}>
-                  <Text style={styles.hintBold}>Hold and drag </Text>
-                  the handle on any exercise to change the order.
-                </Text>
-              </View>
-            )}
 
             <View onLayout={(e) => (geo.current.listY = e.nativeEvent.layout.y)} style={{ gap: GAP }}>
               {workout.exercises.map((ex, i) => {
@@ -431,19 +421,6 @@ const useStyles = makeStyles((colors, { kicker }) => ({
   metaText: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2 },
   autosave: { fontFamily: font.medium, fontSize: 12, color: colors.text3 },
 
-  hint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.limeSoft,
-    borderWidth: 1,
-    borderColor: colors.limeBorder,
-  },
-  hintText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: colors.text, lineHeight: 18 },
-  hintBold: { fontFamily: font.bold },
 
   exCard: { padding: 14 },
   exCompact: { height: ROW, paddingVertical: 0, justifyContent: 'center' },

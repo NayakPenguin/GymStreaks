@@ -4,6 +4,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import BodySheet from '../components/BodySheet';
 import { Avatar, Brand, DumbbellMark } from '../components/Decor';
 import ConfirmDialog from '../components/ConfirmDialog';
+import NameSheet from '../components/NameSheet';
 import OptionSheet from '../components/OptionSheet';
 import { getExercise } from '../data';
 import { Profile, Session, Visibility } from '../journal';
@@ -30,6 +31,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
   const styles = useStyles();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [confirm, setConfirm] = useState<'logout' | 'delete' | null>(null);
 
@@ -83,7 +85,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
                 <Text style={styles.name} numberOfLines={1}>
                   {profile.name}
                 </Text>
-                <Pressable onPress={soon('Editing your name')} hitSlop={8} accessibilityLabel="Edit name">
+                <Pressable onPress={() => setNameOpen(true)} hitSlop={10} accessibilityLabel="Edit name">
                   <Feather name="edit-2" size={16} color={colors.text2} />
                 </Pressable>
               </View>
@@ -190,6 +192,17 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         </View>
       </ScrollView>
 
+      {nameOpen && (
+        <NameSheet
+          name={profile.name}
+          onClose={() => setNameOpen(false)}
+          onSave={(name) => {
+            setNameOpen(false);
+            onProfileChange({ ...profile, name });
+            flash('Name updated');
+          }}
+        />
+      )}
       <ConfirmDialog
         visible={confirm === 'logout'}
         icon="log-out"

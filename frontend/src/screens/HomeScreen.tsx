@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, DumbbellMark, FlameMascot, Sparkline } from '../components/Decor';
 import ExerciseThumb from '../components/ExerciseThumb';
@@ -25,6 +26,7 @@ type Props = {
   onMarkRest: () => void;
   onShare: () => void;
   onUndoToday: () => void;
+  onOpenSettings: () => void;
 };
 
 // Sample trends for the stat sparklines (real history comes with the backend).
@@ -32,16 +34,45 @@ const TREND_TOTAL = [3, 4, 4, 6, 5, 7, 8, 8, 10];
 const TREND_REST = [2, 3, 2, 4, 3, 5, 4, 6, 6];
 const TREND_SKIP = [3, 2, 3, 2, 2, 3, 2, 2, 2];
 
-const countSize = (n: number) => {
+// Sizes the hero so the number, "Days trained." and the flame always fit on one row.
+const heroSizes = (n: number, screenWidth: number) => {
+  const avail = screenWidth - 36 - 40; // screen padding + card padding
+  const flame = avail < 280 ? 64 : 80;
+  const words = Math.max(22, Math.min(30, avail * 0.095));
+  const wordsWidth = words * 0.55 * 8; // "trained."
   const digits = String(n).length;
-  const fontSize = digits <= 2 ? 120 : digits === 3 ? 100 : 80;
-  return { fontSize, lineHeight: fontSize * 1.02 };
+  const count = Math.max(36, Math.min(88, (avail - flame - wordsWidth - 20) / (0.6 * digits)));
+  return { flame, words, count };
 };
+
+// Loose lime pen strokes behind the hero card.
+function HeroSquiggles() {
+  const { colors } = useTheme();
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 340 260" preserveAspectRatio="none" style={{ position: 'absolute', top: 0, left: 0 }}>
+      <Path d="M-10 70 C 40 20, 80 120, 130 60 S 210 10, 250 40" stroke={colors.lime} strokeOpacity={0.45} strokeWidth={3} fill="none" strokeLinecap="round" />
+      <Path d="M250 20 C 300 0, 340 60, 300 90 S 330 150, 350 130" stroke={colors.lime} strokeOpacity={0.45} strokeWidth={3} fill="none" strokeLinecap="round" />
+      <Path d="M230 250 C 270 200, 320 230, 350 190" stroke={colors.lime} strokeOpacity={0.4} strokeWidth={3} fill="none" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+// Hand-drawn underline under "trained."
+function Underline({ width = 130 }: { width?: number }) {
+  const { colors } = useTheme();
+  return (
+    <Svg width={width} height={10} viewBox="0 0 130 10" preserveAspectRatio="none">
+      <Path d="M2 6 C 30 2, 70 3, 128 5" stroke={colors.text} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+    </Svg>
+  );
+}
 
 export default function HomeScreen(p: Props) {
   const { colors, card, scheme, setMode } = useTheme();
   const styles = useStyles();
   const weekWorkouts = p.week.filter((s) => s === 'workout').length;
+  const { width } = useWindowDimensions();
+  const hero = heroSizes(p.workoutDays, Math.min(width, 600));
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -58,22 +89,38 @@ export default function HomeScreen(p: Props) {
             <Feather name={scheme === 'dark' ? 'sun' : 'moon'} size={18} color={colors.text} />
           </Pressable>
           <Pressable style={styles.bell} accessibilityLabel="Notifications" hitSlop={6}>
-          <Feather name="bell" size={19} color={colors.text} />
-          <View style={styles.bellDot} />
+            <Feather name="bell" size={19} color={colors.text} />
+            <View style={styles.bellDot} />
+          </Pressable>
+          <Pressable style={styles.bell} onPress={p.onOpenSettings} accessibilityLabel="Settings" hitSlop={6}>
+            <Feather name="settings" size={19} color={colors.text} />
           </Pressable>
         </View>
       </View>
 
       {/* Hero */}
       <View style={styles.hero}>
+        <HeroSquiggles />
+        <Text style={styles.heroKicker}>YOUR TRAINING JOURNEY</Text>
         <View style={styles.heroRow}>
-          {/* Smaller type for 3–4 digit counts so the number and flame always fit on one line */}
-          <Text style={[styles.count, countSize(p.workoutDays)]} numberOfLines={1}>
+          {/* Smaller type for 3–4 digit counts so everything fits on one line */}
+          <Text style={[styles.count, { fontSize: hero.count, lineHeight: hero.count * 1.05 }]} numberOfLines={1}>
             {p.workoutDays}
           </Text>
-          <FlameMascot size={96} />
+          <View style={styles.heroWords}>
+            <Text style={[styles.heroDays, { fontSize: hero.words, lineHeight: hero.words * 1.08 }]} numberOfLines={1}>
+              {p.workoutDays === 1 ? 'Day' : 'Days'}
+            </Text>
+            <Text style={[styles.heroDays, { fontSize: hero.words, lineHeight: hero.words * 1.08 }]} numberOfLines={1}>
+              trained.
+            </Text>
+            <Underline width={hero.words * 4.2} />
+          </View>
+          <View style={styles.heroFlame}>
+            <FlameMascot size={hero.flame} />
+          </View>
         </View>
-        <Text style={styles.heroTitle}>days trained since {p.since}</Text>
+        <Text style={styles.heroSince}>Since {p.since}</Text>
         <Text style={styles.heroSub}>Rest days never reset your progress.</Text>
       </View>
 
@@ -188,7 +235,7 @@ function TodayCard(p: Props) {
     const done = p.todayStatus === 'workout';
     return (
       <View style={[card, styles.today, !done && { backgroundColor: colors.lavenderSoft, borderColor: colors.lavender }]}>
-        <View style={styles.todayTop}>
+        <Pressable onPress={done ? p.onShare : undefined} disabled={!done} style={styles.todayTop} accessibilityLabel={done ? 'Open workout summary' : undefined}>
           <View style={[styles.statusIcon, { backgroundColor: done ? colors.lime : colors.lavender }]}>
             {done ? (
               <Feather name="check" size={18} color={colors.ink} />
@@ -200,11 +247,14 @@ function TodayCard(p: Props) {
             <Text style={kicker}>{done ? 'WORKOUT COMPLETE' : 'REST DAY'}</Text>
             <Text style={styles.todayTitle}>{done ? p.lastSession?.name ?? 'Workout done' : 'Recovery counts'}</Text>
           </View>
-        </View>
+          {done && <Feather name="chevron-right" size={22} color={colors.text} />}
+        </Pressable>
         {done && p.lastSession ? (
           <View style={styles.summaryRow}>
             <Summary icon="repeat" value={String(p.lastSession.sets)} label="sets" />
+            <View style={styles.summaryDivider} />
             <Summary icon="clock" value={p.lastSession.duration} label="time" />
+            <View style={styles.summaryDivider} />
             <Summary icon="layers" value={`${p.lastSession.volume.toLocaleString()}`} label="kg moved" />
           </View>
         ) : (
@@ -285,7 +335,7 @@ function Summary({ icon, value, label }: { icon: 'repeat' | 'clock' | 'layers'; 
   const styles = useStyles();
   return (
     <View style={styles.summary}>
-      <Feather name={icon} size={13} color={colors.text2} />
+      <Feather name={icon} size={18} color={colors.text} />
       <Text style={styles.summaryValue}>{value}</Text>
       <Text style={styles.summaryLabel}>{label}</Text>
     </View>
@@ -299,14 +349,17 @@ const useStyles = makeStyles((colors) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerBtns: { flexDirection: 'row', gap: 8 },
   bell: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   bellDot: {
     position: 'absolute',
@@ -320,11 +373,23 @@ const useStyles = makeStyles((colors) => ({
     borderColor: colors.card,
   },
 
-  hero: { paddingTop: 2 },
-  heroRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
-  count: { fontFamily: font.black, color: colors.text, letterSpacing: -3, paddingRight: 4 },
-  heroTitle: { fontFamily: font.bold, fontSize: 20, color: colors.text, letterSpacing: -0.3, marginTop: 2 },
-  heroSub: { fontFamily: font.regular, fontSize: 14, color: colors.text2, marginTop: 4 },
+  hero: {
+    overflow: 'hidden',
+    borderRadius: 28,
+    padding: 20,
+    paddingTop: 22,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  heroKicker: { fontFamily: font.bold, fontSize: 12.5, letterSpacing: 2.4, color: colors.text2 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  count: { fontFamily: font.black, color: colors.text, letterSpacing: -2 },
+  heroWords: { marginTop: 6 },
+  heroDays: { fontFamily: font.black, color: colors.text, letterSpacing: -0.8 },
+  heroFlame: { marginLeft: 'auto' },
+  heroSince: { fontFamily: font.semibold, fontSize: 16, color: colors.text, marginTop: 12 },
+  heroSub: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, marginTop: 4 },
 
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, padding: 12, borderRadius: 20 },
@@ -349,7 +414,7 @@ const useStyles = makeStyles((colors) => ({
 
   today: { padding: 18, gap: 4 },
   todayTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
-  statusIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  statusIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   todayTitle: { fontFamily: font.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.5, marginTop: 2 },
   todayBody: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, lineHeight: 19, marginTop: 2 },
   planRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -393,8 +458,9 @@ const useStyles = makeStyles((colors) => ({
   },
   shareText: { fontFamily: font.bold, fontSize: 14, color: colors.onPrimary },
   outlineText: { fontFamily: font.semibold, fontSize: 14, color: colors.text },
-  summaryRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  summary: { flex: 1, backgroundColor: colors.bg, borderRadius: radius.md, padding: 10, gap: 2 },
-  summaryValue: { fontFamily: font.extrabold, fontSize: 17, color: colors.text, marginTop: 2 },
-  summaryLabel: { fontFamily: font.medium, fontSize: 11.5, color: colors.text2 },
+  summaryRow: { flexDirection: 'row', marginTop: 8, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
+  summary: { flex: 1, paddingHorizontal: 12, gap: 2 },
+  summaryDivider: { width: 1, backgroundColor: colors.line, marginVertical: 2 },
+  summaryValue: { fontFamily: font.black, fontSize: 24, color: colors.text, marginTop: 6, letterSpacing: -0.5 },
+  summaryLabel: { fontFamily: font.medium, fontSize: 13, color: colors.text2 },
 }));

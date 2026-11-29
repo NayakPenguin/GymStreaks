@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, Text, View } from 'react-native';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Brand, FlameMascot } from './Decor';
 
@@ -60,11 +60,14 @@ export function LoadingScreen({ message, error, onRetry, onSecondary, secondaryL
 }
 
 // Blocks the whole screen while something is saving, so nothing can be tapped twice.
+// Drawn as a layer on top of the screen (not a separate iOS modal): opening a modal while another one
+// (e.g. "Log out?") is still closing confuses iOS and can block the Google sign-in sheet afterwards.
 export function LoadingOverlay({ message }: { message: string | null }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  if (!message) return null;
   return (
-    <Modal visible={!!message} transparent animationType="fade" onRequestClose={() => {}}>
+    <View style={styles.overlay} pointerEvents="auto">
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <BobbingMascot size={64} />
@@ -74,7 +77,7 @@ export function LoadingOverlay({ message }: { message: string | null }) {
           </View>
         </View>
       </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -87,6 +90,7 @@ const useStyles = makeStyles((colors) => ({
   retryText: { fontFamily: font.bold, fontSize: 15, color: colors.onPrimary },
   secondary: { marginTop: 14, padding: 6 },
   secondaryText: { fontFamily: font.semibold, fontSize: 14, color: colors.text2, textDecorationLine: 'underline' },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 1000, elevation: 1000 },
   backdrop: { flex: 1, backgroundColor: 'rgba(17,18,20,0.35)', alignItems: 'center', justifyContent: 'center', padding: 28 },
   card: { minWidth: 220, alignItems: 'center', padding: 24, borderRadius: radius.xl, backgroundColor: colors.card },
 }));

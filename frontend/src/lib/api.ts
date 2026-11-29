@@ -100,7 +100,14 @@ export async function updatePassword(password: string) {
 }
 
 // Where Google sends the user back: exp://… in Expo Go, gymstreaks://… in a build, the site on web.
-export const authRedirectUrl = () => (Platform.OS === 'web' ? `${window.location.origin}/` : Linking.createURL('auth/callback'));
+// Supabase refuses redirects to IP addresses, and Expo Go on Wi-Fi uses one (exp://192.168.x.x:8081).
+// On iOS the sign-in sheet returns on any exp:// address, so the host is swapped for "localhost".
+export const authRedirectUrl = () => {
+  if (Platform.OS === 'web') return `${window.location.origin}/`;
+  const url = Linking.createURL('auth/callback');
+  if (Platform.OS === 'ios') return url.replace(/^exp:\/\/\d{1,3}(\.\d{1,3}){3}/, 'exp://localhost');
+  return url;
+};
 
 // Sign in with Google through Supabase (PKCE). Returns false if the user closed the browser.
 export async function signInWithGoogle(): Promise<boolean> {
@@ -113,7 +120,14 @@ export async function signInWithGoogle(): Promise<boolean> {
   }
   const { data, error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } });
   if (error || !data.url) throw new Error(error?.message ?? 'Could not open Google sign-in');
+  // Close any sign-in sheet left over from an earlier attempt; iOS refuses to open a second one.
+  try {
+    WebBrowser.dismissAuthSession();
+  } catch {
+    // nothing was open
+  }
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  console.log('[google] result', result.type);
   if (result.type !== 'success') return false;
   await finishOAuthRedirect(result.url);
   return true;
