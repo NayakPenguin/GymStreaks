@@ -94,7 +94,7 @@ export const getExercise = (id: string): LibraryExercise =>
 // ---------- Workout plans ----------
 
 export type PlanSet = { id: string; type: SetType; kg: string; reps: string };
-export type PlanExercise = { id: string; exId: string; sets: PlanSet[] };
+export type PlanExercise = { id: string; exId: string; sets: PlanSet[]; notes?: string };
 // autoRest: start the rest timer automatically after every finished set (off by default).
 export type Workout = { id: string; name: string; focus: string[]; exercises: PlanExercise[]; autoRest?: boolean };
 

@@ -1,5 +1,6 @@
 import { ComponentRef, RefObject, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, FlameMascot } from '../components/Decor';
@@ -52,6 +53,12 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
   const [starter, setStarter] = useState(true);
   const monthRef = useRef<ComponentRef<typeof TextInput>>(null);
   const yearRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useBackHandler(() => {
+    if (step === 0 || saving) return false;
+    setStep(step - 1);
+    return true;
+  });
 
   const dob = toIsoDate(day, month, year);
   const age = dob ? ageFromDob(dob) : null;
@@ -108,7 +115,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
         </Text>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
         <KeyboardAwareScrollView contentContainerStyle={styles.content}>
           {step === 0 && (
             <>

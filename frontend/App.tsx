@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -41,7 +41,9 @@ import * as api from './src/lib/api';
 import { isSavable, registerCatalog, toBackendId } from './src/lib/catalog';
 import { clearSnapshot, readSnapshot, writeSnapshot } from './src/lib/cache';
 import { computeOverview, sexOf, StrengthOverview } from './src/strength';
+import { personalizeWorkouts, setSuggestionContext } from './src/strength/suggest';
 import { ageFromDob } from './src/lib/units';
+import { useBackHandler } from './src/lib/useBackHandler';
 import { makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
@@ -90,9 +92,13 @@ const buildHistory = (list: Session[]): History => {
   return map;
 };
 
-// Starter plans with real UUIDs so they can be saved with save_routine_plan.
-const starterRoutines = () =>
-  seedWorkouts.map((w) => ({ ...w, id: api.uuid(), exercises: w.exercises.filter((e) => isSavable(e.exId)) }));
+// Starter plans with real UUIDs (so they can be saved with save_routine_plan) and weights suited to the profile.
+const starterRoutines = (p: Pick<Profile, 'gender' | 'weight' | 'experience'>) =>
+  personalizeWorkouts(seedWorkouts, { sex: sexOf(p.gender), bodyweightKg: p.weight, experience: p.experience }).map((w) => ({
+    ...w,
+    id: api.uuid(),
+    exercises: w.exercises.filter((e) => isSavable(e.exId)),
+  }));
 
 // Decides what to show: sign in → (loading account) → onboarding → the app. Without Supabase it's a demo.
 function Root() {
@@ -201,7 +207,8 @@ function Root() {
             try {
               if (a.starterWorkouts) {
                 const existing = await api.fetchRoutines();
-                if (existing.length === 0) for (const w of starterRoutines()) await api.saveRoutine(w);
+                if (existing.length === 0)
+                  for (const w of starterRoutines({ gender: a.gender, weight: a.weight, experience: a.experience })) await api.saveRoutine(w);
               }
               await api.recordBody(isoDate(new Date()), a.weight, a.height);
               await api.saveProfile({
@@ -283,7 +290,11 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
   const toast = useToast();
 
   const [tab, setTab] = useState<Tab>('home');
-  const [workouts, setWorkouts] = useState<Workout[]>(online ? (data?.workouts ?? []) : seedWorkouts);
+  const [workouts, setWorkouts] = useState<Workout[]>(() =>
+    online
+      ? (data?.workouts ?? [])
+      : personalizeWorkouts(seedWorkouts, { sex: sexOf(initialProfile.gender), bodyweightKg: initialProfile.weight, experience: initialProfile.experience }),
+  );
   const [sessions, setSessions] = useState<Session[]>(online ? (data?.sessions ?? []) : seedSessions); // journal, newest first
   const [history, setHistory] = useState<History>(() => (online ? buildHistory(data?.sessions ?? []) : seedHistory));
   const [calendar, setCalendar] = useState<api.CalendarDay[]>(data?.calendar ?? []);
@@ -397,6 +408,16 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
     return () => clearTimeout(t);
   }, [online, data, account, profile, restSecs, workouts, sessions, calendar, stats, onlineStrength]);
 
+  // Starting weights for newly added exercises: last logged weight, otherwise a suggestion for this profile.
+  useEffect(() => {
+    const lastLogged: Record<string, number> = {};
+    for (const [exId, sets] of Object.entries(history)) {
+      const top = Math.max(0, ...sets.filter((s) => s.type !== 'warmup').map((s) => parseFloat(s.kg) || 0));
+      if (top > 0) lastLogged[exId] = top;
+    }
+    setSuggestionContext({ sex: sexOf(profile.gender), bodyweightKg: profile.weight, experience: profile.experience }, lastLogged);
+  }, [history, profile.gender, profile.weight, profile.experience]);
+
   // Demo: the same Strength Engine, computed on the phone.
   const demoStrength = useMemo(
     () =>
@@ -472,6 +493,9 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
   const workoutDays = online ? (stats?.training_days ?? 0) : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0);
   const restDays = online ? (stats?.rest_days ?? 0) : baseStats.restDays + (demoToday === 'rest' ? 1 : 0);
   const skipped = online ? calendar.filter((d) => d.day_status === 'skipped').length : baseStats.skipped;
+  // First week: days before the account was created don't count (shown as not applicable on Home).
+  const startIso = online ? isoDate(new Date(account!.user.created_at)) : null;
+  const beforeStart = weekIsos.map((iso) => !!startIso && iso < startIso);
   const since = online
     ? longDate(stats?.first_local_date ? parseDate(stats.first_local_date) : new Date(account!.user.created_at))
     : baseStats.since;
@@ -481,25 +505,41 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
   const planned = workouts.find((w) => w.id === todayPlanId) ?? null;
   const todaySession = sessions.find((x) => x.date === today);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (busyRef.current) return true;
-      if (showSummary) {
-        setShowSummary(false);
-        return true;
-      }
-      if (live) {
-        setLiveEditing(false); // back from Edit workout to the live workout; never leave a live workout
-        return true;
-      }
-      if (editingId) {
-        setEditingId(null);
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [live, editingId, showSummary]);
+  // Android Back follows the navigation instead of closing the app. Screens on top (exercise detail, sheets) handle
+  // it first; a live workout is never left by Back, so progress can't be dropped by accident.
+  const lastBack = useRef(0);
+  useBackHandler(() => {
+    if (busyRef.current) return true;
+    if (dayDialog) {
+      setDayDialog(null);
+      return true;
+    }
+    if (showSummary) {
+      setShowSummary(false);
+      return true;
+    }
+    if (live) {
+      if (liveEditing) setLiveEditing(false);
+      else toast.show('Finish or discard the workout to leave', { icon: 'info' });
+      return true;
+    }
+    if (editingId) {
+      setEditingId(null);
+      return true;
+    }
+    if (sheetOpen) {
+      setSheetOpen(false);
+      return true;
+    }
+    if (tab !== 'home') {
+      setTab('home');
+      return true;
+    }
+    if (Date.now() - lastBack.current < 2000) return false; // second press on Home closes the app
+    lastBack.current = Date.now();
+    toast.show('Press back again to exit', { icon: 'log-out' });
+    return true;
+  });
 
   // ---------- Actions ----------
   const openWorkout = (id: string) => {
@@ -623,7 +663,7 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
 
   const createStarters = () =>
     withBusy('Adding starter workouts…', async () => {
-      for (const w of starterRoutines()) await api.saveRoutine(w);
+      for (const w of starterRoutines(profile)) await api.saveRoutine(w);
       await refreshRoutines();
       toast.show('Starter workouts added', { icon: 'check-circle' });
     });
@@ -711,6 +751,9 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
             onProgress={saveProgress}
             onDiscard={discardWorkout}
             onEdit={() => setLiveEditing(true)}
+            onNotesChange={(planId, notes) =>
+              changeWorkout({ ...liveWorkout, exercises: liveWorkout.exercises.map((e) => (e.id === planId ? { ...e, notes: notes || undefined } : e)) })
+            }
             onFinish={finishWorkout}
             restSecs={restSecs}
             onRestChange={changeRest}
@@ -769,6 +812,7 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
               since={since}
               weeklyGoal={profile.weeklyGoal ?? 4}
               week={weekStatus}
+              beforeStart={beforeStart}
               weekDates={week.dates}
               weekLabel={week.label}
               todayIndex={week.todayIndex}

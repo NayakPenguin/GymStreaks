@@ -21,6 +21,7 @@ import {
   shortLabel,
 } from '../journal';
 import { toBackendId } from '../lib/catalog';
+import { useBackHandler } from '../lib/useBackHandler';
 import { formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -31,6 +32,11 @@ export default function JournalScreen({ sessions, profile, strength, onProfileCh
   const [view, setView] = useState<'daily' | 'exercise'>('daily');
   const [selected, setSelected] = useState<string | null>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
+  useBackHandler(() => {
+    if (!selected) return false;
+    setSelected(null);
+    return true;
+  });
 
   if (selected) return <ExerciseDetail exId={selected} sessions={sessions} strength={strength} onBack={() => setSelected(null)} />;
 
@@ -68,9 +74,13 @@ function JournalHome(props: {
 
   const overall = strength?.overall ?? null;
   const total = overall?.score ?? null;
+  // Partial score: shown as soon as one movement type has data — the points earned so far (2.5 × each measured
+  // category). Missing types are never estimated, so the number only grows as you add them.
+  const measured = overall ? Math.round(overall.coveragePct / 25) : 0;
+  const shown = total ?? (measured > 0 ? overall!.knownContribution : null);
   const history = strength?.history ?? [];
-  const complete = history.filter((h) => h.score !== null);
-  const gain = complete.length > 1 ? Math.round(complete[complete.length - 1].score! - complete[0].score!) : null;
+  const gain = history.length > 1 ? Math.round(history[history.length - 1].knownContribution - history[0].knownContribution) : null;
+  const coverageChanged = history.some((h, i) => i > 0 && h.coveragePct !== history[i - 1].coveragePct);
   const series = history.map((h) => ({ label: shortLabel(h.date), value: Math.round(h.score ?? h.knownContribution) }));
   const chartMax = Math.max(100, Math.ceil((Math.max(0, ...series.map((p) => p.value)) + 20) / 50) * 50);
   const chartMin = Math.max(0, Math.floor((Math.min(...series.map((p) => p.value), chartMax) - 20) / 50) * 50);
@@ -121,19 +131,24 @@ function JournalHome(props: {
                   {gain} pts
                 </Text>
               </View>
-              <Text style={styles.gainSub}>vs first full score</Text>
+              <Text style={styles.gainSub}>since your first score</Text>
             </View>
           )}
         </View>
         <View style={styles.scoreRow}>
-          <Text style={styles.score}>{total !== null ? Math.round(total) : '—'}</Text>
+          <Text style={styles.score}>{shown !== null ? Math.round(shown) : '—'}</Text>
           <Text style={styles.scoreOf}>/1000</Text>
+          {total === null && measured > 0 && (
+            <View style={styles.partialChip}>
+              <Text style={styles.partialText}>PARTIAL · {measured} OF 4</Text>
+            </View>
+          )}
         </View>
         {total === null && (
           <Text style={styles.unlock}>
-            {overall && overall.coveragePct > 0
-              ? `${overall.coveragePct}% measured · ${Math.round(overall.knownContribution)} pts so far. Log a lift in every movement type to unlock your score.`
-              : 'Log bench press, rows or pulldowns, squats and deadlifts to unlock your score.'}
+            {measured > 0
+              ? `Based on ${measured} of 4 movement types. Log a lift for each missing one below to complete your score.`
+              : 'Log a bench press, row or pulldown, squat or deadlift to get your first score.'}
           </Text>
         )}
         <View style={styles.groups}>
@@ -142,7 +157,7 @@ function JournalHome(props: {
             return (
               <View key={g} style={[styles.group, v !== null && styles.groupOn]}>
                 <Text style={styles.groupLabel}>{GROUP_LABELS[g]}</Text>
-                <Text style={styles.groupValue}>{v !== null ? formatScore(v) : '—'}</Text>
+                <Text style={[styles.groupValue, v === null && styles.groupMissing]}>{v !== null ? formatScore(v) : 'Not yet'}</Text>
               </View>
             );
           })}
@@ -154,7 +169,9 @@ function JournalHome(props: {
             sessions. Benchmarks are experimental, so treat this as a preview.
           </Text>
         )}
-        {series.length > 1 && <LineChart data={series} height={150} min={chartMin} max={chartMax} />}
+        {series.length > 0 && <LineChart data={series} height={150} min={chartMin} max={chartMax} />}
+        {series.length === 1 && <Text style={styles.chartNote}>Your first score. Log more workouts to see it change over time.</Text>}
+        {coverageChanged && <Text style={styles.chartNote}>The line jumps when a new movement type is added to your score.</Text>}
         <View style={styles.bodyRow}>
           <Feather name="user" size={16} color={colors.text2} />
           <Text style={styles.bodyText}>
@@ -421,6 +438,10 @@ const useStyles = makeStyles((colors) => ({
   groupOn: { backgroundColor: colors.limeSoft },
   groupLabel: { fontFamily: font.semibold, fontSize: 11.5, color: colors.text2 },
   groupValue: { fontFamily: font.black, fontSize: 17, color: colors.text, marginTop: 1 },
+  groupMissing: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text3, marginTop: 4 },
+  partialChip: { marginLeft: 10, marginBottom: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: colors.soft },
+  partialText: { fontFamily: font.extrabold, fontSize: 10, letterSpacing: 0.6, color: colors.text2 },
+  chartNote: { fontFamily: font.medium, fontSize: 12, color: colors.text3, textAlign: 'center' },
   scoreChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.limeSoft, marginRight: 6 },
   scoreChipText: { fontFamily: font.extrabold, fontSize: 12.5, color: colors.text },
   exScore: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },

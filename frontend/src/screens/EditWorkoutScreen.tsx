@@ -1,9 +1,9 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import {
   Animated,
   KeyboardAvoidingView,
   PanResponder,
-  Platform,
   Pressable,
   ScrollView,
   Switch,
@@ -16,6 +16,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
+import NotesSheet, { NotesPill } from '../components/NotesSheet';
 import ExerciseModal from '../components/ExerciseModal';
 import ExerciseThumb from '../components/ExerciseThumb';
 import PlanSetsTable from '../components/PlanSetsTable';
@@ -51,6 +52,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   const [restOpen, setRestOpen] = useState(false);
   const toast = useToast();
   const [infoId, setInfoId] = useState<string | null>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null); // plan exercise id
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [dragY] = useState(() => new Animated.Value(0));
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -155,7 +157,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
         </View>
       )}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
         <View ref={wrapRef} style={{ flex: 1 }} onLayout={measure}>
           <ScrollView
             ref={scrollRef}
@@ -183,21 +185,6 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
               <Text style={styles.autosave}>Saves automatically</Text>
             </View>
 
-            {/* Add exercise — kept at the top so it's always one tap away */}
-            <Pressable
-              onPress={() => setAdding(true)}
-              disabled={!!drag}
-              style={({ pressed }) => [styles.addExercise, (pressed || !!drag) && { opacity: 0.5 }]}
-            >
-              <View style={styles.addIcon}>
-                <Feather name="plus" size={18} color={colors.ink} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.addTitle}>Add exercise</Text>
-                <Text style={styles.addSub}>Search the library and choose its sets</Text>
-              </View>
-              <Feather name="search" size={18} color={colors.text2} />
-            </Pressable>
 
             {/* Auto rest timer — optional for this workout */}
             <View style={[card, styles.restRow]}>
@@ -250,10 +237,13 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                           {compact ? `${ex.sets.length} sets` : `${info.muscle} · ${info.equipment}`}
                         </Text>
                         {!compact && (
-                          <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-                            <Feather name="info" size={13} color={colors.ink} />
-                            <Text style={styles.howToText}>How to do it</Text>
-                          </Pressable>
+                          <View style={styles.pillRow}>
+                            <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
+                              <Feather name="info" size={13} color={colors.ink} />
+                              <Text style={styles.howToText}>How to do it</Text>
+                            </Pressable>
+                            <NotesPill hasNotes={!!ex.notes} onPress={() => setNotesFor(ex.id)} label={info.name} />
+                          </View>
                         )}
                       </View>
                       {!compact && (
@@ -275,18 +265,30 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
           </ScrollView>
         </View>
 
-        {!isLive && onStart && (
-        <SafeAreaView edges={['bottom']} style={styles.footer}>
+        {/* Fixed bottom actions: Add exercise (secondary) + Start Workout (primary). Always reachable while scrolling. */}
+        <SafeAreaView edges={['bottom']} style={[styles.footer, styles.footerRow]}>
           <Pressable
-            onPress={onStart}
-            disabled={empty}
-            style={({ pressed }) => [styles.startBtn, empty && styles.startDisabled, pressed && { opacity: 0.85 }]}
+            onPress={() => setAdding(true)}
+            disabled={!!drag}
+            style={({ pressed }) => [styles.addBtn, isLive && { flex: 1 }, (pressed || !!drag) && { opacity: 0.7 }]}
+            accessibilityLabel="Add exercise"
           >
-            <Feather name="play" size={17} color={colors.onPrimary} />
-            <Text style={styles.startText}>{empty ? 'Add an exercise to start' : isToday ? 'Start Today’s Workout' : 'Start Workout'}</Text>
+            <Feather name="plus" size={18} color={colors.text} />
+            <Text style={styles.addBtnText}>{isLive || empty ? 'Add exercise' : 'Add'}</Text>
           </Pressable>
+          {!isLive && onStart && (
+            <Pressable
+              onPress={onStart}
+              disabled={empty}
+              style={({ pressed }) => [styles.startBtn, { flex: 1, height: 56, paddingVertical: 0, marginBottom: 0 }, empty && styles.startDisabled, pressed && { opacity: 0.85 }]}
+            >
+              <Feather name="play" size={17} color={colors.onPrimary} />
+              <Text style={styles.startText} numberOfLines={1}>
+                {empty ? 'Add exercises first' : isToday ? 'Start Today’s Workout' : 'Start Workout'}
+              </Text>
+            </Pressable>
+          )}
         </SafeAreaView>
-        )}
       </KeyboardAvoidingView>
 
       <ConfirmDialog
@@ -310,6 +312,18 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
       />
 
       {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
+      {notesFor && (
+        <NotesSheet
+          title={getExercise(workout.exercises.find((e) => e.id === notesFor)?.exId ?? '').name}
+          notes={workout.exercises.find((e) => e.id === notesFor)?.notes ?? ''}
+          onClose={() => setNotesFor(null)}
+          onSave={(notes) => {
+            updateExercise(notesFor, { notes: notes || undefined });
+            setNotesFor(null);
+            toast.show(notes ? 'Note saved' : 'Note removed', { icon: 'file-text' });
+          }}
+        />
+      )}
 
       {adding && (
         <ExerciseModal
@@ -433,7 +447,8 @@ const useStyles = makeStyles((colors, { kicker }) => ({
   restTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   restSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 2 },
   restLink: { fontFamily: font.bold, color: colors.text, textDecorationLine: 'underline' },
-  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
   howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   info: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   trash: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
@@ -447,19 +462,6 @@ const useStyles = makeStyles((colors, { kicker }) => ({
   },
   handleActive: { backgroundColor: colors.lime },
 
-  addExercise: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.text3,
-  },
-  addIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  addTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
-  addSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 1 },
 
   footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   startBtn: {
@@ -473,5 +475,19 @@ const useStyles = makeStyles((colors, { kicker }) => ({
     marginBottom: 10,
   },
   startDisabled: { backgroundColor: colors.text3 },
+  footerRow: { flexDirection: 'row', gap: 10, paddingBottom: 10 },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+  },
+  addBtnText: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   startText: { fontFamily: font.bold, fontSize: 16, color: colors.onPrimary },
 }));

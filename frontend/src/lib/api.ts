@@ -257,6 +257,7 @@ type RoutineRow = {
     id: string;
     exercise_id: string;
     position: number;
+    notes: string | null;
     routine_sets: { position: number; target_reps: number; target_weight_kg: number | null; set_type: SetType }[];
   }[];
 };
@@ -273,7 +274,7 @@ const focusOf = (exercises: PlanExercise[]) => {
 export async function fetchRoutines(): Promise<Workout[]> {
   const { data, error } = await db()
     .from('routines')
-    .select('id, name, position, auto_rest, routine_exercises(id, exercise_id, position, routine_sets(position, target_reps, target_weight_kg, set_type))')
+    .select('id, name, position, auto_rest, routine_exercises(id, exercise_id, position, notes, routine_sets(position, target_reps, target_weight_kg, set_type))')
     .order('position');
   fail(error, 'Could not load your workouts');
   return ((data ?? []) as RoutineRow[]).map((r) => {
@@ -282,6 +283,7 @@ export async function fetchRoutines(): Promise<Workout[]> {
       .map((re) => ({
         id: re.id,
         exId: fromBackendId(re.exercise_id),
+        notes: re.notes ?? undefined,
         sets: [...re.routine_sets]
           .sort((a, b) => a.position - b.position)
           .map((s) => ({ id: uid(), type: s.set_type ?? 'normal', kg: formatKg(Number(s.target_weight_kg ?? 0)), reps: String(s.target_reps) })),
@@ -295,6 +297,7 @@ const planJson = (w: Workout) =>
     .filter((e) => e.sets.length > 0)
     .map((e) => ({
       exercise_id: toBackendId(e.exId),
+      notes: e.notes?.trim() || null,
       sets: e.sets.map((s) => {
         const kg = parseFloat(s.kg) || 0;
         return { reps: Math.max(1, parseInt(s.reps, 10) || getExercise(e.exId).reps), weight_kg: kg > 0 ? kg : null, type: s.type };

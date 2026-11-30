@@ -14,6 +14,7 @@ type Props = {
   since: string;
   weeklyGoal: number;
   week: DayStatus[];
+  beforeStart?: boolean[]; // days before the account existed: shown as not applicable, never as missed
   weekDates: number[];
   weekLabel: string;
   todayIndex: number;
@@ -162,6 +163,7 @@ export default function HomeScreen(p: Props) {
               status={p.week[i]}
               isToday={i === p.todayIndex}
               isFuture={i > p.todayIndex}
+              beforeStart={!!p.beforeStart?.[i]}
             />
           ))}
         </View>
@@ -188,11 +190,25 @@ function Stat({ icon, label, value, trend, color }: { icon: React.ReactNode; lab
   );
 }
 
-function DayCell(props: { label: string; date: number; status: DayStatus; isToday: boolean; isFuture: boolean }) {
+function DayCell(props: { label: string; date: number; status: DayStatus; isToday: boolean; isFuture: boolean; beforeStart: boolean }) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const { label, date, status, isToday, isFuture } = props;
+  const { label, date, status, isToday, isFuture, beforeStart } = props;
   let dot;
+  if (beforeStart && status === 'none') {
+    // Before you joined: not counted (no missed-day penalty in your first week).
+    dot = (
+      <View style={[styles.dot, styles.dotNa]} accessibilityLabel={`${label}: before you joined`}>
+        <Feather name="minus" size={14} color={colors.text3} />
+      </View>
+    );
+    return (
+      <View style={styles.day}>
+        <Text style={[styles.dayLabel, { color: colors.text3 }]}>{label}</Text>
+        {dot}
+      </View>
+    );
+  }
   if (status === 'workout') {
     dot = (
       <View style={[styles.dot, styles.dotDone]}>
@@ -408,6 +424,7 @@ const useStyles = makeStyles((colors) => ({
   dot: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: colors.lime },
   dotRest: { backgroundColor: colors.lavender },
+  dotNa: { backgroundColor: colors.soft, opacity: 0.55 },
   dotRing: { borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   dotToday: { borderWidth: 2.5, borderColor: colors.text, backgroundColor: colors.card },
   dotDate: { fontFamily: font.bold, fontSize: 13, color: colors.text },

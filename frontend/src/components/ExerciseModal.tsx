@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
+import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import KeyboardAwareScrollView from './KeyboardAwareScrollView';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { startingKg } from '../strength/suggest';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKg, getExercise, isOfferedInSearch, LIBRARY, LibraryExercise, makeSets, Muscle, MUSCLES, PlanSet } from '../data';
@@ -45,8 +47,9 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
 
   const pick = (e: LibraryExercise) => {
     setExId(e.id);
-    // Default sets: heavy lifts get one warm-up, then the exercise's default working sets.
-    setSets(makeSets({ kg: e.kg, reps: e.reps, sets: e.sets, warmups: e.kg >= 40 ? 1 : 0 }));
+    // Default sets: your last logged weight, otherwise a suggestion for your profile; heavy lifts get one warm-up.
+    const kg = startingKg(e.id);
+    setSets(makeSets({ kg, reps: e.reps, sets: e.sets, warmups: kg >= 40 ? 1 : 0 }));
     setStep('sets');
   };
 
@@ -134,7 +137,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
             />
           </>
         ) : (
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
             <View style={styles.topBar}>
               <Pressable
                 onPress={isEdit ? onClose : () => setStep('search')}

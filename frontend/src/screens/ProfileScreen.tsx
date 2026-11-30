@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+// MaterialCommunityIcons is used by the hidden member badge below.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import BodySheet from '../components/BodySheet';
 import { Avatar, Brand, DumbbellMark } from '../components/Decor';
@@ -90,12 +92,16 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
                 </Pressable>
               </View>
               <Text style={styles.handle} numberOfLines={1}>
-                {email ?? `@${profile.handle}`} · {profile.tagline}
+                {email ?? `@${profile.handle}`}
+                {/* Hidden for now (change request 30 Nov, #6): tagline after the email. */}
+                {/* · {profile.tagline} */}
               </Text>
+              {/* Hidden for now (change request 30 Nov, #6): member badge.
               <View style={styles.badge}>
                 <MaterialCommunityIcons name="crown-outline" size={14} color={colors.ink} />
                 <Text style={styles.badgeText}>GymStreaks V1 Member</Text>
               </View>
+              */}
             </View>
           </View>
           <View style={styles.heroStats}>
@@ -137,7 +143,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
           <Measure icon="gift" label="Age" value={`${profile.age} yrs`} />
         </View>
 
-        {/* Visibility */}
+        {/* Hidden for now (change request 30 Nov, #6). The setting itself is kept.
         <View style={[card, styles.visibility]}>
           <Feather name="lock" size={20} color={colors.text} />
           <View style={{ flex: 1 }}>
@@ -149,13 +155,16 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
             <Feather name="chevron-down" size={15} color={colors.ink} />
           </Pressable>
         </View>
+        */}
 
         {/* Training & Preferences */}
         <Text style={styles.section}>Training & Preferences</Text>
         <View style={[card, styles.list]}>
           <Row icon={<DumbbellMark size={22} />} title="Workout Plans" value={`${planCount} plans`} onPress={onOpenWorkouts} />
           <Row icon={<Feather name="sliders" size={18} color={colors.text} />} title="Measurement Units" value={profile.weightUnit === 'lb' ? 'Pounds, feet' : 'Kilograms, cm'} onPress={() => setSheet('units')} />
+          {/* Hidden for now (change request 30 Nov, #6):
           <Row icon={<Feather name="bell" size={18} color={colors.text} />} title="Workout Reminders" value="6:30 PM" onPress={soon('Reminders')} />
+          */}
           <Row
             icon={<Feather name={scheme === 'dark' ? 'moon' : 'sun'} size={18} color={colors.text} />}
             title="Appearance"

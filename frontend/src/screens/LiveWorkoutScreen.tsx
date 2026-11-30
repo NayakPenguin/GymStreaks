@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import {
   KeyboardAvoidingView,
   useWindowDimensions,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ConfirmDialog from '../components/ConfirmDialog';
 import KeyboardAwareScrollView from '../components/KeyboardAwareScrollView';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
+import NotesSheet, { NotesPill } from '../components/NotesSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
 import RestTimeSheet from '../components/RestTimeSheet';
 import SetStepper, { STEPPER_WIDTH } from '../components/SetStepper';
@@ -42,6 +43,7 @@ type Props = {
   onProgress?: (exercises: LiveExercise[]) => void; // called after every change, to save a draft
   onDiscard: () => void;
   onEdit: () => void; // opens Edit workout; the timer keeps running
+  onNotesChange?: (planExerciseId: string, notes: string) => void; // saves to the plan
   onFinish: (summary: SessionSummary, logged: LiveExercise[]) => void;
   restSecs: number; // shared rest time between sets (0 = off)
   onRestChange: (secs: number) => void;
@@ -58,7 +60,7 @@ const formatTime = (secs: number) => {
   return h > 0 ? `${h}:${mmss}` : mmss;
 };
 
-export default function LiveWorkoutScreen({ workout, history, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onFinish, restSecs, onRestChange }: Props) {
+export default function LiveWorkoutScreen({ workout, history, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onNotesChange, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   // Each set row: badge (34) + two steppers + timer buttons (64) + gaps, inside list (16) + card (14) + row (6) padding.
@@ -88,6 +90,8 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
   const [showDiscard, setShowDiscard] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null); // plan exercise id
+  const notesOf = (planId?: string) => (planId ? workout.exercises.find((e) => e.id === planId)?.notes ?? '' : '');
   const [hint, setHint] = useState('');
   const [rest, setRest] = useState<RestState | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -227,7 +231,7 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
         </View>
       </SafeAreaView>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
         <View style={{ flex: 1 }}>
         <KeyboardAwareScrollView contentContainerStyle={[styles.list, { padding: listPad }]}>
           {exercises.map((ex) => {
@@ -245,10 +249,15 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
                     <Text style={styles.exMeta}>
                       {info.muscle} · {ex.sets.filter((s) => s.type !== 'warmup').length} working sets
                     </Text>
-                    <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-                      <Feather name="info" size={13} color={colors.ink} />
-                      <Text style={styles.howToText}>How to do it</Text>
-                    </Pressable>
+                    <View style={styles.pillRow}>
+                      <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
+                        <Feather name="info" size={13} color={colors.ink} />
+                        <Text style={styles.howToText}>How to do it</Text>
+                      </Pressable>
+                      {ex.planId && onNotesChange && (
+                        <NotesPill hasNotes={!!notesOf(ex.planId)} onPress={() => setNotesFor(ex.planId!)} label={info.name} />
+                      )}
+                    </View>
                   </View>
                   {exDone && (
                     <View style={styles.exDone}>
@@ -398,6 +407,17 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
       />
 
       {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
+      {notesFor && onNotesChange && (
+        <NotesSheet
+          title={getExercise(workout.exercises.find((e) => e.id === notesFor)?.exId ?? '').name}
+          notes={notesOf(notesFor)}
+          onClose={() => setNotesFor(null)}
+          onSave={(notes) => {
+            onNotesChange(notesFor, notes);
+            setNotesFor(null);
+          }}
+        />
+      )}
 
       <ConfirmDialog
         visible={confirmFinish}
@@ -557,7 +577,8 @@ const useStyles = makeStyles((colors, { card }) => ({
     elevation: 6,
   },
   fabText: { fontFamily: font.bold, fontSize: 14, color: colors.onPrimary },
-  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
   howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   infoBtn: {
     width: 34,

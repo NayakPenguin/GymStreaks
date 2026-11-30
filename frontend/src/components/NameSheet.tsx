@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
+import { KeyboardAvoidingView, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import ConfirmDialog from './ConfirmDialog';
@@ -17,7 +18,7 @@ export default function NameSheet({ name, onSave, onClose }: { name: string; onS
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
         <View style={styles.backdrop}>
           <Pressable style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={onClose} accessibilityLabel="Close" />
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>

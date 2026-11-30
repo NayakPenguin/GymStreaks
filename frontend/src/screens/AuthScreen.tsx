@@ -1,5 +1,6 @@
 import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand, FlameMascot } from '../components/Decor';
@@ -234,13 +235,18 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
   };
 
   const disabled = !!busy;
+  useBackHandler(() => {
+    if (step === 'form' || busy || resetVerified) return false;
+    backToForm();
+    return true;
+  });
 
   // ---------- Enter the code (sign-up) ----------
   if (step === 'verify' || step === 'reset') {
     const isReset = step === 'reset';
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
           <KeyboardAwareScrollView contentContainerStyle={styles.content}>
             <Pressable onPress={backToForm} disabled={disabled || resetVerified} style={styles.back} accessibilityLabel="Back">
               <Feather name="arrow-left" size={18} color={colors.text} />
@@ -309,7 +315,7 @@ export default function AuthScreen({ onDemo, onHold }: Props) {
   // ---------- Sign up / sign in ----------
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
         <KeyboardAwareScrollView contentContainerStyle={styles.content}>
           <Brand />
           <View style={styles.hero}>
