@@ -63,13 +63,13 @@ const formatTime = (secs: number) => {
 export default function LiveWorkoutScreen({ workout, history, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onNotesChange, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
-  // Each set row: badge (34) + two steppers + timer buttons (64) + gaps, inside list (16) + card (14) + row (6) padding.
+  // Each set row: badge (34) + two steppers + done button (40) + gaps, inside list (16) + card (14) + row (6) padding.
   // The steppers shrink so the row fits narrow phones instead of pushing the tick button off the card.
   const { width: screenWidth } = useWindowDimensions();
   const narrow = screenWidth < 350; // e.g. iPhone SE (1st gen): tighter padding
   const listPad = narrow ? 10 : 16;
   const cardPad = narrow ? 10 : 14;
-  const stepW = Math.max(72, Math.min(STEPPER_WIDTH, Math.floor((Math.min(screenWidth, 600) - 2 * (listPad + cardPad + 6 + 1) - 34 - 64 - 3 * 8) / 2)));
+  const stepW = Math.max(72, Math.min(STEPPER_WIDTH, Math.floor((Math.min(screenWidth, 600) - 2 * (listPad + cardPad + 6 + 1) - 34 - 40 - 3 * 8) / 2)));
   const [exercises, setExercises] = useState<LiveExercise[]>(() => initialExercises ?? startSession(workout, history));
   // Merge edits made in "Edit workout" into the running session.
   const [syncedPlan, setSyncedPlan] = useState(workout);
@@ -96,8 +96,6 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
   const [rest, setRest] = useState<RestState | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [restSheet, setRestSheet] = useState(false); // shared rest time picker
-  // The set whose timer is running (Start → Done). One at a time.
-  const [setTimer, setSetTimer] = useState<{ setId: string; startedAt: number } | null>(null);
   const restRef = useRef<RestState | null>(null);
 
   const applyRest = (r: RestState | null) => {
@@ -147,18 +145,10 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
     applyRest({ ...r, total: Math.max(1, r.total + d), endsAt: Math.max(now + 1000, r.endsAt + d * 1000) });
   };
 
-  // Start the timer for one set (stops any rest that's still running).
-  const startSet = (setId: string) => {
-    applyRest(null);
-    setSetTimer({ setId, startedAt: now });
-  };
-
-  // Done: tick the set and save how long it took (if its timer ran). The rest timer starts by itself only if
-  // "Auto rest timer" is on for this workout — otherwise use the floating rest button.
+  // Done: tick the set. The rest timer starts by itself only if "Auto rest timer" is on for this workout —
+  // otherwise use the floating rest button.
   const completeSet = (ex: LiveExercise, setId: string) => {
-    const timed = setTimer?.setId === setId;
-    updateSet(ex.id, setId, { done: true, duration: timed ? Math.max(1, Math.round((now - setTimer.startedAt) / 1000)) : undefined });
-    if (timed) setSetTimer(null);
+    updateSet(ex.id, setId, { done: true });
     const left = allSets.filter((x) => !x.done && x.id !== setId).length;
     if (workout.autoRest && left > 0) startRest(ex);
     else if (left === 0) applyRest(null);
@@ -184,7 +174,6 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
   })();
 
   const restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
-  const setSecs = setTimer ? Math.max(0, Math.floor((now - setTimer.startedAt) / 1000)) : 0;
 
   const finish = () => {
     if (doneSets.length === 0) {
@@ -270,23 +259,17 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
                   <Text style={[styles.th, styles.colSet]}>SET</Text>
                   <Text style={[styles.th, styles.colStep, { width: stepW }]}>KG</Text>
                   <Text style={[styles.th, styles.colStep, { width: stepW }]}>REPS</Text>
-                  <Text style={[styles.th, styles.colDone]}>TIMER</Text>
+                  <Text style={[styles.th, styles.colDone]}>DONE</Text>
                 </View>
 
                 {ex.sets.map((s, i) => (
-                  <View key={s.id} style={[styles.row, s.done && styles.rowDone, setTimer?.setId === s.id && styles.rowRunning]}>
+                  <View key={s.id} style={[styles.row, s.done && styles.rowDone]}>
                     <View style={styles.colSet}>
                       <SetTypeBadge type={s.type} label={labels[i]} dark={s.done} />
                     </View>
-                    <View>
-                      <View style={styles.steppers}>
-                        <SetStepper value={s.kg} onChange={(kg) => updateSet(ex.id, s.id, { kg })} step={2.5} decimals label="weight in kg" width={stepW} />
-                        <SetStepper value={s.reps} onChange={(reps) => updateSet(ex.id, s.id, { reps })} step={1} label="reps" max={100} width={stepW} />
-                      </View>
-                      <Text style={styles.prev} numberOfLines={1}>
-                        {s.done && s.duration ? `Done in ${formatClock(s.duration)} · ` : ''}
-                        {s.previous === '—' ? 'First time' : `Last time ${s.previous}`}
-                      </Text>
+                    <View style={styles.steppers}>
+                      <SetStepper value={s.kg} onChange={(kg) => updateSet(ex.id, s.id, { kg })} step={2.5} decimals label="weight in kg" width={stepW} />
+                      <SetStepper value={s.reps} onChange={(reps) => updateSet(ex.id, s.id, { reps })} step={1} label="reps" max={100} width={stepW} />
                     </View>
                     <View style={styles.colDone}>
                       {s.done ? (
@@ -294,22 +277,10 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
                         <Pressable onPress={() => undoSet(ex, s.id)} style={[styles.check, styles.checkOn]} hitSlop={6} accessibilityLabel="Set done. Tap to undo">
                           <Feather name="check" size={17} color={colors.ink} />
                         </Pressable>
-                      ) : setTimer?.setId === s.id ? (
-                        // Running — shows the set time; tap Done to finish the set
-                        <Pressable onPress={() => completeSet(ex, s.id)} style={styles.runPill} accessibilityLabel="Finish this set">
-                          <Text style={styles.runTime}>{formatClock(setSecs)}</Text>
-                          <Text style={styles.runDone}>DONE</Text>
-                        </Pressable>
                       ) : (
-                        // Not started — Start the set timer, or tick it straight away
-                        <View style={styles.idleBtns}>
-                          <Pressable onPress={() => startSet(s.id)} style={styles.startBtn} hitSlop={4} accessibilityLabel="Start set timer">
-                            <Feather name="play" size={13} color={colors.ink} />
-                          </Pressable>
-                          <Pressable onPress={() => completeSet(ex, s.id)} style={[styles.check, styles.checkSm]} hitSlop={4} accessibilityLabel="Mark set done">
-                            <Feather name="check" size={15} color={colors.text3} />
-                          </Pressable>
-                        </View>
+                        <Pressable onPress={() => completeSet(ex, s.id)} style={styles.check} hitSlop={6} accessibilityLabel="Mark set done">
+                          <Feather name="check" size={17} color={colors.text3} />
+                        </Pressable>
                       )}
                     </View>
                   </View>
@@ -523,7 +494,6 @@ const useStyles = makeStyles((colors, { card }) => ({
   },
   rowDone: { backgroundColor: colors.limeSoft, borderColor: colors.limeBorder },
   steppers: { flexDirection: 'row', gap: 8 },
-  prev: { fontFamily: font.medium, fontSize: 11, color: colors.text3, marginTop: 4, marginLeft: 2 },
   restBar: { backgroundColor: colors.ink, borderRadius: 20, padding: 12, marginBottom: 10, overflow: 'hidden' },
   restTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   restKicker: { fontFamily: font.extrabold, fontSize: 10.5, letterSpacing: 1.2, color: colors.lime },
@@ -540,12 +510,6 @@ const useStyles = makeStyles((colors, { card }) => ({
   restDoneTitle: { fontFamily: font.extrabold, fontSize: 15, color: colors.ink },
   restDoneNext: { fontFamily: font.medium, fontSize: 12.5, color: colors.ink, marginTop: 1 },
   restDoneClose: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  rowRunning: { borderColor: colors.lime, borderWidth: 1.5 },
-  idleBtns: { flexDirection: 'row', gap: 4 },
-  startBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  runPill: { width: 62, height: 42, borderRadius: 14, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  runTime: { fontFamily: font.black, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
-  runDone: { fontFamily: font.extrabold, fontSize: 9, letterSpacing: 1, color: colors.ink, marginTop: -1 },
   fabWrap: { position: 'absolute', right: 16, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
   fabMini: {
     width: 44,
@@ -589,9 +553,9 @@ const useStyles = makeStyles((colors, { card }) => ({
     backgroundColor: colors.soft,
   },
   check: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1.5,
     borderColor: colors.line,
     backgroundColor: colors.card,
@@ -599,7 +563,6 @@ const useStyles = makeStyles((colors, { card }) => ({
     justifyContent: 'center',
   },
   checkOn: { backgroundColor: colors.lime, borderColor: colors.lime },
-  checkSm: { width: 30, height: 30, borderRadius: 15 },
 
   tip: { fontFamily: font.regular, fontSize: 12, color: colors.text3, textAlign: 'center' },
 

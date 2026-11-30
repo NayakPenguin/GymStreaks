@@ -38,11 +38,12 @@ const TREND_SKIP = [3, 2, 3, 2, 2, 3, 2, 2, 2];
 // Sizes the hero so the number, "Days trained." and the flame always fit on one row.
 const heroSizes = (n: number, screenWidth: number) => {
   const avail = screenWidth - 36 - 40; // screen padding + card padding
-  const flame = avail < 280 ? 64 : 80;
+  const flame = avail < 280 ? 78 : 100;
   const words = Math.max(22, Math.min(30, avail * 0.095));
   const wordsWidth = words * 0.55 * 8; // "trained."
   const digits = String(n).length;
-  const count = Math.max(36, Math.min(88, (avail - flame - wordsWidth - 20) / (0.6 * digits)));
+  // The flame's sparks may reach into the gap beside the words, so only ~88% of its width is reserved.
+  const count = Math.max(36, Math.min(88, (avail - flame * 0.88 - wordsWidth - 20) / (0.6 * digits)));
   return { flame, words, count };
 };
 
@@ -117,8 +118,11 @@ export default function HomeScreen(p: Props) {
             </Text>
             <Underline width={hero.words * 4.2} />
           </View>
-          <View style={styles.heroFlame}>
-            <FlameMascot size={hero.flame} />
+          {/* The box is smaller than the drawing: the sparks reach left into the gap and the flame overhangs the row */}
+          <View style={[styles.heroFlame, { width: hero.flame * 0.88, height: hero.flame * 0.68 }]}>
+            <View style={{ marginLeft: -hero.flame * 0.12, marginTop: -hero.flame * 0.16 }}>
+              <FlameMascot size={hero.flame} />
+            </View>
           </View>
         </View>
         <Text style={styles.heroSince}>Since {p.since}</Text>
