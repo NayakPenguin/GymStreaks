@@ -180,7 +180,10 @@ function Root() {
   }, [userId]);
   const account = boot?.profile ?? null;
 
-  if ((!fontsLoaded && !fontError) || !authReady) return <LoadingScreen />;
+  // No wordmark until the fonts are in: Android measures text once, so "GymStreaks" drawn in the fallback font
+  // would be clipped when the wider brand font arrives ("GymStre…").
+  if (!fontsLoaded && !fontError) return <LoadingScreen brand={false} />;
+  if (!authReady) return <LoadingScreen />;
   if (finishingLink) return <LoadingScreen message="Signing you in…" />;
 
   // Signed in to Supabase

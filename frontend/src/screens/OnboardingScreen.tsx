@@ -189,56 +189,69 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
               <Text style={styles.title}>Height & weight</Text>
               <Text style={styles.sub}>Your Strength Score compares your lifts to your bodyweight. You can change these any time.</Text>
 
-              <View style={styles.unitHead}>
-                <Text style={styles.label}>Height</Text>
-                <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />
+              <View style={styles.measureCard}>
+                <View style={styles.measureHead}>
+                  <View>
+                    <Text style={styles.measureLabel}>Height</Text>
+                    <Text style={styles.measureHint}>{formatHeight(heightCm, heightUnit === 'cm' ? 'ft' : 'cm')}</Text>
+                  </View>
+                  <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />
+                </View>
+                {heightUnit === 'cm' ? (
+                  <SetStepper size="lg" unit="cm" value={String(heightCm)} onChange={(v) => setHeightCm(parseInt(v, 10) || heightCm)} step={1} label="height in centimetres" min={50} max={250} />
+                ) : (
+                  <View style={styles.measurePair}>
+                    <View style={{ flex: 1 }}>
+                      <SetStepper size="lgCompact" unit="ft" value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(parseInt(v, 10) || ft, inch))} step={1} label="feet" min={2} max={8} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <SetStepper size="lgCompact" unit="in" value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, parseInt(v, 10) || 0))} step={1} label="inches" min={0} max={11} />
+                    </View>
+                  </View>
+                )}
               </View>
-              {heightUnit === 'cm' ? (
-                <View style={styles.stepRow}>
-                  <View style={{ flex: 1 }} />
-                  <SetStepper value={String(heightCm)} onChange={(v) => setHeightCm(Math.min(250, Math.max(50, parseInt(v, 10) || 0)))} step={1} label="height in centimetres" max={250} />
-                  <Text style={styles.unit}>cm</Text>
-                </View>
-              ) : (
-                <View style={styles.stepRow}>
-                  <SetStepper value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(Math.min(8, Math.max(2, parseInt(v, 10) || 0)), inch))} step={1} label="feet" max={8} />
-                  <Text style={styles.unitShort}>ft</Text>
-                  <View style={{ flex: 1 }} />
-                  <SetStepper value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, Math.min(11, Math.max(0, parseInt(v, 10) || 0))))} step={1} label="inches" max={11} />
-                  <Text style={styles.unitShort}>in</Text>
-                </View>
-              )}
 
-              <View style={styles.unitHead}>
-                <Text style={styles.label}>Weight</Text>
-                <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />
-              </View>
-              <View style={styles.stepRow}>
-                <View style={{ flex: 1 }} />
+              <View style={styles.measureCard}>
+                <View style={styles.measureHead}>
+                  <View>
+                    <Text style={styles.measureLabel}>Weight</Text>
+                    <Text style={styles.measureHint}>{formatWeight(weightKg, weightUnit === 'kg' ? 'lb' : 'kg')}</Text>
+                  </View>
+                  <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />
+                </View>
                 {weightUnit === 'kg' ? (
                   <SetStepper
+                    size="lg"
+                    unit="kg"
                     value={formatKg(Math.round(weightKg * 2) / 2)}
-                    onChange={(v) => setWeightKg(Math.min(300, Math.max(20, parseFloat(v) || 0)))}
+                    onChange={(v) => setWeightKg(parseFloat(v) || weightKg)}
                     step={0.5}
                     decimals
                     label="weight in kilograms"
+                    min={20}
                     max={300}
                   />
                 ) : (
                   <SetStepper
+                    size="lg"
+                    unit="lb"
                     value={String(Math.round(kgToLb(weightKg)))}
-                    onChange={(v) => setWeightKg(lbToKg(Math.min(660, Math.max(44, parseInt(v, 10) || 0))))}
+                    onChange={(v) => setWeightKg(lbToKg(parseInt(v, 10) || kgToLb(weightKg)))}
                     step={1}
                     label="weight in pounds"
+                    min={44}
                     max={660}
                   />
                 )}
-                <Text style={styles.unit}>{weightUnit}</Text>
               </View>
-              <Text style={styles.note}>
-                {formatHeight(heightCm, heightUnit === 'cm' ? 'ft' : 'cm')} · {formatWeight(weightKg, weightUnit === 'kg' ? 'lb' : 'kg')} · BMI ≈{' '}
-                {formatKg(Math.round(bmi * 10) / 10)}
-              </Text>
+
+              <View style={styles.bmi}>
+                <Feather name="activity" size={14} color={colors.text2} />
+                <Text style={styles.bmiText}>
+                  BMI <Text style={styles.bmiNum}>{formatKg(Math.round(bmi * 10) / 10)}</Text>
+                </Text>
+                <Text style={styles.bmiNote}>Tap a number to type it</Text>
+              </View>
             </>
           )}
 
@@ -382,8 +395,6 @@ const useStyles = makeStyles((colors) => ({
   choiceOn: { backgroundColor: colors.lime, borderColor: colors.lime },
   choiceText: { fontFamily: font.semibold, fontSize: 15, color: colors.text },
   choiceTextOn: { fontFamily: font.bold, color: colors.ink },
-  stepRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.soft },
-  unit: { width: 46, marginLeft: 8, fontFamily: font.medium, fontSize: 13.5, color: colors.text2 },
   note: { fontFamily: font.medium, fontSize: 13, color: colors.text3, marginTop: 6 },
   big: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   bigOn: { borderColor: colors.text },
@@ -405,9 +416,16 @@ const useStyles = makeStyles((colors) => ({
   },
   dobSlash: { fontFamily: font.bold, fontSize: 20, color: colors.text3 },
   fieldError: { fontFamily: font.semibold, fontSize: 13, color: colors.danger, marginTop: 6 },
-  unitHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
-  unitShort: { marginLeft: 8, fontFamily: font.medium, fontSize: 13.5, color: colors.text2 },
-  toggle: { flexDirection: 'row', padding: 3, borderRadius: radius.pill, backgroundColor: colors.soft, marginTop: 8 },
+  measureCard: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14, marginTop: 6 },
+  measureHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  measureLabel: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
+  measureHint: { fontFamily: font.medium, fontSize: 12.5, color: colors.text3, marginTop: 2 },
+  measurePair: { flexDirection: 'row', gap: 10 },
+  bmi: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, paddingHorizontal: 4 },
+  bmiText: { fontFamily: font.medium, fontSize: 13.5, color: colors.text2 },
+  bmiNum: { fontFamily: font.bold, color: colors.text },
+  bmiNote: { marginLeft: 'auto', fontFamily: font.medium, fontSize: 12.5, color: colors.text3 },
+  toggle: { flexDirection: 'row', padding: 3, borderRadius: radius.pill, backgroundColor: colors.soft },
   toggleBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
   toggleOn: { backgroundColor: colors.lime },
   toggleText: { fontFamily: font.semibold, fontSize: 13, color: colors.text2 },

@@ -46,24 +46,24 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
 
           <Row label="Weight" unit={<Units options={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />}>
             {weightUnit === 'kg' ? (
-              <SetStepper value={formatKg(Math.round(kg * 2) / 2)} onChange={(v) => setKg(Math.min(300, Math.max(20, parseFloat(v) || 0)))} step={0.5} decimals label="weight in kilograms" max={300} />
+              <SetStepper value={formatKg(Math.round(kg * 2) / 2)} onChange={(v) => setKg(Math.min(300, Math.max(20, parseFloat(v) || 0)))} step={0.5} decimals label="weight in kilograms" min={20} max={300} />
             ) : (
-              <SetStepper value={String(Math.round(kgToLb(kg)))} onChange={(v) => setKg(lbToKg(Math.min(660, Math.max(44, parseInt(v, 10) || 0))))} step={1} label="weight in pounds" max={660} />
+              <SetStepper value={String(Math.round(kgToLb(kg)))} onChange={(v) => setKg(lbToKg(Math.min(660, Math.max(44, parseInt(v, 10) || 0))))} step={1} label="weight in pounds" min={44} max={660} />
             )}
           </Row>
           <Row label="Height" unit={<Units options={['cm', 'ft']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />}>
             {heightUnit === 'cm' ? (
-              <SetStepper value={String(cm)} onChange={(v) => setCm(Math.min(250, Math.max(50, parseInt(v, 10) || 0)))} step={1} label="height in centimetres" max={250} />
+              <SetStepper value={String(cm)} onChange={(v) => setCm(Math.min(250, Math.max(50, parseInt(v, 10) || 0)))} step={1} label="height in centimetres" min={50} max={250} />
             ) : (
               <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                <SetStepper value={String(ft)} onChange={(v) => setCm(ftInToCm(Math.min(8, Math.max(2, parseInt(v, 10) || 0)), inch))} step={1} label="feet" max={8} />
+                <SetStepper value={String(ft)} onChange={(v) => setCm(ftInToCm(Math.min(8, Math.max(2, parseInt(v, 10) || 0)), inch))} step={1} label="feet" min={2} max={8} />
                 <SetStepper value={String(inch)} onChange={(v) => setCm(ftInToCm(ft, Math.min(11, Math.max(0, parseInt(v, 10) || 0))))} step={1} label="inches" max={11} />
               </View>
             )}
           </Row>
           {!profile.dateOfBirth && (
             <Row label="Age" unit="years">
-              <SetStepper value={age} onChange={setAge} step={1} label="age" max={100} />
+              <SetStepper value={age} onChange={setAge} step={1} label="age" min={13} max={100} />
             </Row>
           )}
 

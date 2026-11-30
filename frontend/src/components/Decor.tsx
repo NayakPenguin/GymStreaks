@@ -81,7 +81,10 @@ export function Brand({ size = 18 }: { size?: number }) {
   return (
     <View style={styles.brand}>
       <LogoMark size={size * 1.55} />
-      <Text style={[styles.brandText, { fontSize: size }]}>GymStreaks</Text>
+      {/* One line, never scaled by the system font size, with a little end room so no glyph gets clipped */}
+      <Text style={[styles.brandText, { fontSize: size }]} numberOfLines={1} allowFontScaling={false}>
+        GymStreaks
+      </Text>
     </View>
   );
 }
@@ -107,5 +110,5 @@ export function Sparkline({ data, color, width = 80, height = 26 }: { data: numb
 
 const useStyles = makeStyles((colors) => ({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandText: { fontFamily: font.bold, color: colors.text, letterSpacing: -0.3 },
+  brandText: { fontFamily: font.bold, color: colors.text, letterSpacing: -0.3, paddingRight: 2, flexShrink: 0 },
 }));

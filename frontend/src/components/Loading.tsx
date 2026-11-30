@@ -23,18 +23,17 @@ function BobbingMascot({ size }: { size: number }) {
   );
 }
 
-type ScreenProps = { message?: string; error?: string; onRetry?: () => void; onSecondary?: () => void; secondaryLabel?: string };
+type ScreenProps = { brand?: boolean; message?: string; error?: string; onRetry?: () => void; onSecondary?: () => void; secondaryLabel?: string };
 
 // Full-screen loading (app start, loading an account, finishing sign-in). With `error` it offers Retry.
-export function LoadingScreen({ message, error, onRetry, onSecondary, secondaryLabel }: ScreenProps) {
+export function LoadingScreen({ brand = true, message, error, onRetry, onSecondary, secondaryLabel }: ScreenProps) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.screen}>
       <BobbingMascot size={96} />
-      <View style={{ marginTop: 18 }}>
-        <Brand />
-      </View>
+      {/* Kept the same height while hidden so nothing jumps when it appears */}
+      <View style={{ marginTop: 18, minHeight: 28, justifyContent: 'center' }}>{brand && <Brand />}</View>
       {error ? (
         <>
           <Text style={styles.error}>{error}</Text>
