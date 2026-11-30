@@ -36,6 +36,12 @@
         "projectId": "5c946f99-4fa8-484c-bb91-778f9fc6d8cb"
       }
     },
-    "owner": "synister"
+    "owner": "synister",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5c946f99-4fa8-484c-bb91-778f9fc6d8cb"
+    }
   }
 }

@@ -11,6 +11,7 @@ import TabBar, { Tab } from './src/components/TabBar';
 import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
 import { useToast } from './src/components/Toast';
 import { LoadingOverlay, LoadingScreen } from './src/components/Loading';
+import UpdateBanner from './src/components/UpdateBanner';
 import ConfirmDialog from './src/components/ConfirmDialog';
 import HomeScreen from './src/screens/HomeScreen';
 import WorkoutsTab from './src/screens/WorkoutsTab';
@@ -66,6 +67,7 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider mode={mode} setMode={setMode}>
         <Root />
+        <UpdateBanner />
       </ThemeProvider>
     </SafeAreaProvider>
   );

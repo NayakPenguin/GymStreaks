@@ -12,12 +12,14 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://lumblgqrjkeqtevfkfuy.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_j461DQG_6vLSjbMR2tAA-A_TYo8ZjCk"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "channel": "production"
     }
   }
 }
