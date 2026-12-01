@@ -59,6 +59,7 @@ Future versions may introduce:
 | Folder | Description | Responsibility |
 |---|---|---|
 | `frontend/` | React Native application built with Expo | UI, UX and analytics visualization |
+| [`website/`](website/README.md) | Static React product website | Downloads, releases, contribution guide, privacy and terms |
 | [`backend/`](backend/README.md) | Supabase Auth, PostgreSQL migrations and exercise catalog | Backend and database development |
  
 The frontend currently uses sample data from `frontend/src/data.ts`.
@@ -142,3 +143,18 @@ Exercise photos in `frontend/assets/exercises/` come from [free-exercise-db](htt
 ---
  
 **Let's build something people will actually use.**
+
+
+### Product website
+
+The read-only website lives in [`website/`](website/README.md), separately from the Expo app. It uses React, TypeScript, and Vite and generates static HTML for each route. No website backend or login is required.
+
+```bash
+cd website
+npm ci
+npm run dev
+npm run build
+npm test
+```
+
+See the website README for Firebase Hosting, Hostinger DNS, release updates, and legal-content maintenance. `website/src/content.ts` holds the public links and version information.

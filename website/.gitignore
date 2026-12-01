@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.prerender/
+.openai/*.local.*
+.env*
+!.env.example
+firebase-debug.log
+
+preview-*.jpg
