@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKg, getExercise, isOfferedInSearch, LIBRARY, LibraryExercise, makeSets, Muscle, PlanSet } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import ExerciseInfoSheet from './ExerciseInfoSheet';
+import HistoryButton from './HistoryButton';
 import ExerciseThumb from './ExerciseThumb';
 import PlanSetsTable from './PlanSetsTable';
 import ExerciseSearchControls, { matchesExerciseSearch } from './ExerciseSearchControls';
@@ -129,10 +130,13 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
                     <Text style={styles.exDefault}>
                       Default {info.kg > 0 ? `${formatKg(info.kg)} kg` : 'bodyweight'} × {info.reps}
                     </Text>
-                    <Pressable onPress={() => setInfoId(info.id)} style={styles.howTo} hitSlop={6}>
-                      <Feather name="eye" size={13} color={colors.ink} />
-                      <Text style={styles.howToText}>Learn</Text>
-                    </Pressable>
+                    <View style={styles.pillRow}>
+                      <Pressable onPress={() => setInfoId(info.id)} style={styles.howTo} hitSlop={6}>
+                        <Feather name="eye" size={13} color={colors.ink} />
+                        <Text style={styles.howToText}>Learn</Text>
+                      </Pressable>
+                      <HistoryButton exId={info.id} name={info.name} style={{ marginTop: 8 }} />
+                    </View>
                   </View>
                 </View>
               )}
@@ -211,6 +215,7 @@ const useStyles = makeStyles((colors) => ({
   tagText: { fontFamily: font.semibold, fontSize: 11.5, color: colors.text },
   howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.lime },
   howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   exDefault: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 6 },
   setsCard: { padding: 14 },
   setsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },

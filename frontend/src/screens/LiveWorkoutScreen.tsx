@@ -30,12 +30,13 @@ import {
   SessionSummary,
   setLabels,
   startSession,
+  newArchive,
   syncSession,
   Workout,
 } from '../data';
 import { Session } from '../progress';
 import { StrengthOverview } from '../strength';
-import { ExerciseDetail } from './ProgressScreen';
+import HistoryButton from '../components/HistoryButton';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = {
@@ -79,9 +80,10 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
   const [exercises, setExercises] = useState<LiveExercise[]>(() => initialExercises ?? startSession(workout, history));
   // Merge edits made in "Edit plan" into the running session.
   const [syncedPlan, setSyncedPlan] = useState(workout);
+  const [archive] = useState(newArchive); // removed exercises/sets, so an undo in Edit plan restores their progress
   if (syncedPlan !== workout) {
     setSyncedPlan(workout);
-    setExercises(syncSession(exercises, syncedPlan, workout, history));
+    setExercises(syncSession(exercises, syncedPlan, workout, history, archive));
   }
   const [startedAt] = useState(() => startedAtProp ?? Date.now());
   const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - startedAt) / 1000));
@@ -95,7 +97,6 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
   }, [exercises, onProgress]);
   const [showDiscard, setShowDiscard] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
-  const [historyId, setHistoryId] = useState<string | null>(null);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null); // plan exercise id
   const notesOf = (planId?: string) => (planId ? workout.exercises.find((e) => e.id === planId)?.notes ?? '' : '');
@@ -253,9 +254,7 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
                       {ex.planId && onNotesChange && (
                         <NotesPill hasNotes={!!notesOf(ex.planId)} onPress={() => setNotesFor(ex.planId!)} label={info.name} />
                       )}
-                      <Pressable onPress={() => setHistoryId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityRole="button" accessibilityLabel={`History for ${info.name}`}>
-                        <Feather name="clock" size={13} color={colors.ink} /><Text style={styles.howToText}>History</Text>
-                      </Pressable>
+                      <HistoryButton exId={ex.exId} name={info.name} backLabel="Back to workout" />
                     </View>
                   </View>
                   {exDone && (
@@ -387,11 +386,6 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
         }}
       />
 
-      {historyId && <Modal visible animationType="slide" onRequestClose={() => setHistoryId(null)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-          <ExerciseDetail exId={historyId} sessions={sessions} strength={strength} onBack={() => setHistoryId(null)} backLabel="Back to workout" />
-        </SafeAreaView>
-      </Modal>}
       {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
       {notesFor && onNotesChange && (
         <NotesSheet

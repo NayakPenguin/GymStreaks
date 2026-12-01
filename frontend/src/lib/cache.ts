@@ -5,7 +5,8 @@ import type { Bootstrap } from './api';
 const VERSION = 2; // Strength overview now uses body groups.
 const key = (userId: string) => `gymstreaks.snapshot.v${VERSION}.${userId}`;
 
-export type Snapshot = Omit<Bootstrap, 'draft'> & { savedAt: number };
+// liveSessionId: a workout was in progress when this was saved, so the next launch waits for it instead of showing Home.
+export type Snapshot = Omit<Bootstrap, 'draft'> & { savedAt: number; liveSessionId?: string | null };
 
 export async function readSnapshot(userId: string): Promise<Snapshot | null> {
   try {

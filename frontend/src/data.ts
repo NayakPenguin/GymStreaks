@@ -256,17 +256,28 @@ export function startSession(w: Workout, history: History): LiveExercise[] {
 // The plan was edited during a live workout ("Edit workout"): follow the new plan's exercises, sets and order,
 // but keep what was already logged. Finished sets keep their numbers; an unfinished set takes the plan's
 // kg / reps only if they were changed in the plan (so numbers tweaked during the workout aren't lost).
-export function syncSession(live: LiveExercise[], before: Workout, after: Workout, history: History): LiveExercise[] {
+// Merge plan edits ("Edit plan" during a workout) into the running session. Exercises and sets are matched to the
+// plan by planId, so reordering, adding and editing keep what was already logged. `archive` remembers exercises and
+// sets that were removed, so undoing a removal brings their progress back. Logged exercises that aren't linked to
+// the plan (no planId) are kept at the end instead of being dropped.
+export type SessionArchive = { exercises: Map<string, LiveExercise>; sets: Map<string, LiveSet> };
+export const newArchive = (): SessionArchive => ({ exercises: new Map(), sets: new Map() });
+
+export function syncSession(live: LiveExercise[], before: Workout, after: Workout, history: History, archive: SessionArchive = newArchive()): LiveExercise[] {
+  for (const e of live) {
+    if (e.planId) archive.exercises.set(e.planId, e);
+    for (const s of e.sets) if (s.planId) archive.sets.set(s.planId, s);
+  }
   const fresh = startSession(after, history);
   const oldPlan = new Map(before.exercises.flatMap((e) => e.sets.map((s) => [s.id, s] as const)));
-  return fresh.map((fe) => {
-    const old = live.find((e) => e.planId === fe.planId);
+  const merged = fresh.map((fe) => {
+    const old = live.find((e) => e.planId === fe.planId) ?? archive.exercises.get(fe.planId!);
     if (!old) return fe;
     return {
       ...old,
       exId: fe.exId,
       sets: fe.sets.map((fs) => {
-        const os = old.sets.find((s) => s.planId === fs.planId);
+        const os = old.sets.find((s) => s.planId === fs.planId) ?? archive.sets.get(fs.planId!);
         if (!os) return fs;
         if (os.done) return { ...os, type: fs.type };
         const was = oldPlan.get(fs.planId!);
@@ -279,6 +290,31 @@ export function syncSession(live: LiveExercise[], before: Workout, after: Workou
       }),
     };
   });
+  return [...merged, ...live.filter((e) => !e.planId)];
+}
+
+// A workout resumed from its saved draft has no link to the plan. Match exercises to the plan in order (same
+// exercise, first unused) and sets by position, so later plan edits keep the logged sets.
+export function linkToPlan(exercises: LiveExercise[], plan: Workout): LiveExercise[] {
+  const used = new Set<string>();
+  return exercises.map((e) => {
+    if (e.planId) return e;
+    const pe = plan.exercises.find((p) => p.exId === e.exId && !used.has(p.id));
+    if (!pe) return e;
+    used.add(pe.id);
+    return { ...e, planId: pe.id, sets: e.sets.map((s, i) => (pe.sets[i] && !s.planId ? { ...s, planId: pe.sets[i].id } : s)) };
+  });
+}
+
+// Completed sets per plan exercise in a live session (planId → completed plan set ids), for "Edit plan" warnings.
+export function liveProgress(exercises: LiveExercise[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const e of exercises) {
+    if (!e.planId) continue;
+    const done = new Set(e.sets.filter((s) => s.done && s.planId).map((s) => s.planId!));
+    if (done.size) out.set(e.planId, done);
+  }
+  return out;
 }
 
 // ---------- Workout summary (shown after Finish and on the share card) ----------

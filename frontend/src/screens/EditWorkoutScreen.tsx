@@ -2,6 +2,7 @@ import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import {
   Animated,
+  Easing,
   KeyboardAvoidingView,
   PanResponder,
   Pressable,
@@ -10,12 +11,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  Vibration,
   View,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
+import HistoryButton from '../components/HistoryButton';
 import NotesSheet, { NotesPill } from '../components/NotesSheet';
 import ExerciseModal from '../components/ExerciseModal';
 import ExerciseThumb from '../components/ExerciseThumb';
@@ -36,6 +39,7 @@ type Props = {
   mode?: 'plan' | 'live';
   restSecs: number; // shared rest time (used when the auto rest timer is on)
   onRestChange: (secs: number) => void;
+  liveDone?: Map<string, Set<string>>; // live mode: completed set ids per plan exercise in the running workout
 };
 
 // While dragging, every exercise folds into a compact row of this height.
@@ -43,7 +47,7 @@ const ROW = 72;
 const GAP = 12;
 const STEP = ROW + GAP;
 
-export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, onDelete, mode = 'plan', restSecs, onRestChange }: Props) {
+export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, onDelete, mode = 'plan', restSecs, onRestChange, liveDone }: Props) {
   const isLive = mode === 'live';
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { colors, card } = useTheme();
@@ -53,6 +57,8 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   const toast = useToast();
   const [infoId, setInfoId] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null); // plan exercise id
+  // Live mode: removing something that already has completed sets asks first (that progress leaves this workout).
+  const [confirmRemove, setConfirmRemove] = useState<{ planId: string; setId?: string } | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [dragY] = useState(() => new Animated.Value(0));
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -66,7 +72,8 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   const updateExercise = (planId: string, patch: Partial<PlanExercise>) =>
     onChange({ ...workout, exercises: workout.exercises.map((e) => (e.id === planId ? { ...e, ...patch } : e)) });
 
-  const removeExercise = (planId: string) => {
+  const removeExercise = (planId: string, confirmed = false) => {
+    if (!confirmed && liveDone?.get(planId)?.size) return setConfirmRemove({ planId });
     const before = workout;
     const ex = workout.exercises.find((e) => e.id === planId);
     onChange({ ...workout, exercises: workout.exercises.filter((e) => e.id !== planId) });
@@ -243,6 +250,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                               <Text style={styles.howToText}>Learn</Text>
                             </Pressable>
                             <NotesPill hasNotes={!!ex.notes} onPress={() => setNotesFor(ex.id)} label={info.name} />
+                            <HistoryButton exId={ex.exId} name={info.name} backLabel={isLive ? 'Back to editing' : 'Back to plan'} />
                           </View>
                         )}
                       </View>
@@ -253,10 +261,27 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                           </Pressable>
                         </>
                       )}
-                      {count > 1 && <DragHandle index={i} onStart={startDrag} onMove={moveDrag} onEnd={endDrag} active={isDragged} />}
+                      {count > 1 && (
+                        <DragHandle
+                          index={i}
+                          onStart={startDrag}
+                          onMove={moveDrag}
+                          onEnd={endDrag}
+                          active={isDragged}
+                          onShortPress={() => toast.show('Hold the handle for a moment, then drag to reorder', { icon: 'move' })}
+                        />
+                      )}
                     </View>
 
-                    {!compact && <PlanSetsTable exId={ex.exId} sets={ex.sets} onChange={(sets) => updateExercise(ex.id, { sets })} />}
+                    {!compact && (
+                      <PlanSetsTable
+                        exId={ex.exId}
+                        sets={ex.sets}
+                        onChange={(sets) => updateExercise(ex.id, { sets })}
+                        doneIds={liveDone?.get(ex.id)}
+                        onRemoveDone={(setId) => setConfirmRemove({ planId: ex.id, setId })}
+                      />
+                    )}
                   </Animated.View>
                 );
               })}
@@ -303,6 +328,35 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
         }}
       />
 
+      {confirmRemove && (() => {
+        const ex = workout.exercises.find((e) => e.id === confirmRemove.planId);
+        const name = ex ? getExercise(ex.exId).name : 'this exercise';
+        const done = liveDone?.get(confirmRemove.planId)?.size ?? 0;
+        const isSet = !!confirmRemove.setId;
+        return (
+          <ConfirmDialog
+            visible
+            icon="alert-triangle"
+            title={isSet ? 'Remove a completed set?' : `Remove ${name}?`}
+            body={
+              isSet
+                ? `You already did this set of ${name} in this workout. Removing it drops it from this session.`
+                : `You’ve completed ${done} ${done === 1 ? 'set' : 'sets'} of ${name} in this workout. Removing it drops ${done === 1 ? 'that set' : 'those sets'} from this session.`
+            }
+            confirmLabel={isSet ? 'Remove set' : 'Remove exercise'}
+            onCancel={() => setConfirmRemove(null)}
+            onConfirm={() => {
+              const target = confirmRemove;
+              setConfirmRemove(null);
+              if (!target.setId) return removeExercise(target.planId, true);
+              const before = workout;
+              updateExercise(target.planId, { sets: (ex?.sets ?? []).filter((s) => s.id !== target.setId) });
+              toast.show('Set removed', { icon: 'trash-2', undo: () => onChange(before) });
+            }}
+          />
+        );
+      })()}
+
       <RestTimeSheet
         visible={restOpen}
         title="Rest between sets"
@@ -343,32 +397,69 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
 }
 
 // Grip handle. Touching it starts the drag right away (no long-press needed).
-function DragHandle(props: { index: number; active: boolean; onStart: (i: number) => void; onMove: (y: number) => void; onEnd: () => void }) {
+// Reordering starts only after holding the handle for HOLD_MS (the handle fills up meanwhile, then buzzes),
+// so a quick touch or a scroll that starts on the handle never moves an exercise by accident.
+const HOLD_MS = 1500;
+function DragHandle(props: { index: number; active: boolean; onStart: (i: number) => void; onMove: (y: number) => void; onEnd: () => void; onShortPress?: () => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
   });
+  const [fill] = useState(() => new Animated.Value(0));
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; armed: boolean }>({ timer: null, armed: false });
   // The ref is only read inside the gesture callbacks (never during render), so it always sees the latest props.
   /* eslint-disable react-hooks/refs */
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: () => latest.current.onStart(latest.current.index),
-        onPanResponderMove: (_e, g) => latest.current.onMove(g.moveY),
-        onPanResponderRelease: () => latest.current.onEnd(),
-        onPanResponderTerminate: () => latest.current.onEnd(),
-      }),
-    [],
-  );
+  const responder = useMemo(() => {
+    const cancel = () => {
+      if (hold.current.timer) clearTimeout(hold.current.timer);
+      hold.current.timer = null;
+      fill.stopAnimation();
+      fill.setValue(0);
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => !hold.current.armed,
+      onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: () => {
+        hold.current.armed = false;
+        Animated.timing(fill, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: false }).start();
+        hold.current.timer = setTimeout(() => {
+          hold.current.timer = null;
+          hold.current.armed = true;
+          Vibration.vibrate(30);
+          latest.current.onStart(latest.current.index);
+        }, HOLD_MS);
+      },
+      onPanResponderMove: (_e, g) => {
+        if (hold.current.armed) return latest.current.onMove(g.moveY);
+        if (Math.abs(g.dy) > 12 || Math.abs(g.dx) > 12) cancel(); // moved before the hold finished: not a reorder
+      },
+      onPanResponderRelease: () => {
+        const wasArmed = hold.current.armed;
+        const early = !!hold.current.timer;
+        cancel();
+        hold.current.armed = false;
+        if (wasArmed) latest.current.onEnd();
+        else if (early) latest.current.onShortPress?.();
+      },
+      onPanResponderTerminate: () => {
+        const wasArmed = hold.current.armed;
+        cancel();
+        hold.current.armed = false;
+        if (wasArmed) latest.current.onEnd();
+      },
+    });
+  }, [fill]);
   /* eslint-enable react-hooks/refs */
   return (
-    <View {...responder.panHandlers} style={[styles.handle, props.active && styles.handleActive]} accessibilityLabel="Drag to reorder" hitSlop={8}>
+    <View {...responder.panHandlers} style={[styles.handle, props.active && styles.handleActive]} accessibilityLabel="Hold, then drag to reorder" hitSlop={8}>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.handleFill, { transform: [{ scale: fill }], opacity: fill.interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 0.6, 1] }) }]}
+      />
       <MaterialCommunityIcons name="drag" size={22} color={props.active ? colors.ink : colors.text2} />
     </View>
   );
@@ -461,6 +552,7 @@ const useStyles = makeStyles((colors, { kicker }) => ({
     backgroundColor: colors.soft,
   },
   handleActive: { backgroundColor: colors.lime },
+  handleFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12, backgroundColor: colors.lime },
 
 
   footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },

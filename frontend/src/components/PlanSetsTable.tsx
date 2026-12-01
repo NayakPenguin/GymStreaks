@@ -10,17 +10,22 @@ type Props = {
   exId: string;
   sets: PlanSet[];
   onChange: (sets: PlanSet[]) => void;
+  doneIds?: Set<string>; // live workout: sets already completed in this session
+  onRemoveDone?: (setId: string) => void; // asked instead of removing a completed set straight away
 };
 
 // Planned sets by type only (Normal / Warm-up / Drop) — weights and reps are entered during the live workout.
-export default function PlanSetsTable({ exId, sets, onChange }: Props) {
+export default function PlanSetsTable({ exId, sets, onChange, doneIds, onRemoveDone }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [typeTarget, setTypeTarget] = useState<string | null>(null);
   const labels = setLabels(sets);
 
   const update = (id: string, patch: Partial<PlanSet>) => onChange(sets.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-  const remove = (id: string) => onChange(sets.filter((s) => s.id !== id));
+  const remove = (id: string) => {
+    if (doneIds?.has(id) && onRemoveDone) return onRemoveDone(id);
+    onChange(sets.filter((s) => s.id !== id));
+  };
   const add = (type: SetType) => {
     const { set, index } = newSet(sets, type, exId);
     const next = [...sets];
@@ -36,7 +41,10 @@ export default function PlanSetsTable({ exId, sets, onChange }: Props) {
             <SetTypeBadge type={s.type} label={labels[i]} onPress={() => setTypeTarget(s.id)} />
           </View>
           <Pressable onPress={() => setTypeTarget(s.id)} style={{ flex: 1 }} accessibilityLabel="Change set type">
-            <Text style={styles.setName}>{s.type === 'warmup' ? 'Warm-up set' : s.type === 'drop' ? 'Drop set' : `Working set ${labels[i]}`}</Text>
+            <Text style={styles.setName}>
+              {s.type === 'warmup' ? 'Warm-up set' : s.type === 'drop' ? 'Drop set' : `Working set ${labels[i]}`}
+              {doneIds?.has(s.id) ? <Text style={styles.doneTag}>  · Done</Text> : null}
+            </Text>
           </Pressable>
           <Pressable onPress={() => remove(s.id)} hitSlop={8} style={[styles.remove, styles.colX]} accessibilityLabel="Remove set">
             <Feather name="x" size={15} color={colors.text3} />
@@ -79,6 +87,7 @@ export default function PlanSetsTable({ exId, sets, onChange }: Props) {
 }
 
 const useStyles = makeStyles((colors) => ({
+  doneTag: { fontFamily: font.bold, fontSize: 12, color: colors.text2 },
   pressed: { opacity: 0.7 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, marginBottom: 6 },
   th: { fontFamily: font.bold, fontSize: 10.5, letterSpacing: 0.8, color: colors.text3 },

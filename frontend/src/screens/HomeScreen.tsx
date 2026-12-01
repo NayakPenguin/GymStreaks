@@ -6,16 +6,17 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, FlameMascot } from '../components/Decor';
 import ActivityCalendar from '../components/ActivityCalendar';
 import BodySheet from '../components/BodySheet';
-import { Profile } from '../progress';
+import { Profile, Session, shortLabel, topLifts } from '../progress';
 import { formatHeight, formatWeight } from '../lib/units';
 import ExerciseThumb from '../components/ExerciseThumb';
-import { countSets, DayStatus, estimateMinutes, SessionSummary, Workout } from '../data';
+import { countSets, DayStatus, estimateMinutes, formatKg, getExercise, SessionSummary, Workout } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 
 type Props = {
   profile: Profile;
   onProfileChange: (profile: Profile) => void;
+  sessions: Session[]; // for the best lifts row
   workoutDays: number;
   restDays: number;
   since: string;
@@ -75,6 +76,8 @@ export default function HomeScreen(p: Props) {
   const styles = useStyles();
   const [bodyOpen, setBodyOpen] = useState(false);
   const measurementsDefault = p.profile.measurementsDefault || !(p.profile.weight > 0 && p.profile.height > 0);
+  const bodyText = measurementsDefault ? 'Add your weight & height' : `${formatWeight(p.profile.weight, p.profile.weightUnit)} · ${formatHeight(p.profile.height, p.profile.heightUnit)}`;
+  const lifts = topLifts(p.sessions, 3);
   const { width } = useWindowDimensions();
   const hero = heroSizes(p.workoutDays, Math.min(width, 600));
 
@@ -127,25 +130,39 @@ export default function HomeScreen(p: Props) {
         </Text>
       </View>
 
-      <View style={styles.quickLinks}>
-        <Pressable onPress={() => setBodyOpen(true)} style={[card, styles.quickLink]} accessibilityRole="button" accessibilityLabel="Edit body measurements">
-          <View style={styles.shortcutLabel}>
-            <Text style={styles.quickText} numberOfLines={2}>{measurementsDefault ? '' : `${formatWeight(p.profile.weight, p.profile.weightUnit)} · ${formatHeight(p.profile.height, p.profile.heightUnit)}`}</Text>
-            <Feather name="chevron-right" size={14} color={colors.text2} />
-          </View>
-        </Pressable>
-        <Pressable onPress={p.onOpenWorkouts} style={[card, styles.quickLink]} accessibilityRole="button">
-          <View style={styles.shortcutLabel}><Text style={styles.quickText}>Workouts</Text><Feather name="chevron-right" size={14} color={colors.text2} /></View>
-        </Pressable>
-        <Pressable onPress={p.onOpenProgress} style={[card, styles.quickLink]} accessibilityRole="button">
-          <View style={styles.shortcutLabel}><Text style={styles.quickText}>Progress</Text><Feather name="chevron-right" size={14} color={colors.text2} /></View>
+      {/* Best lifts: the three heaviest lifts so far (by estimated one-rep max) */}
+      <View style={styles.liftsHead}>
+        <Text style={styles.liftsTitle}>Best lifts</Text>
+        <Pressable onPress={p.onOpenProgress} hitSlop={8} accessibilityRole="button" accessibilityLabel="Open Progress">
+          <Text style={styles.liftsLink}>All progress</Text>
         </Pressable>
       </View>
+      {lifts.length ? (
+        <View style={styles.lifts}>
+          {lifts.map((l, i) => (
+            <Pressable key={l.exId} onPress={p.onOpenProgress} style={[card, styles.lift]} accessibilityRole="button" accessibilityLabel={`${getExercise(l.exId).name}: ${formatKg(l.kg)} kilograms for ${l.reps}`}>
+              <View style={[styles.liftRank, i === 0 && { backgroundColor: colors.lime }]}>
+                {i === 0 ? <MaterialCommunityIcons name="trophy-outline" size={13} color={colors.ink} /> : <Text style={styles.liftRankText}>{i + 1}</Text>}
+              </View>
+              <Text style={styles.liftName} numberOfLines={2}>{getExercise(l.exId).name}</Text>
+              <Text style={styles.liftKg} numberOfLines={1}>
+                {formatKg(l.kg)}<Text style={styles.liftUnit}> kg</Text>
+              </Text>
+              <Text style={styles.liftSub} numberOfLines={1}>× {l.reps} · {shortLabel(l.date)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View style={[card, styles.liftsEmpty]}>
+          <MaterialCommunityIcons name="trophy-outline" size={20} color={colors.text2} />
+          <Text style={styles.liftsEmptyText}>Your best lifts show up here after your first workout.</Text>
+        </View>
+      )}
 
       <ActivityCalendar today={p.today} firstDate={p.firstDate} statusForDate={p.statusForDate} loadRange={p.loadCalendarRange} />
 
       {/* Today */}
-      <TodayCard {...p} />
+      <TodayCard {...p} bodyText={bodyText} onEditBody={() => setBodyOpen(true)} />
       <Pressable style={[card, styles.homeLink]} onPress={p.onOpenWorkouts} accessibilityRole="button">
         <Feather name="edit-3" size={22} color={colors.text} />
         <View style={{ flex: 1 }}><Text style={styles.linkTitle}>Edit your workout plans</Text><Text style={styles.linkSub}>Edit exercises, sets and reps in your plans.</Text></View>
@@ -157,15 +174,29 @@ export default function HomeScreen(p: Props) {
         <Feather name="external-link" size={18} color={colors.text2} />
       </Pressable>
     </ScrollView>
-    {bodyOpen && <BodySheet profile={p.profile} onClose={() => setBodyOpen(false)} onSave={(profile) => { p.onProfileChange(profile); setBodyOpen(false); }} />}
+    {bodyOpen && <BodySheet profile={p.profile} bodyOnly onClose={() => setBodyOpen(false)} onSave={(profile) => { p.onProfileChange(profile); setBodyOpen(false); }} />}
     </>
   );
 }
 
-function TodayCard(p: Props) {
+// Today's card, with a weight & height row at the bottom so it can be updated any day.
+function TodayCard(p: Props & { bodyText: string; onEditBody: () => void }) {
   const { colors, card, kicker } = useTheme();
   const styles = useStyles();
   const w = p.plannedWorkout;
+  const bodyRow = (
+    <Pressable onPress={p.onEditBody} style={({ pressed }) => [styles.bodyRow, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Update today’s weight and height">
+      <MaterialCommunityIcons name="scale-bathroom" size={18} color={colors.text} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.bodyLabel}>Weight & height</Text>
+        <Text style={styles.bodyValue} numberOfLines={1}>{p.bodyText}</Text>
+      </View>
+      <View style={styles.bodyBtn}>
+        <Feather name="edit-2" size={13} color={colors.text} />
+        <Text style={styles.bodyBtnText}>Update</Text>
+      </View>
+    </Pressable>
+  );
 
   if (p.todayStatus === 'workout' || p.todayStatus === 'rest') {
     const done = p.todayStatus === 'workout';
@@ -208,6 +239,7 @@ function TodayCard(p: Props) {
             <Text style={styles.outlineText}>Undo today</Text>
           </Pressable>
         </View>
+        {bodyRow}
       </View>
     );
   }
@@ -245,6 +277,7 @@ function TodayCard(p: Props) {
             <Text style={styles.outlineText}>Rest day</Text>
           </Pressable>
         </View>
+        {bodyRow}
       </View>
     );
   }
@@ -262,6 +295,7 @@ function TodayCard(p: Props) {
         <MaterialCommunityIcons name="weather-night" size={15} color={colors.lavenderDark} />
         <Text style={styles.outlineText}>Mark as rest day</Text>
       </Pressable>
+      {bodyRow}
     </View>
   );
 }
@@ -317,6 +351,24 @@ const useStyles = makeStyles((colors) => ({
   heroSince: { fontFamily: font.semibold, fontSize: 16, color: colors.text, marginTop: 12 },
   heroStats: { fontFamily: font.semibold, fontSize: 13.5, color: colors.text, marginTop: 6 },
 
+  liftsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: -4, paddingHorizontal: 2 },
+  liftsTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
+  liftsLink: { fontFamily: font.bold, fontSize: 12.5, color: colors.text2, textDecorationLine: 'underline' },
+  lifts: { flexDirection: 'row', gap: 10 },
+  lift: { flex: 1, padding: 12, borderRadius: 18, gap: 2, minHeight: 124 },
+  liftRank: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft, marginBottom: 6 },
+  liftRankText: { fontFamily: font.bold, fontSize: 12, color: colors.text },
+  liftName: { fontFamily: font.semibold, fontSize: 12.5, lineHeight: 16, color: colors.text2, minHeight: 32 },
+  liftKg: { fontFamily: font.black, fontSize: 22, color: colors.text, letterSpacing: -0.5, marginTop: 'auto' },
+  liftUnit: { fontFamily: font.semibold, fontSize: 12, color: colors.text2, letterSpacing: 0 },
+  liftSub: { fontFamily: font.medium, fontSize: 11.5, color: colors.text3 },
+  liftsEmpty: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, borderRadius: 18 },
+  liftsEmptyText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: colors.text2, lineHeight: 18 },
+  bodyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
+  bodyLabel: { fontFamily: font.semibold, fontSize: 12, color: colors.text2 },
+  bodyValue: { fontFamily: font.bold, fontSize: 15, color: colors.text, marginTop: 1 },
+  bodyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.soft },
+  bodyBtnText: { fontFamily: font.bold, fontSize: 13, color: colors.text },
   quickLinks: { flexDirection: 'row', gap: 10 },
   quickLink: { flex: 1, height: 64, padding: 8, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 17 },
   shortcutLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, maxWidth: '100%' },

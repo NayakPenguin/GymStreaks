@@ -75,6 +75,11 @@ jobs:
       - name: Strength engine tests
         run: npx --yes tsx src/strength/engine.test.ts
 
+      - name: Progress and live workout tests
+        run: |
+          npx --yes tsx src/progress.test.ts
+          npx --yes tsx src/liveSync.test.ts
+
       # The runtime version is a fingerprint of everything native. Same as the latest APK → an update is enough.
       - name: Update or new APK?
         id: plan

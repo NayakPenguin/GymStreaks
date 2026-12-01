@@ -11,7 +11,8 @@ const GENDERS: Gender[] = ['Male', 'Female', 'Other'];
 
 // Edit weight, height, gender (and age if there's no date of birth), in kg/lb and cm/ft.
 // Mount it only while open (it copies the profile when it opens).
-export default function BodySheet({ profile, onSave, onClose }: { profile: Profile; onSave: (p: Profile) => void; onClose: () => void }) {
+// bodyOnly: just weight and height (Progress and Home), without age and gender (those stay on Profile).
+export default function BodySheet({ profile, onSave, onClose, bodyOnly }: { profile: Profile; onSave: (p: Profile) => void; onClose: () => void; bodyOnly?: boolean }) {
   const { kicker } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -42,8 +43,8 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 14 }]}>
           <View style={styles.grabber} />
           <Text style={kicker}>BODY MEASUREMENTS</Text>
-          <Text style={styles.title}>Edit your details</Text>
-          <Text style={styles.sub}>Used for your Strength Score and progress entries.</Text>
+          <Text style={styles.title}>{bodyOnly ? 'Today’s weight & height' : 'Edit your details'}</Text>
+          <Text style={styles.sub}>{bodyOnly ? 'Saved for today. Your Strength Score uses the weight on each workout’s day.' : 'Used for your Strength Score and progress entries.'}</Text>
 
           <Row label="Weight" unit={<Units options={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />}>
             {weightUnit === 'kg' ? (
@@ -62,20 +63,24 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
               </View>
             )}
           </Row>
-          {!profile.dateOfBirth && (
+          {!bodyOnly && !profile.dateOfBirth && (
             <Row label="Age" unit="years">
               <SetStepper value={age} onChange={setAge} step={1} label="age" min={13} max={100} />
             </Row>
           )}
 
-          <Text style={styles.label}>Gender</Text>
-          <View style={styles.segment}>
-            {GENDERS.map((g) => (
-              <Pressable key={g} onPress={() => setGender(g)} style={[styles.seg, gender === g && styles.segOn]}>
-                <Text style={[styles.segText, gender === g && styles.segTextOn]}>{g}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {!bodyOnly && (
+            <>
+              <Text style={styles.label}>Gender</Text>
+              <View style={styles.segment}>
+                {GENDERS.map((g) => (
+                  <Pressable key={g} onPress={() => setGender(g)} style={[styles.seg, gender === g && styles.segOn]}>
+                    <Text style={[styles.segText, gender === g && styles.segTextOn]}>{g}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
 
           <Pressable onPress={save} style={({ pressed }) => [styles.save, pressed && { opacity: 0.85 }]}>
             <Text style={styles.saveText}>Save</Text>

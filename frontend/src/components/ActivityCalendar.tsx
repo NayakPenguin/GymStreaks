@@ -31,22 +31,21 @@ export default function ActivityCalendar({ today, firstDate, statusForDate, load
   const cells = [...Array.from({ length: mode === 'month' ? range.offset : 0 }, () => null), ...range.days];
   while (cells.length % 7) cells.push(null);
   return <View style={[card, styles.card]}>
+    {/* Title on the left; date range and both arrows pinned to the right edge, so the arrows never move
+        when the title changes (This Week / Week / This Month / Month) */}
     <View style={styles.head}>
-      <View style={styles.navigation}>
-      <Feather name="calendar" size={18} color={colors.text} />
-      <Pressable accessibilityRole="button" accessibilityLabel={`Show ${mode === 'week' ? 'month' : 'week'}`} onPress={() => setMode(mode === 'week' ? 'month' : 'week')} hitSlop={8}>
-        <Text style={styles.title}>{current ? 'This ' : ''}{mode === 'week' ? 'Week' : 'Month'}</Text>
+      <Pressable style={styles.titleBtn} accessibilityRole="button" accessibilityLabel={`Show ${mode === 'week' ? 'month' : 'week'}`} onPress={() => setMode(mode === 'week' ? 'month' : 'week')} hitSlop={8}>
+        <Feather name="calendar" size={18} color={colors.text} />
+        <Text style={styles.title} numberOfLines={1}>{current ? 'This ' : ''}{mode === 'week' ? 'Week' : 'Month'}</Text>
       </Pressable>
+      <Text style={[styles.meta, styles.range]} numberOfLines={1}>{mode === 'week' ? range.label.replace(/, \d{4}$/, '') : range.label}</Text>
       {(['left', 'right'] as const).map((dir) => {
         const enabled = dir === 'left' ? canBack : canForward;
         return <Pressable key={dir} accessibilityRole="button" accessibilityLabel={`${dir === 'left' ? 'Previous' : 'Next'} ${mode}`} disabled={!enabled} style={[styles.arrow, !enabled && { opacity: 0.3 }]} onPress={() => setAnchor(moveCalendar(anchor, mode, dir === 'left' ? -1 : 1))}>
           <Feather name={`chevron-${dir}`} size={20} color={colors.text} />
         </Pressable>;
       })}
-      </View>
-      <Text style={[styles.meta, styles.range]}>{mode === 'week' ? range.label.replace(/, \d{4}$/, '') : range.label}</Text>
     </View>
-    {!current && <Pressable onPress={() => setAnchor(today)} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}><Text style={styles.return}>Today</Text></Pressable>}
     <View style={styles.grid}>
       {DAY_LABELS.map((d) => <View key={d} style={styles.cell}><Text style={styles.meta}>{d}</Text></View>)}
       {cells.map((date, i) => {
@@ -70,9 +69,9 @@ export default function ActivityCalendar({ today, firstDate, statusForDate, load
   </View>;
 }
 const useStyles = makeStyles((colors) => ({
-  card: { padding: 16, gap: 10 }, head: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' },
-  navigation: { flexDirection: 'row', gap: 4, alignItems: 'center' },
-  range: { marginLeft: 'auto', textAlign: 'right' },
+  card: { padding: 16, gap: 10 }, head: { flexDirection: 'row', gap: 2, alignItems: 'center' },
+  titleBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  range: { flex: 1, textAlign: 'right', marginLeft: 8, marginRight: 2 },
   title: { fontFamily: font.bold, fontSize: 17, color: colors.text, textDecorationLine: 'underline' },
   arrow: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   meta: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },

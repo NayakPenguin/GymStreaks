@@ -165,6 +165,23 @@ export function topSet(e: SessionExercise): SessionSet | null {
   return best;
 }
 
+// Best lifts for Home: each exercise's heaviest working set (by estimated 1RM, earliest date on a tie), top `n`
+// exercises first. Bodyweight-only sets (0 kg) don't count.
+export type TopLift = { exId: string; kg: number; reps: number; date: string; e1rm: number };
+export function topLifts(sessions: Session[], n = 3): TopLift[] {
+  const best = new Map<string, TopLift>();
+  for (const session of sessions)
+    for (const e of session.exercises)
+      for (const set of working(e)) {
+        if (!(set.kg > 0) || !(set.reps > 0)) continue;
+        const score = e1rm(set.kg, set.reps);
+        const cur = best.get(e.exId);
+        if (!cur || score > cur.e1rm || (score === cur.e1rm && session.date < cur.date))
+          best.set(e.exId, { exId: e.exId, kg: set.kg, reps: set.reps, date: session.date, e1rm: score });
+      }
+  return [...best.values()].sort((a, b) => b.e1rm - a.e1rm).slice(0, n);
+}
+
 export const sessionVolume = (s: Session) =>
   Math.round(s.exercises.reduce((v, e) => v + working(e).reduce((a, x) => a + x.kg * x.reps, 0), 0));
 

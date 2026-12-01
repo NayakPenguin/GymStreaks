@@ -68,7 +68,7 @@ export function Avatar({ size = 96 }: { size?: number }) {
 export function Brand({ size = 18 }: { size?: number }) {
   const styles = useStyles();
   const { scheme } = useTheme();
-  const brandColor = scheme === 'dark' ? '#FF8177' : '#a58d38';
+  const brandColor = scheme === 'dark' ? '#FF8177' : '#E2513C'; // coral in both themes; deeper on the light cream background
   return (
     <View style={styles.brand}>
       <LogoMark size={size * 1.55} color={brandColor} />

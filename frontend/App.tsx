@@ -11,6 +11,7 @@ import TabBar, { Tab } from './src/components/TabBar';
 import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
 import { useToast } from './src/components/Toast';
 import { LoadingOverlay, LoadingScreen } from './src/components/Loading';
+import { HistoryProvider } from './src/components/HistoryButton';
 import UpdateBanner from './src/components/UpdateBanner';
 import ConfirmDialog from './src/components/ConfirmDialog';
 import HomeScreen from './src/screens/HomeScreen';
@@ -31,6 +32,8 @@ import {
   DayStatus,
   History,
   LiveExercise,
+  linkToPlan,
+  liveProgress,
   seedHistory,
   seedWorkouts,
   SessionSummary,
@@ -59,7 +62,7 @@ const calendarStart = () => {
 };
 
 // What Main starts from: the cached copy (fresh = false) until the network answers (fresh = true).
-type BootData = api.Bootstrap & { fresh: boolean };
+type BootData = api.Bootstrap & { fresh: boolean; liveSessionId?: string | null };
 
 // Theme mode (system / light / dark) wraps everything.
 export default function App() {
@@ -158,8 +161,8 @@ function Root() {
       const fresh = await api.loadEverything(s.user, isoDate(new Date()), calendarStart());
       hasData.current = true;
       setBoot({ ...fresh, fresh: true });
-      const { draft: _draft, ...snapshot } = fresh;
-      void writeSnapshot(s.user.id, snapshot);
+      const { draft, ...snapshot } = fresh;
+      void writeSnapshot(s.user.id, { ...snapshot, liveSessionId: draft?.id ?? null });
     } catch (e) {
       if (!hasData.current) setAccountError(errorText(e)); // with a cached copy on screen, stay quiet and keep it
     }
@@ -231,8 +234,10 @@ function Root() {
                 experience: a.experience,
                 onboarding_completed: true,
               });
-              setBoot((b) => (b ? { ...b, profile: { ...b.profile, ...profileFromAnswers(a, b.profile), onboarded: true } } : b));
-              await loadAccount(session); // picks up the starter workouts
+              // Reload first (picks up the starter workouts) so Home doesn't flash without plans; the onboarding
+              // button keeps its spinner meanwhile. If the reload fails, still move on with what we know.
+              await loadAccount(session);
+              setBoot((b) => (b && !b.profile.onboarded ? { ...b, profile: { ...b.profile, ...profileFromAnswers(a, b.profile), onboarded: true } } : b));
             } catch (e) {
               setOnboardError(`Couldn’t finish setting up. ${errorText(e)}`);
             } finally {
@@ -324,6 +329,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const [editingId, setEditingId] = useState<string | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
   const [liveEditing, setLiveEditing] = useState(false); // "Edit workout" opened from the live workout
+  const [liveLogged, setLiveLogged] = useState<LiveExercise[]>([]); // latest sets in the live workout (for Edit plan warnings)
   const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [restSecs, setRestSecs] = useState(initialProfile.restSeconds ?? DEFAULT_REST);
@@ -409,7 +415,10 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     const draft = data?.fresh ? data.draft : null;
     if (resumed.current || !draft || !draft.routineId || !data!.workouts.some((r) => r.id === draft.routineId)) return;
     resumed.current = true;
-    setLive((cur) => cur ?? { routineId: draft.routineId!, sessionId: draft.id, startedAt: draft.startedAt, initial: draft.exercises });
+    // Re-link the saved sets to the plan so later edits in "Edit plan" keep them.
+    const initial = linkToPlan(draft.exercises, data!.workouts.find((r) => r.id === draft.routineId)!);
+    setLiveLogged(initial);
+    setLive((cur) => cur ?? { routineId: draft.routineId!, sessionId: draft.id, startedAt: draft.startedAt, initial });
     toast.show('Picked up your workout where you left off', { icon: 'play-circle' });
   }, [data, toast]);
 
@@ -425,10 +434,27 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         calendar,
         stats: stats ?? data.stats,
         strength: onlineStrength,
+        liveSessionId: live?.sessionId ?? null,
       });
-    }, 1500);
+    }, live?.sessionId ? 0 : 1500); // save right away when a workout starts or ends
     return () => clearTimeout(t);
-  }, [online, data, account, profile, restSecs, workouts, sessions, calendar, stats, onlineStrength]);
+  }, [online, data, account, profile, restSecs, workouts, sessions, calendar, stats, onlineStrength, live?.sessionId]);
+
+  // Reopening the app during a workout: the saved copy (or the fresh data) says a workout is open, but it isn't
+  // on screen yet. Show a loader instead of flashing Home. Gives up after a few seconds if the network is slow.
+  const [resumeWaitOver, setResumeWaitOver] = useState(false);
+  const draftToResume = data?.fresh ? data.draft : null;
+  const awaitingResume =
+    online &&
+    !live &&
+    !resumed.current &&
+    !resumeWaitOver &&
+    (data?.fresh ? !!draftToResume?.routineId && data.workouts.some((r) => r.id === draftToResume.routineId) : !!data?.liveSessionId);
+  useEffect(() => {
+    if (!awaitingResume) return;
+    const t = setTimeout(() => setResumeWaitOver(true), 8000);
+    return () => clearTimeout(t);
+  }, [awaitingResume]);
 
   // Starting weights for newly added exercises: last logged weight, otherwise a suggestion for this profile.
   useEffect(() => {
@@ -570,6 +596,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   // One workout per day: if today already has a workout or a rest day, undo it first.
   const startWorkout = (id: string) => {
     if (todayStatus !== 'none') return setDayDialog('blocked');
+    setLiveLogged([]);
     if (!online) return setLive({ routineId: id, sessionId: null, startedAt: Date.now() });
     return withBusy('Starting your workout…', async () => {
       await flushSave(id);
@@ -766,6 +793,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     );
   })();
 
+  if (awaitingResume) return <LoadingScreen message="Opening your workout…" />;
+
   if (showSummary && lastSession) {
     return (
       <View style={styles.root}>
@@ -778,6 +807,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
 
   if (live && liveWorkout) {
     return (
+      <HistoryProvider sessions={sessions} strength={strength}>
       <View style={styles.root}>
         <StatusBar style={liveEditing ? barStyle : 'light'} />
         {/* Kept mounted (just hidden) while editing, so the duration, set timer and rest keep running. */}
@@ -789,7 +819,10 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             history={history}
             startedAt={live.startedAt}
             initialExercises={live.initial}
-            onProgress={saveProgress}
+            onProgress={(logged) => {
+              setLiveLogged(logged);
+              saveProgress(logged);
+            }}
             onDiscard={discardWorkout}
             onEdit={() => setLiveEditing(true)}
             onNotesChange={(planId, notes) =>
@@ -805,6 +838,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             <EditWorkoutScreen
               mode="live"
               workout={liveWorkout}
+              liveDone={liveProgress(liveLogged)}
               isToday={false}
               onChange={changeWorkout}
               onBack={() => setLiveEditing(false)}
@@ -816,11 +850,13 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         <LoadingOverlay message={busy} />
         {toast.view}
       </View>
+      </HistoryProvider>
     );
   }
 
   if (editing) {
     return (
+      <HistoryProvider sessions={sessions} strength={strength}>
       <View style={styles.root}>
         <StatusBar style={barStyle} />
         <EditWorkoutScreen
@@ -837,6 +873,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         <LoadingOverlay message={busy} />
         {toast.view}
       </View>
+      </HistoryProvider>
     );
   }
 
@@ -857,6 +894,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             <HomeScreen
               profile={profile}
               onProfileChange={changeProfile}
+              sessions={sessions}
               workoutDays={workoutDays}
               restDays={restDays}
               since={since}

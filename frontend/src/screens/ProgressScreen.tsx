@@ -48,6 +48,7 @@ export default function ProgressScreen({ sessions, profile, strength, onProfileC
       {bodyOpen && (
         <BodySheet
           profile={profile}
+          bodyOnly
           onClose={() => setBodyOpen(false)}
           onSave={(p) => {
             onProfileChange(p);
