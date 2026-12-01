@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import * as Linking from 'expo-linking';
 import Svg, { Path } from 'react-native-svg';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, DumbbellMark, FlameMascot, Sparkline } from '../components/Decor';
@@ -10,7 +11,6 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 type Props = {
   workoutDays: number;
   restDays: number;
-  skipped: number;
   since: string;
   weeklyGoal: number;
   week: DayStatus[];
@@ -27,13 +27,13 @@ type Props = {
   onMarkRest: () => void;
   onShare: () => void;
   onUndoToday: () => void;
-  onOpenSettings: () => void;
+  onOpenWorkouts: () => void;
+  onOpenProgress: () => void;
 };
 
 // Sample trends for the stat sparklines (real history comes with the backend).
 const TREND_TOTAL = [3, 4, 4, 6, 5, 7, 8, 8, 10];
 const TREND_REST = [2, 3, 2, 4, 3, 5, 4, 6, 6];
-const TREND_SKIP = [3, 2, 3, 2, 2, 3, 2, 2, 2];
 
 // Sizes the hero so the number, "Days trained." and the flame always fit on one row.
 const heroSizes = (n: number, screenWidth: number) => {
@@ -90,13 +90,6 @@ export default function HomeScreen(p: Props) {
           >
             <Feather name={scheme === 'dark' ? 'sun' : 'moon'} size={18} color={colors.text} />
           </Pressable>
-          <Pressable style={styles.bell} accessibilityLabel="Notifications" hitSlop={6}>
-            <Feather name="bell" size={19} color={colors.text} />
-            <View style={styles.bellDot} />
-          </Pressable>
-          <Pressable style={styles.bell} onPress={p.onOpenSettings} accessibilityLabel="Settings" hitSlop={6}>
-            <Feather name="settings" size={19} color={colors.text} />
-          </Pressable>
         </View>
       </View>
 
@@ -139,13 +132,14 @@ export default function HomeScreen(p: Props) {
           trend={TREND_REST}
           color="#9A85F0"
         />
-        <Stat
-          icon={<Feather name="minus-circle" size={18} color={colors.text} />}
-          label={'Skipped\nDays'}
-          value={p.skipped}
-          trend={TREND_SKIP}
-          color={colors.text3}
-        />
+        <View style={styles.quickLinks}>
+          <Pressable onPress={p.onOpenWorkouts} style={[card, styles.quickLink]} accessibilityRole="button">
+            <DumbbellMark size={19} /><Text style={styles.quickText}>Your workouts</Text>
+          </Pressable>
+          <Pressable onPress={p.onOpenProgress} style={[card, styles.quickLink]} accessibilityRole="button">
+            <Feather name="trending-up" size={18} color={colors.text} /><Text style={styles.quickText}>Check progress</Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* This week */}
@@ -175,6 +169,16 @@ export default function HomeScreen(p: Props) {
 
       {/* Today */}
       <TodayCard {...p} />
+      <Pressable style={[card, styles.homeLink]} onPress={p.onOpenWorkouts} accessibilityRole="button">
+        <Feather name="edit-3" size={22} color={colors.text} />
+        <View style={{ flex: 1 }}><Text style={styles.linkTitle}>Make your workouts yours</Text><Text style={styles.linkSub}>Edit exercises, sets and reps in your plans.</Text></View>
+        <Feather name="chevron-right" size={20} color={colors.text2} />
+      </Pressable>
+      <Pressable style={[card, styles.homeLink, styles.openSource]} onPress={() => Linking.openURL('https://github.com/NayakPenguin/GymStreaks')} accessibilityRole="link" accessibilityLabel="View GymStreaks on GitHub">
+        <View style={styles.openSourceIcon}><Feather name="github" size={24} color="#DDEBFF" /></View>
+        <View style={{ flex: 1 }}><Text style={[styles.linkTitle, styles.openSourceTitle]}>Built in the open</Text><Text style={[styles.linkSub, styles.openSourceSub]}>We’re open source. Explore the code or give us a star on GitHub.</Text></View>
+        <Feather name="external-link" size={18} color="#B9D4FF" />
+      </Pressable>
     </ScrollView>
   );
 }
@@ -381,17 +385,7 @@ const useStyles = makeStyles((colors) => ({
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
-  bellDot: {
-    position: 'absolute',
-    top: 10,
-    right: 11,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.lime,
-    borderWidth: 1.5,
-    borderColor: colors.card,
-  },
+
 
   hero: {
     overflow: 'hidden',
@@ -411,6 +405,16 @@ const useStyles = makeStyles((colors) => ({
   heroSince: { fontFamily: font.semibold, fontSize: 16, color: colors.text, marginTop: 12 },
   heroSub: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, marginTop: 4 },
 
+  quickLinks: { flex: 1, gap: 8 },
+  quickLink: { flex: 1, padding: 8, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 17 },
+  quickText: { fontFamily: font.bold, fontSize: 10.5, color: colors.text, textAlign: 'center' },
+  openSource: { backgroundColor: '#0E0E0C', borderColor: '#30302C' },
+  openSourceIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#252522', alignItems: 'center', justifyContent: 'center' },
+  openSourceTitle: { color: '#FFFFFF' },
+  openSourceSub: { color: '#D3E2F8' },
+  homeLink: { padding: 18, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  linkTitle: { fontFamily: font.extrabold, fontSize: 16, color: colors.text },
+  linkSub: { fontFamily: font.regular, fontSize: 12.5, lineHeight: 18, color: colors.text2, marginTop: 4 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, padding: 12, borderRadius: 20 },
   statHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },

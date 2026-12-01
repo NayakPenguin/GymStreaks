@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import BodySheet from '../components/BodySheet';
 import { Brand, DumbbellMark } from '../components/Decor';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
+import ExerciseSearchControls, { matchesExerciseSearch } from '../components/ExerciseSearchControls';
 import LineChart from '../components/LineChart';
 import InteractiveStrengthChart from '../components/InteractiveStrengthChart';
-import { formatKg, getExercise } from '../data';
+import { formatKg, getExercise, Muscle } from '../data';
 import {
   dayLabel,
-  deltaVsPrevious,
   e1rm,
   exerciseHistory,
   progressExercises,
@@ -23,6 +23,7 @@ import {
 } from '../progress';
 import { toBackendId } from '../lib/catalog';
 import { useBackHandler } from '../lib/useBackHandler';
+import { exportProgress } from '../exports/exportActions';
 import { formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -72,6 +73,10 @@ function ProgressHome(props: {
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
   const [limit, setLimit] = useState(8);
+  const [search, setSearch] = useState('');
+  const [muscle, setMuscle] = useState<Muscle | 'All'>('All');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [selectedScoreDate, setSelectedScoreDate] = useState<string | null>(null);
 
   const overall = strength?.overall ?? null;
@@ -85,17 +90,11 @@ function ProgressHome(props: {
   const exerciseScore = useMemo(() => new Map((strength?.exercises ?? []).map((e) => [e.exerciseId, e])), [strength]);
   const exercises = useMemo(() => progressExercises(sessions), [sessions]);
 
-  const share = async () => {
-    try {
-      await Share.share({
-        message:
-          total !== null
-            ? `My GymStreaks Strength Score is ${Math.round(total)}/1000 across ${sessions.length} logged workouts. 💪`
-            : `I've logged ${sessions.length} workouts on GymStreaks. 💪`,
-      });
-    } catch {
-      // sharing not available (e.g. some browsers)
-    }
+  const filteredExercises = exercises.filter((id) => matchesExerciseSearch(getExercise(id), search, muscle));
+  const downloadReport = async () => {
+    if (exporting) return;
+    setExporting(true); setExportError('');
+    try { await exportProgress(profile, sessions, strength); } catch (error) { setExportError(error instanceof Error ? error.message : 'Could not download the PDF.'); } finally { setExporting(false); }
   };
 
   return (
@@ -103,11 +102,12 @@ function ProgressHome(props: {
       <Brand size={15} />
       <View style={styles.titleRow}>
         <Text style={styles.title}>Progress</Text>
-        <Pressable onPress={share} style={styles.circleBtn} accessibilityLabel="Share your progress">
-          <Feather name="share" size={18} color={colors.text} />
+        <Pressable onPress={downloadReport} disabled={exporting} style={styles.circleBtn} accessibilityRole="button" accessibilityLabel="Download progress PDF">
+          {exporting ? <ActivityIndicator size="small" color={colors.text} /> : <Feather name="download" size={18} color={colors.text} />}
         </Pressable>
       </View>
 
+      {!!exportError && <Text style={styles.exportError} accessibilityRole="alert">{exportError}</Text>}
       {/* Strength score (Strength Engine V1, 1,000-point scale) */}
       <View style={[card, styles.scoreCard]}>
         <View style={styles.scoreHead}>
@@ -232,7 +232,12 @@ function ProgressHome(props: {
               </View>
               <View style={styles.exList}>
                 {s.exercises.map((e) => {
-                  const d = deltaVsPrevious(sessions, idx, e.exId);
+                  const backendId = toBackendId(e.exId);
+                  const score = strength?.sessionScores[s.id]?.[backendId];
+                  const previous = sessions.slice(idx + 1).find((session) => strength?.sessionScores[session.id]?.[backendId] != null);
+                  const previousScore = previous ? strength?.sessionScores[previous.id]?.[backendId] : undefined;
+                  const delta = score != null && previousScore != null ? Math.round((score - previousScore) * 10) / 10 : null;
+                  const d = delta !== null ? { up: delta >= 0, text: `${delta > 0 ? '+' : ''}${formatScore(delta)} pts` } : null;
                   return (
                     <Pressable key={e.exId} onPress={() => onOpen(e.exId)} style={styles.exRow}>
                       <Text style={styles.exName} numberOfLines={1}>
@@ -246,7 +251,7 @@ function ProgressHome(props: {
                             <Text style={[styles.deltaText, { color: d.up ? colors.limeDark : colors.danger }]}>{d.text}</Text>
                           </>
                         ) : (
-                          <Text style={styles.deltaNone}>—</Text>
+                          <Text style={styles.deltaNone}>{score != null ? `${formatScore(score)} pts` : '—'}</Text>
                         )}
                       </View>
                     </Pressable>
@@ -266,27 +271,26 @@ function ProgressHome(props: {
       ) : (
         <>
           <Text style={styles.section}>Exercises</Text>
-          <View style={{ gap: 8 }}>
-            {exercises.map((exId) => {
+          <ExerciseSearchControls query={search} onQueryChange={setSearch} muscle={muscle} onMuscleChange={setMuscle} horizontalInset={0} />
+          {!filteredExercises.length && <Text style={styles.empty}>No exercises match. Try another name or muscle group.</Text>}
+          <View style={{ gap: 10 }}>
+            {filteredExercises.map((exId) => {
               const hist = exerciseHistory(sessions, exId);
               const last = hist[hist.length - 1];
+              const maxKg = Math.max(0, ...hist.map((session) => session.kg));
+              const maxReps = Math.max(0, ...hist.map((session) => session.reps));
+              const score = exerciseScore.get(toBackendId(exId));
               return (
                 <Pressable key={exId} onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
-                  <ExerciseThumb exId={exId} size={40} width={56} radius={10} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.exItemName} numberOfLines={1}>
-                      {getExercise(exId).name}
-                    </Text>
-                    <Text style={styles.exItemMeta}>
-                      {hist.length} sessions · last {last ? shortLabel(last.date) : '—'}
-                    </Text>
-                  </View>
-                  {exerciseScore.get(toBackendId(exId)) ? (
-                    <View style={styles.scoreChip}>
-                      <Text style={styles.scoreChipText}>{formatScore(exerciseScore.get(toBackendId(exId))!.score)}</Text>
+                  <ExerciseThumb exId={exId} size={66} width={76} radius={12} />
+                  <View style={{ flex: 1, gap: 7 }}>
+                    <Text style={styles.exItemName} numberOfLines={2}>{getExercise(exId).name}</Text>
+                    <Text style={styles.exItemMeta}>{hist.length} sessions · last {last ? shortLabel(last.date) : '—'}</Text>
+                    <View style={styles.exerciseStats}>
+                      <View style={styles.scoreChip}><Text style={styles.scoreChipText}>Score {score ? formatScore(score.score) : '—'}</Text></View>
+                      <Text style={styles.prText}>PR {maxKg > 0 ? `${formatKg(maxKg)} kg` : `${maxReps} reps`}</Text>
                     </View>
-                  ) : null}
-                  <Text style={styles.exItemKg}>{last && last.kg > 0 ? `${formatKg(last.kg)} kg` : 'BW'}</Text>
+                  </View>
                   <Feather name="chevron-right" size={18} color={colors.text3} />
                 </Pressable>
               );
@@ -496,8 +500,11 @@ const useStyles = makeStyles((colors) => ({
   moreText: { fontFamily: font.bold, fontSize: 14, color: colors.text },
   empty: { fontFamily: font.medium, fontSize: 14, color: colors.text2, textAlign: 'center', paddingVertical: 20 },
 
+  exportError: { fontFamily: font.medium, fontSize: 12, color: colors.danger, lineHeight: 18 },
+  exerciseStats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  prText: { fontFamily: font.bold, fontSize: 12.5, color: colors.text },
   section: { fontFamily: font.extrabold, fontSize: 21, color: colors.text, letterSpacing: -0.4, marginTop: 4 },
-  exItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18 },
+  exItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 124, borderRadius: 18 },
   exItemName: { fontFamily: font.bold, fontSize: 15.5, color: colors.text },
   exItemMeta: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginTop: 1 },
   exItemKg: { fontFamily: font.bold, fontSize: 14, color: colors.text },

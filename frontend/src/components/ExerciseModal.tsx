@@ -2,14 +2,15 @@ import { useMemo, useState } from 'react';
 import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import KeyboardAwareScrollView from './KeyboardAwareScrollView';
 import { startingKg } from '../strength/suggest';
-import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatKg, getExercise, isOfferedInSearch, LIBRARY, LibraryExercise, makeSets, Muscle, MUSCLES, PlanSet } from '../data';
+import { formatKg, getExercise, isOfferedInSearch, LIBRARY, LibraryExercise, makeSets, Muscle, PlanSet } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import ExerciseInfoSheet from './ExerciseInfoSheet';
 import ExerciseThumb from './ExerciseThumb';
 import PlanSetsTable from './PlanSetsTable';
+import ExerciseSearchControls, { matchesExerciseSearch } from './ExerciseSearchControls';
 
 export type ExerciseModalMode = { kind: 'add' } | { kind: 'edit'; exId: string; sets: PlanSet[] };
 
@@ -36,13 +37,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
   const [infoId, setInfoId] = useState<string | null>(null);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return LIBRARY.filter(
-      (e) =>
-        isOfferedInSearch(e) &&
-        (muscle === 'All' || e.muscle === muscle) &&
-        (!q || e.name.toLowerCase().includes(q) || e.muscle.toLowerCase().includes(q) || e.equipment.toLowerCase().includes(q)),
-    );
+    return LIBRARY.filter((exercise) => isOfferedInSearch(exercise) && matchesExerciseSearch(exercise, query, muscle));
   }, [query, muscle]);
 
   const pick = (e: LibraryExercise) => {
@@ -72,41 +67,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
               </Pressable>
             </View>
 
-            <View style={styles.search}>
-              <Feather name="search" size={17} color={colors.text2} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search bench press, squat, curl…"
-                placeholderTextColor={colors.text3}
-                style={styles.searchInput}
-                autoCorrect={false}
-                returnKeyType="search"
-              />
-              {!!query && (
-                <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
-                  <Feather name="x-circle" size={16} color={colors.text3} />
-                </Pressable>
-              )}
-            </View>
-
-            {/* Muscle filters — one row that scrolls sideways. Fixed height + no shrink so it can't collapse on phones. */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.chipsScroll}
-              contentContainerStyle={styles.chips}
-              keyboardShouldPersistTaps="handled"
-            >
-              {(['All', ...MUSCLES] as const).map((m) => {
-                const on = muscle === m;
-                return (
-                  <Pressable key={m} onPress={() => setMuscle(m)} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <ExerciseSearchControls query={query} onQueryChange={setQuery} muscle={muscle} onMuscleChange={setMuscle} />
 
             <FlatList
               data={results}
@@ -231,35 +192,6 @@ const useStyles = makeStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    paddingHorizontal: 14,
-    height: 50,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  searchInput: { flex: 1, fontFamily: font.medium, fontSize: 15, color: colors.text, height: 50, padding: 0 },
-  chipsScroll: { flexGrow: 0, flexShrink: 0, height: 60 },
-  chips: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
-  chip: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: colors.chipBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipOn: { backgroundColor: colors.lime, borderColor: colors.ink },
-  chipText: { fontFamily: font.semibold, fontSize: 13.5, color: colors.text },
-  chipTextOn: { fontFamily: font.bold, color: colors.ink },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   sep: { height: 1, backgroundColor: colors.line, marginLeft: 82 },

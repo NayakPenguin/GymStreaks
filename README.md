@@ -101,6 +101,12 @@ On Progress, touch or drag across the strength graph to update the main strength
 
 Fixtures are generated relative to the local date by `frontend/src/demoPeople.ts`. Home counts, live-workout history and Progress use the selected person's sessions. Untrained past days are treated as rest days in these fixtures. The picker is gated by `__DEV__`; release builds and signed-in account onboarding keep their existing flow. No fixture data is sent to Supabase.
 
+### Workout files and Progress reports
+
+Workouts can export plans as Excel (`.xlsx`), PDF, or JSON. Excel includes a plan overview and every planned set. Only JSON can be imported: choose a file or paste JSON, review the validated plans, then add them as new workouts. Existing plans and completed history are preserved. Files must use `version: 1`, stable exercise IDs, numeric kilogram loads, integer reps, and set types `normal`, `warmup`, or `drop`. See `frontend/src/exports/workoutFormat.ts` for the schema and example; the app also includes import help and a downloadable example. Files over 2 MB and unsupported exercise IDs are rejected with a format explanation.
+
+The download button on Progress saves a PDF with the strength overview, chart, exercise scores, and workout history. On web, files download directly; on Android/iOS, use the system save/share sheet. Exercise cards show all-time working-set PRs and support search and muscle filters. Daily changes compare the exercise’s session score with its previous scored session, in points, while the logged sets remain visible.
+
 ### Run the backend
 
 Open Docker Desktop and run `npx --yes supabase@3.4.0 start` from `backend/`. The [backend README](backend/README.md) covers prerequisites, local endpoints and how to verify the seeded exercise catalog.

@@ -46,6 +46,7 @@ import { clearSnapshot, readSnapshot, writeSnapshot } from './src/lib/cache';
 import { computeOverview, sexOf, StrengthOverview } from './src/strength';
 import { personalizeWorkouts, setSuggestionContext } from './src/strength/suggest';
 import { ageFromDob } from './src/lib/units';
+import { materializeWorkouts, WorkoutFile } from './src/exports/workoutFormat';
 import { useBackHandler } from './src/lib/useBackHandler';
 import { font, makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
 
@@ -513,7 +514,6 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       : seedWeek.map((s, i) => (i < week.todayIndex ? s : i === week.todayIndex ? demoToday : 'none'));
   const workoutDays = online ? (stats?.training_days ?? 0) : (demoPerson ? demoDates.size : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0));
   const restDays = online ? (stats?.rest_days ?? 0) : (demoPerson ? Math.max(0, demoElapsed - [...demoDates].filter((date) => date < today).length) : baseStats.restDays) + (demoToday === 'rest' ? 1 : 0);
-  const skipped = online ? calendar.filter((d) => d.day_status === 'skipped').length : demoPerson ? 0 : baseStats.skipped;
   // First week: days before the account was created don't count (shown as not applicable on Home).
   const startIso = online ? isoDate(new Date(account!.user.created_at)) : demoPerson ? demoStart : null;
   const beforeStart = weekIsos.map((iso) => !!startIso && iso < startIso);
@@ -682,6 +682,25 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     });
   };
 
+  const importWorkouts = async (file: WorkoutFile) => {
+    if (busyRef.current) throw new Error('Please wait for the current action to finish.');
+    const added = materializeWorkouts(file, api.uuid);
+    if (online && added.some((workout) => workout.exercises.some((exercise) => !isSavable(exercise.exId)))) throw new Error('This file contains an exercise that is not available for this account.');
+    busyRef.current = true;
+    try {
+      if (online) for (const workout of added) await api.saveRoutine(workout);
+      setWorkouts((previous) => [...previous, ...added]);
+      toast.show(`Added ${added.length} ${added.length === 1 ? 'workout' : 'workouts'}`, { icon: 'check' });
+    } catch (error) {
+      const cleanup = await Promise.allSettled(added.map((workout) => api.deleteRoutine(workout.id)));
+      if (cleanup.some((result) => result.status === 'rejected')) {
+        await refreshRoutines();
+        throw new Error('Import was interrupted. Some new plans could not be rolled back; review your workouts before retrying.');
+      }
+      throw error;
+    } finally { busyRef.current = false; }
+  };
+
   const createStarters = () =>
     withBusy('Adding starter workouts…', async () => {
       for (const w of starterRoutines(profile)) await api.saveRoutine(w);
@@ -837,7 +856,6 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             <HomeScreen
               workoutDays={workoutDays}
               restDays={restDays}
-              skipped={skipped}
               since={since}
               weeklyGoal={profile.weeklyGoal ?? 4}
               week={weekStatus}
@@ -854,7 +872,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               onMarkRest={markRest}
               onShare={() => setShowSummary(true)}
               onUndoToday={() => setDayDialog('undo')}
-              onOpenSettings={() => setTab('profile')}
+              onOpenWorkouts={() => setTab('workouts')}
+              onOpenProgress={() => setTab('progress')}
             />
           )}
           {tab === 'workouts' && (
@@ -866,6 +885,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               onDelete={deleteWorkout}
               onCreateStarters={online ? createStarters : undefined}
               loading={!!busy}
+              onImport={importWorkouts}
             />
           )}
           {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} />}
