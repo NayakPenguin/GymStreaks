@@ -7,7 +7,7 @@
 #   https://github.com/<owner>/<repo>/releases/download/latest-apk/GymStreaks.apk
 #
 # Needs one repository secret: EXPO_TOKEN (expo.dev → Account settings → Access tokens).
-# "Run workflow" on the Actions tab can force a fresh APK.
+# Force a fresh APK: put [apk] in the commit message, or use "Run workflow" on the Actions tab.
 name: Android APK
 
 on:
@@ -83,11 +83,15 @@ jobs:
       # The runtime version is a fingerprint of everything native. Same as the latest APK → an update is enough.
       - name: Update or new APK?
         id: plan
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           fp=$(npx expo-updates runtimeversion:resolve --platform android | node -pe "JSON.parse(require('fs').readFileSync(0, 'utf8')).runtimeVersion")
           last=$(gh release view latest-apk --json body -q .body 2>/dev/null | sed -n 's/^Runtime: //p' | head -1 || true)
           echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
-          if [ "$fp" = "$last" ] && [ "${{ inputs.force_build }}" != "true" ]; then
+          force="${{ inputs.force_build }}"
+          case "$COMMIT_MESSAGE" in *"[apk]"*) force=true ;; esac
+          if [ "$fp" = "$last" ] && [ "$force" != "true" ]; then
             echo "mode=update" >> "$GITHUB_OUTPUT"
             echo "Native fingerprint unchanged ($fp): publishing an over-the-air update."
           else
