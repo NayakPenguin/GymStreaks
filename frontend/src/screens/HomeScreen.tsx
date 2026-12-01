@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import * as Linking from 'expo-linking';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, FlameMascot } from '../components/Decor';
 import ActivityCalendar from '../components/ActivityCalendar';
@@ -48,6 +48,23 @@ const heroSizes = (n: number, screenWidth: number) => {
   const count = Math.max(36, Math.min(88, (avail - flame * 0.88 - wordsWidth - 20) / (0.6 * digits)));
   return { flame, words, count };
 };
+
+// Faint graph-paper grid behind the hero card (drawn in pixels so the squares stay square at any card size).
+const GRID = 22;
+function HeroGrid() {
+  const { colors } = useTheme();
+  const lines = Array.from({ length: 40 }, (_, i) => (i + 1) * GRID);
+  return (
+    <Svg width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
+      {lines.map((x) => (
+        <Line key={`v${x}`} x1={x} y1={0} x2={x} y2={900} stroke={colors.text} strokeOpacity={0.055} strokeWidth={1} />
+      ))}
+      {lines.map((y) => (
+        <Line key={`h${y}`} x1={0} y1={y} x2={900} y2={y} stroke={colors.text} strokeOpacity={0.055} strokeWidth={1} />
+      ))}
+    </Svg>
+  );
+}
 
 // Loose lime pen strokes behind the hero card.
 function HeroSquiggles() {
@@ -101,6 +118,7 @@ export default function HomeScreen(p: Props) {
 
       {/* Hero */}
       <View style={styles.hero}>
+        <HeroGrid />
         <HeroSquiggles />
         <Text style={styles.heroKicker}>YOUR TRAINING JOURNEY</Text>
         <View style={styles.heroRow}>
@@ -140,8 +158,8 @@ export default function HomeScreen(p: Props) {
       {lifts.length ? (
         <View style={styles.lifts}>
           {lifts.map((l, i) => (
-            <Pressable key={l.exId} onPress={p.onOpenProgress} style={[card, styles.lift]} accessibilityRole="button" accessibilityLabel={`${getExercise(l.exId).name}: ${formatKg(l.kg)} kilograms for ${l.reps}`}>
-              <View style={[styles.liftRank, i === 0 && { backgroundColor: colors.lime }]}>
+            <Pressable key={l.exId} onPress={p.onOpenProgress} style={[card, styles.lift, i === 0 && (scheme === 'dark' ? styles.liftTopDark : styles.liftTop)]} accessibilityRole="button" accessibilityLabel={`${getExercise(l.exId).name}: ${formatKg(l.kg)} kilograms for ${l.reps}`}>
+              <View style={[styles.liftRank, i === 0 && styles.liftRankTop]}>
                 {i === 0 ? <MaterialCommunityIcons name="trophy-outline" size={13} color={colors.ink} /> : <Text style={styles.liftRankText}>{i + 1}</Text>}
               </View>
               <Text style={styles.liftName} numberOfLines={2}>{getExercise(l.exId).name}</Text>
@@ -357,6 +375,10 @@ const useStyles = makeStyles((colors) => ({
   lifts: { flexDirection: 'row', gap: 10 },
   lift: { flex: 1, padding: 12, borderRadius: 18, gap: 2, minHeight: 124 },
   liftRank: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft, marginBottom: 6 },
+  // Top lift: light gold card with a gold badge.
+  liftTop: { backgroundColor: '#FFF4D6', borderColor: '#F0D58C' },
+  liftTopDark: { backgroundColor: '#2E2716', borderColor: '#6B5524' },
+  liftRankTop: { backgroundColor: '#F2C14E' },
   liftRankText: { fontFamily: font.bold, fontSize: 12, color: colors.text },
   liftName: { fontFamily: font.semibold, fontSize: 12.5, lineHeight: 16, color: colors.text2, minHeight: 32 },
   liftKg: { fontFamily: font.black, fontSize: 22, color: colors.text, letterSpacing: -0.5, marginTop: 'auto' },

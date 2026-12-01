@@ -399,7 +399,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
 // Grip handle. Touching it starts the drag right away (no long-press needed).
 // Reordering starts only after holding the handle for HOLD_MS (the handle fills up meanwhile, then buzzes),
 // so a quick touch or a scroll that starts on the handle never moves an exercise by accident.
-const HOLD_MS = 1500;
+const HOLD_MS = 200;
 function DragHandle(props: { index: number; active: boolean; onStart: (i: number) => void; onMove: (y: number) => void; onEnd: () => void; onShortPress?: () => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
