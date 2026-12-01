@@ -4,7 +4,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { DayStatus, formatKg, getExercise, History, LiveExercise, PlanExercise, SetType, uid, Workout } from '../data';
-import { Gender, Profile, Session } from '../journal';
+import { Gender, Profile, Session } from '../progress';
 import { CatalogRow, fromBackendId, registerCatalog, toBackendId } from './catalog';
 import { supabase } from './supabase';
 import { ageFromDob, HeightUnit, WeightUnit } from './units';
@@ -547,7 +547,7 @@ export async function loadEverything(user: User, today: string, calendarStart: s
     fetchCalendar(calendarStart, today, today),
     fetchStats(today),
     fetchDraftRows(),
-    fetchStrength(today).catch(() => null), // the Journal can live without it
+    fetchStrength(today).catch(() => null), // the Progress can live without it
   ]);
   registerCatalog(catalog);
   const sessions = mapSessions(historyRows, profile, weights);

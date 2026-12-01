@@ -85,7 +85,7 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onDelete
       <ConfirmDialog
         visible={!!confirm}
         title={`Delete ${confirm?.name ?? 'workout'}?`}
-        body="The workout plan is removed. Workouts you already finished stay in your Journal."
+        body="The workout plan is removed. Workouts you already finished stay in your Progress."
         confirmLabel="Delete"
         onCancel={() => setConfirm(null)}
         onConfirm={() => {

@@ -6,20 +6,21 @@ import { Brand, DumbbellMark } from '../components/Decor';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
 import LineChart from '../components/LineChart';
+import InteractiveStrengthChart from '../components/InteractiveStrengthChart';
 import { formatKg, getExercise } from '../data';
 import {
   dayLabel,
   deltaVsPrevious,
   e1rm,
   exerciseHistory,
-  journalExercises,
+  progressExercises,
   longLabel,
   Profile,
   Session,
   sessionVolume,
   setsSummary,
   shortLabel,
-} from '../journal';
+} from '../progress';
 import { toBackendId } from '../lib/catalog';
 import { useBackHandler } from '../lib/useBackHandler';
 import { formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
@@ -28,7 +29,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = { sessions: Session[]; profile: Profile; strength: StrengthOverview | null; onProfileChange: (p: Profile) => void };
 
-export default function JournalScreen({ sessions, profile, strength, onProfileChange }: Props) {
+export default function ProgressScreen({ sessions, profile, strength, onProfileChange }: Props) {
   const [view, setView] = useState<'daily' | 'exercise'>('daily');
   const [selected, setSelected] = useState<string | null>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
@@ -42,7 +43,7 @@ export default function JournalScreen({ sessions, profile, strength, onProfileCh
 
   return (
     <>
-      <JournalHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} />
+      <ProgressHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} />
       {bodyOpen && (
         <BodySheet
           profile={profile}
@@ -57,7 +58,7 @@ export default function JournalScreen({ sessions, profile, strength, onProfileCh
   );
 }
 
-function JournalHome(props: {
+function ProgressHome(props: {
   sessions: Session[];
   profile: Profile;
   strength: StrengthOverview | null;
@@ -71,21 +72,18 @@ function JournalHome(props: {
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
   const [limit, setLimit] = useState(8);
+  const [selectedScoreDate, setSelectedScoreDate] = useState<string | null>(null);
 
   const overall = strength?.overall ?? null;
   const total = overall?.score ?? null;
-  // Partial score: shown as soon as one movement type has data — the points earned so far (2.5 × each measured
-  // category). Missing types are never estimated, so the number only grows as you add them.
   const measured = overall ? Math.round(overall.coveragePct / 25) : 0;
-  const shown = total ?? (measured > 0 ? overall!.knownContribution : null);
-  const history = strength?.history ?? [];
-  const gain = history.length > 1 ? Math.round(history[history.length - 1].knownContribution - history[0].knownContribution) : null;
-  const coverageChanged = history.some((h, i) => i > 0 && h.coveragePct !== history[i - 1].coveragePct);
-  const series = history.map((h) => ({ label: shortLabel(h.date), value: Math.round(h.score ?? h.knownContribution) }));
-  const chartMax = Math.max(100, Math.ceil((Math.max(0, ...series.map((p) => p.value)) + 20) / 50) * 50);
-  const chartMin = Math.max(0, Math.floor((Math.min(...series.map((p) => p.value), chartMax) - 20) / 50) * 50);
+  const missing = GROUPS.filter((g) => overall?.categoryScores[g] == null).map((g) => GROUP_LABELS[g]);
+  const series = (strength?.history ?? []).filter((h): h is typeof h & { score: number } => h.score !== null);
+  const selectedPoint = series.find((point) => point.date === selectedScoreDate);
+  const shown = total !== null ? selectedPoint?.score ?? total : null;
+  const gain = series.length > 1 && shown !== null ? Math.round(shown - series[0].score) : null;
   const exerciseScore = useMemo(() => new Map((strength?.exercises ?? []).map((e) => [e.exerciseId, e])), [strength]);
-  const exercises = useMemo(() => journalExercises(sessions), [sessions]);
+  const exercises = useMemo(() => progressExercises(sessions), [sessions]);
 
   const share = async () => {
     try {
@@ -104,7 +102,7 @@ function JournalHome(props: {
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Brand size={15} />
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Journal</Text>
+        <Text style={styles.title}>Progress</Text>
         <Pressable onPress={share} style={styles.circleBtn} accessibilityLabel="Share your progress">
           <Feather name="share" size={18} color={colors.text} />
         </Pressable>
@@ -135,7 +133,7 @@ function JournalHome(props: {
             </View>
           )}
         </View>
-        <View style={styles.scoreRow}>
+        <View style={styles.scoreRow} accessibilityLiveRegion="polite">
           <Text style={styles.score}>{shown !== null ? Math.round(shown) : '—'}</Text>
           <Text style={styles.scoreOf}>/1000</Text>
           {total === null && measured > 0 && (
@@ -147,10 +145,26 @@ function JournalHome(props: {
         {total === null && (
           <Text style={styles.unlock}>
             {measured > 0
-              ? `Based on ${measured} of 4 movement types. Log a lift for each missing one below to complete your score.`
-              : 'Log a bench press, row or pulldown, squat or deadlift to get your first score.'}
+              ? `Train ${missing.join(", ")} and log at least one scored exercise in each missing group to unlock your strength graph.`
+              : 'Train Chest, Back, Arms, and Legs. Log at least one scored exercise in each group to unlock your strength graph.'}
           </Text>
         )}
+        {showInfo && (
+          <Text style={styles.info}>
+            Each lift gets a score (about 50 = typical trained lifter, 100+ = elite) from your best set, adjusted for bodyweight. Your
+            overall score equally weights Chest, Back, Arms, and Legs on a nominal 1,000-point scale. Arms includes both shoulder and arm exercises. Each exercise counts toward one primary group. Completed working sets of 1–10 reps with a supported load can unlock a group; warm-ups and unweighted rep-only exercises do not. Current scores use the median of your last three
+            sessions. Benchmarks are experimental, so treat this as a preview.
+          </Text>
+        )}
+        {total !== null && series.length > 0 ? (
+          <InteractiveStrengthChart data={series} selectedDate={selectedScoreDate} onSelectDate={setSelectedScoreDate} />
+        ) : (
+          <View style={styles.lockedGraph}>
+            <Feather name="lock" size={22} color={colors.text3} />
+            <Text style={styles.chartNote}>Strength graph locked · {measured} of 4 groups recorded</Text>
+          </View>
+        )}
+        {total !== null && series.length === 1 && <Text style={styles.chartNote}>Your first complete score. Keep training to build your graph.</Text>}
         <View style={styles.groups}>
           {GROUPS.map((g) => {
             const v = overall?.categoryScores[g] ?? null;
@@ -162,16 +176,6 @@ function JournalHome(props: {
             );
           })}
         </View>
-        {showInfo && (
-          <Text style={styles.info}>
-            Each lift gets a score (about 50 = typical trained lifter, 100+ = elite) from your best set, adjusted for bodyweight. Your
-            overall score adds four movement types — push, pull, knee and hip — up to 1,000. Current scores use the median of your last three
-            sessions. Benchmarks are experimental, so treat this as a preview.
-          </Text>
-        )}
-        {series.length > 0 && <LineChart data={series} height={150} min={chartMin} max={chartMax} />}
-        {series.length === 1 && <Text style={styles.chartNote}>Your first score. Log more workouts to see it change over time.</Text>}
-        {coverageChanged && <Text style={styles.chartNote}>The line jumps when a new movement type is added to your score.</Text>}
         <View style={styles.bodyRow}>
           <Feather name="user" size={16} color={colors.text2} />
           <Text style={styles.bodyText}>
@@ -322,7 +326,7 @@ function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; se
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.titleRow}>
-        <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel="Back to journal">
+        <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel="Back to progress">
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -434,13 +438,14 @@ const useStyles = makeStyles((colors) => ({
   previewText: { fontFamily: font.extrabold, fontSize: 9.5, letterSpacing: 0.6, color: colors.text },
   unlock: { fontFamily: font.medium, fontSize: 13, color: colors.text2, lineHeight: 18 },
   groups: { flexDirection: 'row', gap: 6, marginTop: 4 },
-  group: { flex: 1, paddingVertical: 8, borderRadius: radius.md, backgroundColor: colors.soft, alignItems: 'center' },
+  group: { flex: 1, minWidth: 0, paddingVertical: 8, borderRadius: radius.md, backgroundColor: colors.soft, alignItems: 'center' },
   groupOn: { backgroundColor: colors.limeSoft },
   groupLabel: { fontFamily: font.semibold, fontSize: 11.5, color: colors.text2 },
   groupValue: { fontFamily: font.black, fontSize: 17, color: colors.text, marginTop: 1 },
   groupMissing: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text3, marginTop: 4 },
   partialChip: { marginLeft: 10, marginBottom: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: colors.soft },
   partialText: { fontFamily: font.extrabold, fontSize: 10, letterSpacing: 0.6, color: colors.text2 },
+  lockedGraph: { height: 170, alignItems: 'center', justifyContent: 'center', gap: 10 },
   chartNote: { fontFamily: font.medium, fontSize: 12, color: colors.text3, textAlign: 'center' },
   scoreChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.limeSoft, marginRight: 6 },
   scoreChipText: { fontFamily: font.extrabold, fontSize: 12.5, color: colors.text },
@@ -454,7 +459,7 @@ const useStyles = makeStyles((colors) => ({
   gainChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
   gainText: { fontFamily: font.bold, fontSize: 12.5, color: colors.ink },
   gainSub: { fontFamily: font.medium, fontSize: 11.5, color: colors.text2, marginTop: 3 },
-  scoreRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: -16 },
+  scoreRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 6, flexWrap: 'wrap' },
   score: { fontFamily: font.black, fontSize: 56, color: colors.text, letterSpacing: -2, lineHeight: 60 },
   scoreOf: { fontFamily: font.bold, fontSize: 20, color: colors.text2, marginLeft: 4, marginBottom: 8 },
   info: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, lineHeight: 18, backgroundColor: colors.bg, padding: 10, borderRadius: radius.md },

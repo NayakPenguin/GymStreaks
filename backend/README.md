@@ -208,7 +208,7 @@ Formula and benchmarks: `/STRENGTH_ENGINE.md` and `/gymstreaks_benchmarks.csv`. 
 - `strength_benchmarks (benchmark_version, exercise_id, …)`: the CSV, versioned. Read-only for users.
 - `exercise_scores (session_id, exercise_id, …)`: one row per exercise per finished workout. It holds the score, its parts (estimated 1RM, normalized performance, qualifying sets, multiplier), a profile snapshot (bodyweight on the day, sex, age, which fields used defaults), and the benchmark and formula versions. Users can read their own rows; only the database writes them.
 - Scores are written by a trigger when a workout is finished (the same transaction as `finish_workout`) and deleted with the workout. Warm-ups and unfinished sets are ignored, and unrated exercises get no row.
-- `get_strength_overview(today_local_date, allow_experimental default true)` returns everything the Journal shows in one call:
+- `get_strength_overview(today_local_date, allow_experimental default true)` returns everything the Progress shows in one call:
   - the overall score (1,000 scale), category scores and coverage
   - each exercise's current score (median of its last up-to-three sessions)
   - the overall score as of every training date
@@ -227,3 +227,7 @@ Formula and benchmarks: `/STRENGTH_ENGINE.md` and `/gymstreaks_benchmarks.csv`. 
 - `account_preferences` and `body_measurements` hold the profile and bodyweight history.
 
 Weights are stored in kilograms. A missing weight represents a bodyweight set or an unset routine target. A logged workout stores the local date separately from its timestamps so calendar queries can use the date recorded at the time.
+
+### Strength body groups (December 2026)
+
+Apply pending local migrations with `npx --yes supabase@3.4.0 migration up` from `backend/`. Migration `20261201000100_strength_body_groups.sql` updates primary-group assignments and both strength overview RPCs while preserving workout data and individual exercise scores. Overall strength equally weights Chest, Back, Shoulder & Arms, and Legs. The score and graph require at least one eligible scored exercise in all four groups; historical incomplete scores stay null. The benchmark CSV and generated seed use the same groups. Existing experimental eligibility settings remain in effect.

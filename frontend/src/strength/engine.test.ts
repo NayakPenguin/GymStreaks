@@ -28,7 +28,7 @@ const four = (
     ['barbell-bench-press', 45],
     ['lat-pulldown', 43],
     ['back-squat', 60],
-    ['conventional-deadlift', 75],
+    ['overhead-press', 30],
   ] as const
 ).map(([id, w]) => calculateExerciseScore(id, male72, sets(w), benchmarks)!) as ExerciseScore[];
 const preview = calculateOverallScore(four, benchmarks, { allowExperimental: true });
@@ -38,6 +38,25 @@ near('overall production (none approved)', calculateOverallScore(four, benchmark
 const one = calculateOverallScore([four[0]], benchmarks, { allowExperimental: true });
 near('one category: no overall', one.score, null);
 near('one category: coverage', one.coveragePct, 25);
+
+// Body-group coverage, averaging, deduplication and eligibility.
+const score = (id: string, kg: number) => calculateExerciseScore(id, male72, sets(kg), benchmarks)!;
+const overallOf = (xs: ExerciseScore[]) => calculateOverallScore(xs, benchmarks, { allowExperimental: true });
+near('bench only counts toward Chest', one.categoryScores.chest, 50);
+near('bench does not unlock Shoulder & Arms', one.categoryScores.shoulder_arms, null);
+const oldSplit = overallOf([four[0], four[1], four[2], score('conventional-deadlift', 75)]);
+near('squat plus deadlift still leaves shoulders missing', oldSplit.score, null);
+near('old split covers three body groups', oldSplit.coveragePct, 75);
+near('curl unlocks Shoulder & Arms', overallOf([four[0], four[1], four[2], score('barbell-curl', 20)]).score, 500);
+near('duplicate exercise cannot inflate overall', overallOf([...four, four[0]]).score, 500);
+near('distinct leg scores are averaged', overallOf([...four, { ...score('conventional-deadlift', 75), score: 70 }]).categoryScores.legs, 60);
+near('strict reps do not unlock Chest', overallOf([score('push-up', 0)]).coveragePct, 0);
+const completeHistory = computeOverview(four.map((e, i) => ({
+  id: `coverage-${i}`, date: `2026-02-0${i + 1}`, bodyweightKg: 72,
+  exercises: [{ exerciseId: e.exerciseId, sets: sets([45, 43, 60, 30][i]).map((x) => ({ kg: x.weightKg, reps: x.reps, warmup: false })) }],
+})), male72, '2026-02-05');
+near('history stays locked before fourth group', completeHistory.history[2].score, null);
+near('history unlocks on fourth group', completeHistory.history[3].score, 500);
 
 // History: median of last three sessions, no future data.
 const ov = computeOverview(

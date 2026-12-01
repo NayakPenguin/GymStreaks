@@ -7,7 +7,7 @@ Status: Experimental / internal testing. The CSV contains draft benchmarks, not 
 Implement two reusable, deterministic functions in TypeScript (compatible with React Native / Expo and a future backend):
 
 - `calculateExerciseScore(exerciseId, profile, sets, benchmarks)` — score a workout's performance for a specific exercise, nominally out of 100.
-- `calculateOverallScore(latestScores, benchmarks, options)` — aggregate strength across four movement categories, nominally out of 1,000.
+- `calculateOverallScore(latestScores, benchmarks, options)` — aggregate strength across four body groups, nominally out of 1,000.
 
 Scores above 100 (or 1,000 overall) are possible and may be labelled **Ultra Human**. These are relative performance indices, not percentiles, medical assessments or measurements of isolated muscle force.
 
@@ -27,7 +27,7 @@ Relevant CSV columns:
 | `reference_age`, `reference_reps`, `reference_sets` | Reference protocol (normally age 23, 8 reps, 3 sets for weighted lifts) |
 | `bodyweight_exponent`, `height_exponent` | Normalization metadata (0.67 and 0 for weighted lifts in the current CSV) |
 | `load_convention` | How weight must be logged (total bar, per hand, displayed resistance, etc.) |
-| `movement_candidate` | `push`, `pull`, `knee`, `hip`, or `accessory` |
+| `movement_candidate` | `chest`, `back`, `shoulder_arms`, `legs`, or `accessory` (the legacy column name is retained) |
 | `overall_eligible_now` | Whether a lift is approved for the overall score |
 | `status`, `notes`, `research_reference` | Calibration status, limitations and research context |
 
@@ -99,23 +99,23 @@ This is a small experimental repeatability bonus, not a validated maximal-streng
 
 ## 3. Overall strength score (1,000-point scale)
 
-Use four fixed movement categories, each contributing 250 points at a category score of 100:
+Use four fixed body groups, each contributing 250 points at a category score of 100:
 
 | Category | Examples |
 |---|---|
-| Push | Bench press, overhead press |
-| Pull | Lat pulldown, barbell row |
-| Knee | Back squat, front squat |
-| Hip | Deadlift, Romanian deadlift |
+| Chest | Bench press, chest fly |
+| Back | Lat pulldown, barbell row |
+| Shoulder & Arms | Overhead press, curl, triceps extension |
+| Legs | Squat, deadlift, leg curl, calf raise |
 
-For each eligible exercise ID, keep one current strength score (recommended: median of its last up-to-three valid session scores). For each category, take the arithmetic mean of its distinct eligible exercise scores. The number of workouts or repeated copies of an exercise cannot add points directly. Accessory exercises (curls, lateral raises, etc.) do not contribute to overall strength, but may have individual or muscle-group scores.
+For each eligible exercise ID, keep one current strength score (recommended: median of its last up-to-three valid session scores). For each category, take the arithmetic mean of its distinct eligible exercise scores. The number of workouts or repeated copies of an exercise cannot add points directly. Each exercise belongs to one primary group, including supported weighted isolation exercises. Curls and lateral raises count toward Shoulder & Arms; squat and deadlift both count toward Legs. Core remains accessory and does not contribute to the overall score. Strict-repetition and unrated exercises cannot unlock a group.
 
 ```text
-Overall = 2.5 * (Push + Pull + Knee + Hip)
+Overall = 2.5 * (Chest + Back + ShoulderArms + Legs)
 Coverage = number of measured categories / 4 * 100
 ```
 
-If a category is missing, return `score: null`, show coverage and known contribution separately. Never assume that missing data means weak muscles. A complete score requires all four categories. Scores may exceed 1,000 only if the aggregate exceeds the nominal reference scale. Confirm extreme logs before scoring.
+If a category is missing, return `score: null`, show coverage and known contribution separately. Never assume that missing data means weak muscles. A complete score and graph require all four groups: at least one distinct eligible exercise with a valid scored session in each. One completed weighted working set of 1–10 reps can qualify. Missing groups are named in the unlock message; never plot known contribution as overall history. Plot only complete historical scores using the lime line, soft area fill, dashed grid and date labels, with small point markers. Touch or horizontal drag selects the nearest recorded point, including hidden markers, and shows its score and exact workout date with a crosshair. Use a compact header row with the selected date on the left and “Drag to inspect” on the right. Update the main strength score and its gain since the first score for the selected date; do not show a separate score tooltip on the graph. Keep all history visible without a zoom toolbar or point-count caption. Marker density is capped at 60 without dropping points from the line or selection. Show Chest, Back, Arms and Legs in a single row. Arms is the display label for the combined Shoulder & Arms scoring group; shoulder exercises still contribute. Scores may exceed 1,000 only if the aggregate exceeds the nominal reference scale. Confirm extreme logs before scoring.
 
 Adding exercises with identical scores does not increase a category's score, although adding a stronger or weaker distinct exercise can change its mean. This is a V1 proxy, not a routine-independent physiological measurement. Do not compare preview scores as if validated.
 
@@ -127,7 +127,7 @@ The following functions are pure and dependency-free. CSV parsing and persistenc
 type Sex = 'male' | 'female';
 type Metric = 'kg_8rep_equivalent' | 'system_kg_8rep_equivalent'
   | 'strict_reps' | 'unrated';
-type Group = 'push' | 'pull' | 'knee' | 'hip';
+type Group = 'chest' | 'back' | 'shoulder_arms' | 'legs';
 type Cell = string | number | boolean | null | undefined;
 type BenchmarkRow = Record<string, Cell> & { exercise_id: string };
 type Benchmarks = ReadonlyMap<string, BenchmarkRow>;
@@ -236,7 +236,7 @@ export function calculateOverallScore(
   benchmarks: Benchmarks,
   options: { allowExperimental?: boolean } = {},
 ) {
-  const groups: Record<Group, number[]> = { push: [], pull: [], knee: [], hip: [] };
+  const groups: Record<Group, number[]> = { chest: [], back: [], shoulder_arms: [], legs: [] };
   // Last occurrence wins; callers should pass one current score per ID.
   const unique = new Map(latestScores.map(s => [s.exerciseId, s]));
   let usedExperimental = false;
@@ -254,7 +254,7 @@ export function calculateOverallScore(
     if (s.defaultFields.length) usedDefaults = true;
     groups[group].push(s.score);
   }
-  const keys: Group[] = ['push', 'pull', 'knee', 'hip'];
+  const keys: Group[] = ['chest', 'back', 'shoulder_arms', 'legs'];
   const categoryScores = {} as Record<Group, number | null>;
   for (const g of keys) {
     const a = groups[g];
@@ -292,7 +292,7 @@ const sessions = [
   ['barbell-bench-press', 45],
   ['lat-pulldown', 43],
   ['back-squat', 60],
-  ['conventional-deadlift', 75],
+  ['overhead-press', 30],
 ] as const;
 const currentScores = sessions.map(([id, weight]) =>
   calculateExerciseScore(id, profile, threeSets(weight), benchmarks)
@@ -315,8 +315,8 @@ const production = calculateOverallScore(currentScores, benchmarks);
 | Male, 72 kg; lat pulldown 43 kg × 8 × 3 | 50 |
 | Male, 70 kg; lat pulldown 23 kg × 6 × 3 | 24.0058 |
 | Male, 70 kg; lat pulldown 43 kg × 6 × 3 | 48.1413 |
-| Only one measured core category in preview | No overall score; coverage 25% |
-| Four measured core categories each scoring 50 in preview | 500; coverage 100% |
+| Only one measured body category in preview | No overall score; coverage 25% |
+| Four measured body categories each scoring 50 in preview | 500; coverage 100% |
 | Unknown or unrated exercise | null |
 
 ## 6. Integration and historical charts
@@ -324,7 +324,7 @@ const production = calculateOverallScore(currentScores, benchmarks);
 - Keep the engine in a shared TypeScript module, with no React hooks or UI dependencies. Suggested location today: `frontend/src/strength/`.
 - Recalculate exercise scores when workouts are completed or edited. Save the raw sets, profile snapshot (including defaults), equipment convention, benchmark version and formula version.
 - For overall history, maintain the latest median-smoothed exercise scores as of each workout date; use no future data. Do not penalize rest days. Flag old observations as stale (a suggested initial threshold is 90 days), rather than inventing strength loss.
-- For individual progression charts, use session scores; for overall progression, use the aggregate. Label changes in coverage, bodyweight or benchmark version, because these may change the score independently of lifting performance.
+- For individual progression charts, use session scores; for overall progression, use the aggregate. Show the overall graph only after full coverage; omit incomplete historical points. Bodyweight or benchmark changes may change the score independently of lifting performance.
 - Preserve historical body measurements and benchmark versions. If rebuilding a historical series with a newer model, recompute the entire series consistently and label it.
 - Confirm implausible weights, unit mistakes and unusually large jumps before scoring. This sample does not implement equipment-specific plausibility limits or persistence.
 - Round exercise scores to one decimal and overall scores to the nearest integer for display. Do not round intermediate calculations.

@@ -7,7 +7,7 @@ import { Avatar, FlameMascot } from '../components/Decor';
 import KeyboardAwareScrollView from '../components/KeyboardAwareScrollView';
 import SetStepper from '../components/SetStepper';
 import { formatKg } from '../data';
-import { Gender } from '../journal';
+import { Gender } from '../progress';
 import { ageFromDob, cmToFtIn, formatHeight, formatWeight, ftInToCm, HeightUnit, kgToLb, lbToKg, toIsoDate, WeightUnit } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 

@@ -294,7 +294,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
       <ConfirmDialog
         visible={confirmDelete}
         title={`Delete ${workout.name}?`}
-        body="The workout plan is removed. Workouts you already finished stay in your Journal."
+        body="The workout plan is removed. Workouts you already finished stay in your Progress."
         confirmLabel="Delete"
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {

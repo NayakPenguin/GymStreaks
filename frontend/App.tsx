@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -14,10 +14,12 @@ import { LoadingOverlay, LoadingScreen } from './src/components/Loading';
 import UpdateBanner from './src/components/UpdateBanner';
 import ConfirmDialog from './src/components/ConfirmDialog';
 import HomeScreen from './src/screens/HomeScreen';
+import DemoPeopleScreen from './src/screens/DemoPeopleScreen';
+import { buildDemoPeople, DemoPerson } from './src/demoPeople';
 import WorkoutsTab from './src/screens/WorkoutsTab';
 import EditWorkoutScreen from './src/screens/EditWorkoutScreen';
 import LiveWorkoutScreen from './src/screens/LiveWorkoutScreen';
-import JournalScreen from './src/screens/JournalScreen';
+import ProgressScreen from './src/screens/ProgressScreen';
 import ShareSummaryScreen from './src/screens/ShareSummaryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import AuthScreen from './src/screens/AuthScreen';
@@ -36,7 +38,7 @@ import {
   uid,
   Workout,
 } from './src/data';
-import { isoDate, parseDate, Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/journal';
+import { isoDate, parseDate, Profile, seedProfile, seedSessions, Session, sessionFromLive } from './src/progress';
 import { supabase } from './src/lib/supabase';
 import * as api from './src/lib/api';
 import { isSavable, registerCatalog, toBackendId } from './src/lib/catalog';
@@ -45,7 +47,7 @@ import { computeOverview, sexOf, StrengthOverview } from './src/strength';
 import { personalizeWorkouts, setSuggestionContext } from './src/strength/suggest';
 import { ageFromDob } from './src/lib/units';
 import { useBackHandler } from './src/lib/useBackHandler';
-import { makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
+import { font, makeStyles, ThemeMode, ThemeProvider, useTheme } from './src/theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
 const longDate = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
@@ -119,6 +121,8 @@ function Root() {
   const [boot, setBoot] = useState<BootData | null>(null);
   const [accountError, setAccountError] = useState('');
   const [demo, setDemo] = useState(!supabase);
+  const demoPeople = useMemo(() => __DEV__ ? buildDemoPeople() : [], []);
+  const [demoPerson, setDemoPerson] = useState<DemoPerson | null>(null);
   const [demoProfile, setDemoProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
   const [onboardError, setOnboardError] = useState('');
@@ -262,6 +266,11 @@ function Root() {
         )}
       </>
     );
+  // Development preview only. Release builds keep the existing demo and account onboarding.
+  if (__DEV__) {
+    if (!demoPerson) return <DemoPeopleScreen people={demoPeople} onSelect={setDemoPerson} />;
+    return <Main key={`demo-${demoPerson.id}`} account={null} initialProfile={demoPerson.profile} demoPerson={demoPerson} onSwitchDemo={() => setDemoPerson(null)} onSignOut={() => setDemoPerson(null)} />;
+  }
   if (!demoProfile) return <OnboardingScreen onDone={(a) => setDemoProfile(profileFromAnswers(a, seedProfile))} />;
   return (
     <Main
@@ -280,6 +289,8 @@ type MainProps = {
   account: AuthSession | null;
   initialProfile: Profile & { restSeconds?: number };
   data?: BootData | null; // signed-in accounts: everything loaded by Root
+  demoPerson?: DemoPerson;
+  onSwitchDemo?: () => void;
   onSignOut: () => void | Promise<void>;
 };
 
@@ -287,21 +298,21 @@ type MainProps = {
 type LiveState = { routineId: string; sessionId: string | null; startedAt: number; initial?: LiveExercise[] };
 
 // The app itself. With an account, data comes from Supabase; in the demo it's sample data in memory.
-function Main({ account, initialProfile, data, onSignOut }: MainProps) {
+function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignOut }: MainProps) {
   const { scheme } = useTheme();
   const styles = useStyles();
   const barStyle = scheme === 'dark' ? 'light' : 'dark';
   const online = !!account;
   const toast = useToast();
 
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>(demoPerson ? 'progress' : 'home');
   const [workouts, setWorkouts] = useState<Workout[]>(() =>
     online
       ? (data?.workouts ?? [])
       : personalizeWorkouts(seedWorkouts, { sex: sexOf(initialProfile.gender), bodyweightKg: initialProfile.weight, experience: initialProfile.experience }),
   );
-  const [sessions, setSessions] = useState<Session[]>(online ? (data?.sessions ?? []) : seedSessions); // journal, newest first
-  const [history, setHistory] = useState<History>(() => (online ? buildHistory(data?.sessions ?? []) : seedHistory));
+  const [sessions, setSessions] = useState<Session[]>(online ? (data?.sessions ?? []) : (demoPerson?.sessions ?? seedSessions)); // progress, newest first
+  const [history, setHistory] = useState<History>(() => (online ? buildHistory(data?.sessions ?? []) : demoPerson ? buildHistory(demoPerson.sessions) : seedHistory));
   const [calendar, setCalendar] = useState<api.CalendarDay[]>(data?.calendar ?? []);
   const [stats, setStats] = useState<api.ProfileStats | null>(data?.stats ?? null);
   const [onlineStrength, setOnlineStrength] = useState<StrengthOverview | null>(data?.strength ?? null);
@@ -492,18 +503,23 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
   // ---------- Stats ----------
   const calByDate = useMemo(() => new Map(calendar.map((d) => [d.local_date, d])), [calendar]);
   const todayStatus: DayStatus = online ? api.dayStatusOf(calByDate.get(today)) : demoToday;
+  const demoDates = new Set(sessions.map((s) => s.date));
+  const demoStart = sessions.length ? sessions[sessions.length - 1].date : today;
+  const demoElapsed = Math.round((parseDate(today).getTime() - parseDate(demoStart).getTime()) / 86400000);
   const weekStatus: DayStatus[] = online
     ? weekIsos.map((iso, i) => (i > week.todayIndex ? 'none' : api.dayStatusOf(calByDate.get(iso))))
-    : seedWeek.map((s, i) => (i < week.todayIndex ? s : i === week.todayIndex ? demoToday : 'none'));
-  const workoutDays = online ? (stats?.training_days ?? 0) : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0);
-  const restDays = online ? (stats?.rest_days ?? 0) : baseStats.restDays + (demoToday === 'rest' ? 1 : 0);
-  const skipped = online ? calendar.filter((d) => d.day_status === 'skipped').length : baseStats.skipped;
+    : demoPerson
+      ? weekIsos.map((iso, i) => i > week.todayIndex || iso < demoStart ? 'none' : i === week.todayIndex ? demoToday : demoDates.has(iso) ? 'workout' : 'rest')
+      : seedWeek.map((s, i) => (i < week.todayIndex ? s : i === week.todayIndex ? demoToday : 'none'));
+  const workoutDays = online ? (stats?.training_days ?? 0) : (demoPerson ? demoDates.size : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0));
+  const restDays = online ? (stats?.rest_days ?? 0) : (demoPerson ? Math.max(0, demoElapsed - [...demoDates].filter((date) => date < today).length) : baseStats.restDays) + (demoToday === 'rest' ? 1 : 0);
+  const skipped = online ? calendar.filter((d) => d.day_status === 'skipped').length : demoPerson ? 0 : baseStats.skipped;
   // First week: days before the account was created don't count (shown as not applicable on Home).
-  const startIso = online ? isoDate(new Date(account!.user.created_at)) : null;
+  const startIso = online ? isoDate(new Date(account!.user.created_at)) : demoPerson ? demoStart : null;
   const beforeStart = weekIsos.map((iso) => !!startIso && iso < startIso);
   const since = online
     ? longDate(stats?.first_local_date ? parseDate(stats.first_local_date) : new Date(account!.user.created_at))
-    : baseStats.since;
+    : demoPerson ? longDate(parseDate(demoStart)) : baseStats.since;
 
   const editing = workouts.find((w) => w.id === editingId) ?? null;
   const liveWorkout = live ? (workouts.find((w) => w.id === live.routineId) ?? null) : null;
@@ -720,7 +736,7 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
               : `Only one workout counts per day. Undo today’s ${todayName} first — its sets will be removed.`
             : isRest
               ? 'This removes today’s rest day.'
-              : `This removes today’s ${todayName} and its sets from your days trained and Journal.`
+              : `This removes today’s ${todayName} and its sets from your days trained and Progress.`
         }
         confirmLabel={isRest ? 'Undo rest day' : 'Undo workout'}
         onCancel={close}
@@ -808,6 +824,14 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
     <View style={styles.root}>
       <StatusBar style={barStyle} />
       <SafeAreaView edges={['top']} style={styles.safe}>
+        {__DEV__ && !online && demoPerson && (
+          <View style={styles.demoBar}>
+            <Text style={styles.demoLabel}>LOCAL DEMO · {demoPerson.name}</Text>
+            <Pressable onPress={onSwitchDemo} accessibilityRole="button" accessibilityLabel="Switch demo person" hitSlop={8}>
+              <Text style={styles.demoSwitch}>Switch person</Text>
+            </Pressable>
+          </View>
+        )}
         <View style={styles.body}>
           {tab === 'home' && (
             <HomeScreen
@@ -844,7 +868,7 @@ function Main({ account, initialProfile, data, onSignOut }: MainProps) {
               loading={!!busy}
             />
           )}
-          {tab === 'journal' && <JournalScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} />}
+          {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} />}
           {tab === 'profile' && (
             <ProfileScreen
               profile={profile}
@@ -883,5 +907,8 @@ const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
   safe: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
+  demoBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  demoLabel: { fontFamily: font.bold, fontSize: 11, color: colors.text2 },
+  demoSwitch: { fontFamily: font.bold, fontSize: 12, color: colors.text },
   hidden: { display: 'none' },
 }));

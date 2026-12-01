@@ -18,8 +18,8 @@ export type StrengthOverview = {
 };
 
 export const STALE_DAYS = 90;
-export const GROUPS: Group[] = ['push', 'pull', 'knee', 'hip'];
-export const GROUP_LABELS: Record<Group, string> = { push: 'Push', pull: 'Pull', knee: 'Knee', hip: 'Hip' };
+export const GROUPS: Group[] = ['chest', 'back', 'shoulder_arms', 'legs'];
+export const GROUP_LABELS: Record<Group, string> = { chest: 'Chest', back: 'Back', shoulder_arms: 'Arms', legs: 'Legs' };
 
 export const sexOf = (gender: string | undefined): Sex | undefined => (gender === 'Male' ? 'male' : gender === 'Female' ? 'female' : undefined);
 

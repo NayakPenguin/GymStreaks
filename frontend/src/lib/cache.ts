@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Bootstrap } from './api';
 
-const VERSION = 1;
+const VERSION = 2; // Strength overview now uses body groups.
 const key = (userId: string) => `gymstreaks.snapshot.v${VERSION}.${userId}`;
 
 export type Snapshot = Omit<Bootstrap, 'draft'> & { savedAt: number };

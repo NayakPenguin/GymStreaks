@@ -9,7 +9,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import NameSheet from '../components/NameSheet';
 import OptionSheet from '../components/OptionSheet';
 import { getExercise } from '../data';
-import { Profile, Session, Visibility } from '../journal';
+import { Profile, Session, Visibility } from '../progress';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, ThemeMode, useTheme } from '../theme';
 

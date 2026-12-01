@@ -1,4 +1,4 @@
-// Journal data: past workout sessions, body profile, and the numbers built from them
+// Progress data: past workout sessions, body profile, and the numbers built from them
 // (strength score, per-exercise history, progress). Sample data until the backend exists.
 import { getExercise, LiveExercise, SessionSummary, SetType, Workout, seedWorkouts } from './data';
 
@@ -131,7 +131,7 @@ function buildSeedSessions(): Session[] {
 
 export const seedSessions: Session[] = buildSeedSessions();
 
-// A finished live workout becomes a journal session (completed sets only).
+// A finished live workout becomes a progress session (completed sets only).
 export function sessionFromLive(workout: Workout, logged: LiveExercise[], summary: SessionSummary, profile: Profile): Session {
   return {
     id: `s-${Date.now().toString(36)}`,
@@ -210,47 +210,9 @@ export function exerciseHistory(sessions: Session[], exId: string) {
     .reverse();
 }
 
-// Exercises that appear in the journal, most recently trained first.
-export function journalExercises(sessions: Session[]) {
+// Exercises that appear in the progress, most recently trained first.
+export function progressExercises(sessions: Session[]) {
   const seen: string[] = [];
   for (const s of sessions) for (const e of s.exercises) if (!seen.includes(e.exId) && topSet(e)) seen.push(e.exId);
   return seen;
-}
-
-// Strength Score (0–100): your estimated 1-rep max on four key lifts, relative to bodyweight, compared with
-// strong-lifter levels (bench 1.75×, squat 2.25×, deadlift 2.75×, overhead press 1.1× bodyweight).
-export const SCORE_LIFTS: Record<string, number> = { bench: 1.75, squat: 2.25, deadlift: 2.75, ohp: 1.1 };
-
-function scoreAt(sessions: Session[], uptoIso: string, bodyweight: number) {
-  const ratios: number[] = [];
-  for (const [exId, standard] of Object.entries(SCORE_LIFTS)) {
-    let best = 0;
-    for (const s of sessions) {
-      if (s.date > uptoIso) continue;
-      const e = s.exercises.find((x) => x.exId === exId);
-      const top = e && topSet(e);
-      if (top) best = Math.max(best, e1rm(top.kg, top.reps));
-    }
-    if (best > 0) ratios.push(Math.min(1, best / bodyweight / standard));
-  }
-  if (!ratios.length) return null;
-  return Math.round((ratios.reduce((a, b) => a + b, 0) / ratios.length) * 100);
-}
-
-// Score over time: one point every two weeks plus the latest session.
-export function strengthSeries(sessions: Session[], bodyweight: number) {
-  if (!sessions.length) return [];
-  const dates = sessions.map((s) => s.date).sort();
-  const first = parseDate(dates[0]);
-  const last = dates[dates.length - 1];
-  const points: { label: string; value: number; date: string }[] = [];
-  for (let d = new Date(first); isoDate(d) < last; d.setDate(d.getDate() + 14)) {
-    const iso = isoDate(d);
-    const bw = sessions.find((s) => s.date <= iso)?.bodyweight ?? bodyweight;
-    const v = scoreAt(sessions, iso, bw);
-    if (v !== null) points.push({ label: shortLabel(iso), value: v, date: iso });
-  }
-  const v = scoreAt(sessions, last, bodyweight);
-  if (v !== null) points.push({ label: shortLabel(last), value: v, date: last });
-  return points;
 }

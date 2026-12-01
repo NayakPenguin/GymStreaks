@@ -1,0 +1,42 @@
+/// <reference types="node" />
+// Run by compiling this file to a temporary CommonJS directory with TypeScript, then Node.
+import { strict as assert } from 'node:assert';
+import { buildDemoPeople } from './demoPeople';
+import { isoDate } from './progress';
+import { toBackendId } from './lib/catalog';
+import { computeOverview } from './strength';
+
+const today = new Date(2026, 11, 1);
+const people = buildDemoPeople(today);
+assert.deepEqual(people, buildDemoPeople(today), 'fixtures are deterministic');
+assert.equal(people.length, 4);
+const results = people.map((person) => {
+  assert.ok(person.sessions.every((session, i, all) => session.date < isoDate(today) && (!i || session.date <= all[i - 1].date)), 'history is past-only and newest first');
+  assert.ok(person.sessions.every((session) => session.bodyweight === person.profile.weight && session.height === person.profile.height));
+  const overview = computeOverview(person.sessions.map((session) => ({
+    id: session.id, date: session.date, bodyweightKg: session.bodyweight,
+    exercises: session.exercises.map((exercise) => ({ exerciseId: toBackendId(exercise.exId), sets: exercise.sets.map((set) => ({ kg: set.kg, reps: set.reps, warmup: set.type === 'warmup' })) })),
+  })), { sex: 'male', age: person.profile.age, heightCm: person.profile.height }, isoDate(today));
+  console.log(`${person.name}: ${person.sessions.length} workouts; coverage ${overview.overall.coveragePct}%; score ${overview.overall.score}`);
+  return overview;
+});
+assert.equal(people[0].sessions.length, 2);
+assert.deepEqual(people[0].sessions.flatMap((session) => session.exercises.map((exercise) => exercise.exId)).sort(), ['bench', 'lat-pulldown']);
+assert.equal(results[0].overall.coveragePct, 50);
+assert.equal(results[0].overall.score, null);
+assert.equal(results[0].overall.categoryScores.shoulder_arms, null);
+assert.equal(results[0].overall.categoryScores.legs, null);
+for (const i of [1, 2, 3]) {
+  assert.equal(results[i].overall.coveragePct, 100);
+  assert.ok(results[i].overall.score !== null);
+}
+assert.equal(people[1].sessions.at(-1)?.date, '2026-09-01');
+assert.equal(people[2].sessions.at(-1)?.date, '2025-12-01');
+assert.equal(people[3].sessions.at(-1)?.date, '2025-12-01');
+const c = results[2].history.filter((point) => point.score !== null).map((point) => point.score!);
+assert.ok(c.every((score, i) => !i || score >= c[i - 1]), 'Person C steadily gains');
+const d = results[3].history.filter((point) => point.score !== null).map((point) => point.score!);
+assert.ok(Math.max(...d) - Math.min(...d.slice(Math.floor(d.length / 2))) > 100, 'Person D has a visible setback');
+assert.ok(d.at(-1)! - Math.min(...d.slice(Math.floor(d.length / 2))) > 80, 'Person D recovers after the setback');
+assert.notDeepEqual(c, d);
+console.log('Demo person coverage, date ranges, isolation and trend checks passed.');

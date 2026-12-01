@@ -26,7 +26,7 @@ Without these values the app runs as a demo with sample data.
 | Finish workout (one per day) | `save_workout_draft(…, complete => true)` |
 | Undo today (workout or rest day) | `delete_workout`, `rest_days` |
 | Home and Profile numbers | `get_profile_stats` (all time), `get_workout_calendar` (this week, skipped days) |
-| Journal and history | `workout_sessions` with nested exercises and sets (set types included); bodyweight per day from `body_measurements` |
+| Progress and history | `workout_sessions` with nested exercises and sets (set types included); bodyweight per day from `body_measurements` |
 | Delete account | `delete_account` |
 
 ## Done in this round
@@ -90,7 +90,7 @@ Tested locally with two accounts:
 - **Instant start from a cached copy.** The last loaded data is kept on the phone per account (AsyncStorage, ~60 KB) and shown immediately, while fresh data loads in the background. It's cleared on logout and account deletion.
   - *Trade-off:* for about a second after opening, Home can show yesterday's numbers.
   - *Trade-off:* if the network fails, the app stays on the cached copy (saving still needs the network).
-- **History is capped at the latest 200 workouts in one request.** That's fine for about a year of training; after that the Journal should page (load older workouts on scroll).
+- **History is capped at the latest 200 workouts in one request.** That's fine for about a year of training; after that the Progress should page (load older workouts on scroll).
 - **The calendar covers 365 days** and the all-time totals come from `get_profile_stats`. Both are computed on each request; fine at current sizes, and cheap to cache later.
 - **Strength overview** recalculates the history on each request (one pass per training date). At several thousand workouts per user, a `strength_snapshots` table updated when a workout is finished would be faster.
 - **Ideas not done yet:**

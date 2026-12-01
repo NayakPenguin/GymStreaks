@@ -3,7 +3,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKg } from '../data';
 import { cmToFtIn, ftInToCm, HeightUnit, kgToLb, lbToKg, WeightUnit } from '../lib/units';
-import { Gender, Profile } from '../journal';
+import { Gender, Profile } from '../progress';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import SetStepper from './SetStepper';
 
@@ -42,7 +42,7 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
           <View style={styles.grabber} />
           <Text style={kicker}>BODY MEASUREMENTS</Text>
           <Text style={styles.title}>Edit your details</Text>
-          <Text style={styles.sub}>Used for your Strength Score and journal entries.</Text>
+          <Text style={styles.sub}>Used for your Strength Score and progress entries.</Text>
 
           <Row label="Weight" unit={<Units options={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />}>
             {weightUnit === 'kg' ? (

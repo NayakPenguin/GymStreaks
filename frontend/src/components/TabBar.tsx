@@ -4,12 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { DumbbellMark } from './Decor';
 
-export type Tab = 'home' | 'workouts' | 'journal' | 'profile';
+export type Tab = 'home' | 'workouts' | 'progress' | 'profile';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'home', label: 'Home' },
   { key: 'workouts', label: 'Workouts' },
-  { key: 'journal', label: 'Journal' },
+  { key: 'progress', label: 'Progress' },
   { key: 'profile', label: 'Profile' },
 ];
 
@@ -17,7 +17,7 @@ function TabIcon({ tab, on }: { tab: Tab; on: boolean }) {
   const { colors } = useTheme();
   const color = on ? colors.ink : colors.text; // dark on the lime pill in both modes
   if (tab === 'workouts') return <DumbbellMark size={22} color={color} />;
-  const name = tab === 'home' ? 'home' : tab === 'journal' ? 'book-open' : 'user';
+  const name = tab === 'home' ? 'home' : tab === 'progress' ? 'trending-up' : 'user';
   return <Feather name={name} size={19} color={color} />;
 }
 

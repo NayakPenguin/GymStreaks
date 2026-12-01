@@ -5,7 +5,7 @@
 
 export type Sex = 'male' | 'female';
 export type Metric = 'kg_8rep_equivalent' | 'system_kg_8rep_equivalent' | 'strict_reps' | 'unrated';
-export type Group = 'push' | 'pull' | 'knee' | 'hip';
+export type Group = 'chest' | 'back' | 'shoulder_arms' | 'legs';
 type Cell = string | number | boolean | null | undefined;
 export type BenchmarkRow = Record<string, Cell> & { exercise_id: string };
 export type Benchmarks = ReadonlyMap<string, BenchmarkRow>;
@@ -135,7 +135,7 @@ export function calculateOverallScore(
   benchmarks: Benchmarks,
   options: { allowExperimental?: boolean } = {},
 ): OverallScore {
-  const groups: Record<Group, number[]> = { push: [], pull: [], knee: [], hip: [] };
+  const groups: Record<Group, number[]> = { chest: [], back: [], shoulder_arms: [], legs: [] };
   const unique = new Map(latestScores.map((s) => [s.exerciseId, s]));
   let usedExperimental = false;
   let usedDefaults = false;
@@ -152,7 +152,7 @@ export function calculateOverallScore(
     if (s.defaultFields.length) usedDefaults = true;
     groups[group].push(s.score);
   }
-  const keys: Group[] = ['push', 'pull', 'knee', 'hip'];
+  const keys: Group[] = ['chest', 'back', 'shoulder_arms', 'legs'];
   const categoryScores = {} as Record<Group, number | null>;
   for (const g of keys) {
     const a = groups[g];

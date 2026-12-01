@@ -24,9 +24,9 @@ We are building a simple, beautiful and genuinely useful fitness app through ope
 - Log sets, repetitions and weights.
 - View previous exercise performance while logging.
 - Record rest days.
-### 📖 Journal
+### 📈 Progress
  
-- Overall strength score out of 100.
+- Overall strength score on a nominal 1,000-point scale across Chest, Back, Shoulder & Arms, and Legs.
 - All-time strength progression chart.
 - A continuously scrollable, date-wise workout diary.
 - Historical bodyweight and height records.
@@ -49,7 +49,7 @@ Version 1 focuses on making workout logging and progress tracking as simple as p
  
 Future versions may introduce:
  
-- Physique photo journaling.
+- Physique photo progress tracking.
 - Fitness memories and progress galleries.
 - Advanced strength analytics.
 - Achievement milestones.
@@ -85,6 +85,21 @@ npx expo start
 Scan the QR code using Expo Go or press `w` to launch the web version.
 
 To connect to Supabase, copy `frontend/.env.example` to `frontend/.env.local` and fill in the project URL and publishable key. Without it, the app runs as a demo with sample data. [BACKEND_NEEDS.md](BACKEND_NEEDS.md) lists which backend endpoints the app uses and what it still needs.
+
+### Local demo people
+
+In development mode, the offline demo opens a Person A–D picker instead of onboarding. Choose a person to open Progress; use **Switch person** to return to the picker. Switching resets in-memory edits.
+
+| Person | Sample history | Expected graph |
+|---|---|---|
+| A | One chest day and one back day | Locked until Arms and Legs are recorded |
+| B | Three months, all four groups | Steady growth |
+| C | One year, all four groups | Steady growth over a longer period |
+| D | One year, all four groups | Climb, plateau, setback and recovery |
+
+On Progress, touch or drag across the strength graph to update the main strength score for the selected date. A compact row shows the selected date on the left and “Drag to inspect” on the right. Hidden markers remain selectable; all history stays visible.
+
+Fixtures are generated relative to the local date by `frontend/src/demoPeople.ts`. Home counts, live-workout history and Progress use the selected person's sessions. Untrained past days are treated as rest days in these fixtures. The picker is gated by `__DEV__`; release builds and signed-in account onboarding keep their existing flow. No fixture data is sent to Supabase.
 
 ### Run the backend
 
