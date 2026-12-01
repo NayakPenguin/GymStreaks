@@ -32,7 +32,6 @@ import {
   History,
   LiveExercise,
   seedHistory,
-  seedWeek,
   seedWorkouts,
   SessionSummary,
   uid,
@@ -334,10 +333,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
 
   const week = useMemo(() => currentWeek(), []);
   const today = useMemo(() => isoDate(new Date()), []);
-  const weekIsos = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: 7 }, (_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - week.todayIndex + i)));
-  }, [week.todayIndex]);
+
 
   const showError = useCallback((e: unknown) => toast.show(errorText(e), { icon: 'alert-circle' }), [toast]);
 
@@ -364,6 +360,15 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     const [cal, st] = await Promise.all([api.fetchCalendar(isoDate(start), today, today), api.fetchStats(today)]);
     setCalendar(cal);
     setStats(st);
+  }, [today]);
+
+  const loadCalendarRange = useCallback(async (start: string, end: string) => {
+    const days = await api.fetchCalendar(start, end, today);
+    setCalendar((previous) => {
+      const merged = new Map(previous.map((day) => [day.local_date, day]));
+      days.forEach((day) => merged.set(day.local_date, day));
+      return [...merged.values()];
+    });
   }, [today]);
 
   const refreshHistory = useCallback(async () => {
@@ -507,16 +512,10 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const demoDates = new Set(sessions.map((s) => s.date));
   const demoStart = sessions.length ? sessions[sessions.length - 1].date : today;
   const demoElapsed = Math.round((parseDate(today).getTime() - parseDate(demoStart).getTime()) / 86400000);
-  const weekStatus: DayStatus[] = online
-    ? weekIsos.map((iso, i) => (i > week.todayIndex ? 'none' : api.dayStatusOf(calByDate.get(iso))))
-    : demoPerson
-      ? weekIsos.map((iso, i) => i > week.todayIndex || iso < demoStart ? 'none' : i === week.todayIndex ? demoToday : demoDates.has(iso) ? 'workout' : 'rest')
-      : seedWeek.map((s, i) => (i < week.todayIndex ? s : i === week.todayIndex ? demoToday : 'none'));
   const workoutDays = online ? (stats?.training_days ?? 0) : (demoPerson ? demoDates.size : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0));
   const restDays = online ? (stats?.rest_days ?? 0) : (demoPerson ? Math.max(0, demoElapsed - [...demoDates].filter((date) => date < today).length) : baseStats.restDays) + (demoToday === 'rest' ? 1 : 0);
   // First week: days before the account was created don't count (shown as not applicable on Home).
   const startIso = online ? isoDate(new Date(account!.user.created_at)) : demoPerson ? demoStart : null;
-  const beforeStart = weekIsos.map((iso) => !!startIso && iso < startIso);
   const since = online
     ? longDate(stats?.first_local_date ? parseDate(stats.first_local_date) : new Date(account!.user.created_at))
     : demoPerson ? longDate(parseDate(demoStart)) : baseStats.since;
@@ -784,6 +783,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         {/* Kept mounted (just hidden) while editing, so the duration, set timer and rest keep running. */}
         <View style={[styles.body, liveEditing && styles.hidden]}>
           <LiveWorkoutScreen
+            sessions={sessions}
+            strength={strength}
             workout={liveWorkout}
             history={history}
             startedAt={live.startedAt}
@@ -854,15 +855,15 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         <View style={styles.body}>
           {tab === 'home' && (
             <HomeScreen
+              profile={profile}
+              onProfileChange={changeProfile}
               workoutDays={workoutDays}
               restDays={restDays}
               since={since}
-              weeklyGoal={profile.weeklyGoal ?? 4}
-              week={weekStatus}
-              beforeStart={beforeStart}
-              weekDates={week.dates}
-              weekLabel={week.label}
-              todayIndex={week.todayIndex}
+              today={today}
+              firstDate={startIso}
+              statusForDate={(date) => online ? api.dayStatusOf(calByDate.get(date)) : date === today ? demoToday : demoDates.has(date) ? 'workout' : demoPerson && date >= demoStart && date < today ? 'rest' : 'none'}
+              loadCalendarRange={online ? loadCalendarRange : undefined}
               todayLabel={week.todayLabel}
               todayStatus={todayStatus}
               plannedWorkout={planned}
@@ -878,6 +879,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
           )}
           {tab === 'workouts' && (
             <WorkoutsTab
+              sessions={sessions}
+              onStart={(workout) => startWorkout(workout.id)}
               workouts={workouts}
               todayId={todayPlanId}
               onOpen={(w) => setEditingId(w.id)}

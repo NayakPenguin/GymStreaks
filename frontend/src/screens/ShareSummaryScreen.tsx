@@ -6,6 +6,7 @@ import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as MediaLibrary from 'expo-media-library/legacy';
+import { LogoMark } from '../components/Decor';
 import { SessionSummary } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
@@ -90,7 +91,7 @@ export default function ShareSummaryScreen({ summary, onDone }: Props) {
 
           <View style={styles.cardHead}>
             <View style={styles.logo}>
-              <MaterialCommunityIcons name="fire" size={24} color={RED} />
+              <LogoMark size={24} color="#D6FF00" />
               <Text style={styles.logoText}>GymStreaks</Text>
             </View>
             <View style={styles.dateChip}>

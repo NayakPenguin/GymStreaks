@@ -216,10 +216,7 @@ function ProgressHome(props: {
               <View style={styles.dayHead}>
                 <Text style={styles.dayTitle}>{dayLabel(s.date)}</Text>
                 <View style={styles.dayBody}>
-                  <Feather name="briefcase" size={11} color={colors.text3} />
-                  <Text style={styles.dayBodyText}>{formatKg(s.bodyweight)} kg</Text>
-                  <Feather name="maximize-2" size={11} color={colors.text3} />
-                  <Text style={styles.dayBodyText}>{s.height} cm</Text>
+                  <Text style={styles.dayBodyText}>{formatKg(s.bodyweight)} kg · {s.height} cm</Text>
                 </View>
               </View>
               <View style={styles.dayMeta}>
@@ -303,7 +300,7 @@ function ProgressHome(props: {
   );
 }
 
-function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; sessions: Session[]; strength: StrengthOverview | null; onBack: () => void }) {
+export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = 'Back to progress' }: { exId: string; sessions: Session[]; strength: StrengthOverview | null; onBack: () => void; backLabel?: string }) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -330,7 +327,7 @@ function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; se
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.titleRow}>
-        <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel="Back to progress">
+        <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel={backLabel}>
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -345,9 +342,9 @@ function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; se
           <Text style={styles.detailName} numberOfLines={2}>
             {info.name}
           </Text>
-          <Pressable onPress={() => setInfoOpen(true)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-            <Feather name="info" size={13} color={colors.ink} />
-            <Text style={styles.howToText}>How to do it</Text>
+          <Pressable onPress={() => setInfoOpen(true)} style={styles.howTo} hitSlop={6} accessibilityLabel={`Learn about ${info.name}`}>
+            <Feather name="eye" size={13} color={colors.ink} />
+            <Text style={styles.howToText}>Learn</Text>
           </Pressable>
         </View>
       </View>
@@ -383,6 +380,7 @@ function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; se
       )}
 
       <Text style={styles.section}>Workout History</Text>
+      {!hist.length && <Text style={styles.chartNote}>No completed working sets yet. Your exercise history will appear here after you finish a workout.</Text>}
       <View style={{ gap: 8 }}>
         {[...hist].reverse().map((h) => (
           <View key={h.date} style={[card, styles.histRow]}>
@@ -399,7 +397,7 @@ function ExerciseDetail({ exId, sessions, strength, onBack }: { exId: string; se
           </View>
         ))}
       </View>
-      <Text style={styles.footnote}>Est. 1RM uses the Epley formula: weight × (1 + reps ÷ 30), from your heaviest set (e.g. {formatKg(last?.kg ?? 0)} kg × {last?.reps ?? 0} ≈ {Math.round(e1rm(last?.kg ?? 0, last?.reps ?? 0))} kg).</Text>
+      {hist.length > 0 && <Text style={styles.footnote}>Est. 1RM uses the Epley formula: weight × (1 + reps ÷ 30), from your heaviest set (e.g. {formatKg(last?.kg ?? 0)} kg × {last?.reps ?? 0} ≈ {Math.round(e1rm(last?.kg ?? 0, last?.reps ?? 0))} kg).</Text>}
       {infoOpen && <ExerciseInfoSheet exId={exId} onClose={() => setInfoOpen(false)} />}
     </ScrollView>
   );

@@ -84,14 +84,14 @@ export default function NotesSheet({
   );
 }
 
-// "Notes" pill shown next to "How to do it" on exercise cards.
+// "Notes" pill shown next to "Learn" on exercise cards.
 export function NotesPill({ hasNotes, onPress, label }: { hasNotes: boolean; onPress: () => void; label: string }) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
     <Pressable onPress={onPress} style={[styles.pill, hasNotes && styles.pillOn]} hitSlop={6} accessibilityLabel={`Notes for ${label}`}>
       <Feather name={hasNotes ? 'file-text' : 'edit-3'} size={12} color={colors.text} />
-      <Text style={styles.pillText}>{hasNotes ? 'Notes' : 'Add note'}</Text>
+      <Text style={styles.pillText}>Notes</Text>
     </Pressable>
   );
 }

@@ -1,19 +1,22 @@
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, DumbbellMark } from '../components/Decor';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import WorkoutCard from '../components/WorkoutCard';
 import WorkoutImport from '../components/WorkoutImport';
 import OptionSheet from '../components/OptionSheet';
 import { WorkoutFile } from '../exports/workoutFormat';
 import { exportWorkouts } from '../exports/exportActions';
+import { Session } from '../progress';
 import { Workout } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = {
   workouts: Workout[];
   todayId: string | null;
+  sessions: Session[];
+  onStart: (w: Workout) => void;
   onOpen: (w: Workout) => void;
   onNew: () => void;
   onDelete: (w: Workout) => void;
@@ -23,13 +26,20 @@ type Props = {
 };
 
 // The Workouts section: every saved workout. Tap one to edit it or start it.
-export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onDelete, onCreateStarters, loading, onImport }: Props) {
+export default function WorkoutsTab({ workouts, todayId, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [confirm, setConfirm] = useState<Workout | null>(null);
   const [transfer, setTransfer] = useState<'export' | 'import' | null>(null);
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState('');
+  const lastDone = useMemo(() => {
+    const dates = new Map<string, string>();
+    for (const session of sessions) {
+      if (!dates.has(session.workoutId) || session.date > dates.get(session.workoutId)!) dates.set(session.workoutId, session.date);
+    }
+    return dates;
+  }, [sessions]);
   const today = workouts.find((w) => w.id === todayId);
   const others = workouts.filter((w) => w.id !== todayId);
   return (
@@ -43,7 +53,7 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onDelete
           <Pressable onPress={onNew} style={styles.plus} accessibilityRole="button" accessibilityLabel="New workout" disabled={loading}><Feather name="plus" size={22} color={colors.ink} /></Pressable>
         </View>
       </View>
-      <Text style={styles.sub}>Open a workout to edit it, then start it when you’re at the gym.</Text>
+      <Text style={styles.sub}>Choose a plan to start training, or edit it to make it yours.</Text>
 
       {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
       <OptionSheet visible={transfer === 'export'} kicker="YOUR PLANS" title="Export workouts" selected="json" options={[
@@ -86,7 +96,7 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onDelete
             <MaterialCommunityIcons name="fire" size={15} color={colors.limeDark} />
             <Text style={styles.sectionTitle}>Planned for today</Text>
           </View>
-          <WorkoutCard workout={today} isToday onPress={() => onOpen(today)} onDelete={() => setConfirm(today)} />
+          <WorkoutCard workout={today} isToday onStart={() => onStart(today)} lastDone={lastDone.get(today.id)} disabled={loading} onPress={() => onOpen(today)} onDelete={() => setConfirm(today)} />
         </View>
       )}
 
@@ -94,7 +104,7 @@ export default function WorkoutsTab({ workouts, todayId, onOpen, onNew, onDelete
         <View style={styles.section}>
           {today && <Text style={styles.sectionTitle}>All workouts</Text>}
           {others.map((w) => (
-            <WorkoutCard key={w.id} workout={w} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} />
+            <WorkoutCard key={w.id} workout={w} onStart={() => onStart(w)} lastDone={lastDone.get(w.id)} disabled={loading} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} />
           ))}
           <Pressable onPress={onNew} style={styles.newRow}>
             <Feather name="plus" size={16} color={colors.text} />

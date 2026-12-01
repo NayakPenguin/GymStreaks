@@ -42,16 +42,6 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
     setTimeout(() => setToast(''), 2400);
   };
 
-  const shareProfile = async () => {
-    try {
-      await Share.share({
-        message: `${profile.name} on GymStreaks — ${workoutDays} days trained since ${since}. ${profile.tagline}. 🔥`,
-      });
-    } catch {
-      flash('Sharing isn’t available here — try it in the phone app.');
-    }
-  };
-
   // Full history as CSV, sent through the share sheet (save to Files, email it, etc.).
   const exportData = async () => {
     const rows = ['date,workout,exercise,set,type,kg,reps'];
@@ -72,10 +62,6 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         <Brand size={15} />
         <View style={styles.titleRow}>
           <Text style={styles.title}>Profile</Text>
-          <Pressable onPress={shareProfile} style={styles.shareBtn}>
-            <Feather name="share-2" size={16} color={colors.text} />
-            <Text style={styles.shareText}>Share</Text>
-          </Pressable>
         </View>
 
         {/* Profile card */}
@@ -174,11 +160,10 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
           />
         </View>
 
-        {/* Data & Sharing */}
-        <Text style={styles.section}>Data & Sharing</Text>
+        {/* Data */}
+        <Text style={styles.section}>Data</Text>
         <View style={[card, styles.list]}>
-          <Row icon={<Feather name="download" size={18} color={colors.text} />} title="Export Workout Data" sub="Your full history as a CSV file" onPress={exportData} />
-          <Row icon={<Feather name="share-2" size={18} color={colors.text} />} title="Share Fitness Profile" sub="A summary of your training and streak" onPress={shareProfile} last />
+          <Row icon={<Feather name="download" size={18} color={colors.text} />} title="Export Workout Data" sub="Your full history as a CSV file" onPress={exportData} last />
         </View>
 
         {/* Support & Legal */}
@@ -338,19 +323,6 @@ const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
-  shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  shareText: { fontFamily: font.bold, fontSize: 14.5, color: colors.text },
-
   hero: { padding: 14, gap: 14, backgroundColor: colors.limeSoft, borderColor: colors.limeBorder },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

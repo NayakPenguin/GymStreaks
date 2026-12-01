@@ -18,7 +18,7 @@ import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import NotesSheet, { NotesPill } from '../components/NotesSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
 import RestTimeSheet from '../components/RestTimeSheet';
-import SetStepper, { STEPPER_WIDTH } from '../components/SetStepper';
+import SetStepper from '../components/SetStepper';
 import SetTypeBadge from '../components/SetTypeBadge';
 import {
   buildSummary,
@@ -33,16 +33,21 @@ import {
   syncSession,
   Workout,
 } from '../data';
+import { Session } from '../progress';
+import { StrengthOverview } from '../strength';
+import { ExerciseDetail } from './ProgressScreen';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = {
   workout: Workout;
   history: History;
+  sessions: Session[];
+  strength: StrengthOverview | null;
   startedAt?: number; // when the workout began (kept when resuming)
   initialExercises?: LiveExercise[]; // progress to resume from
   onProgress?: (exercises: LiveExercise[]) => void; // called after every change, to save a draft
   onDiscard: () => void;
-  onEdit: () => void; // opens Edit workout; the timer keeps running
+  onEdit: () => void; // opens Edit plan; the timer keeps running
   onNotesChange?: (planExerciseId: string, notes: string) => void; // saves to the plan
   onFinish: (summary: SessionSummary, logged: LiveExercise[]) => void;
   restSecs: number; // shared rest time between sets (0 = off)
@@ -60,18 +65,19 @@ const formatTime = (secs: number) => {
   return h > 0 ? `${h}:${mmss}` : mmss;
 };
 
-export default function LiveWorkoutScreen({ workout, history, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onNotesChange, onFinish, restSecs, onRestChange }: Props) {
+export default function LiveWorkoutScreen({ workout, history, sessions, strength, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onNotesChange, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
-  // Each set row: badge (34) + two steppers + done button (40) + gaps, inside list (16) + card (14) + row (6) padding.
-  // The steppers shrink so the row fits narrow phones instead of pushing the tick button off the card.
+  // Measure the available table width so both inputs expand equally, with an 8 px gap before Done.
   const { width: screenWidth } = useWindowDimensions();
-  const narrow = screenWidth < 350; // e.g. iPhone SE (1st gen): tighter padding
+  const narrow = screenWidth < 350;
   const listPad = narrow ? 10 : 16;
   const cardPad = narrow ? 10 : 14;
-  const stepW = Math.max(72, Math.min(STEPPER_WIDTH, Math.floor((Math.min(screenWidth, 600) - 2 * (listPad + cardPad + 6 + 1) - 34 - 40 - 3 * 8) / 2)));
+  const [tableWidth, setTableWidth] = useState(0);
+  const availableWidth = tableWidth || screenWidth - 2 * (listPad + cardPad + 1);
+  const stepW = Math.max(72, Math.floor((availableWidth - 14 - 34 - 40 - 3 * 8) / 2));
   const [exercises, setExercises] = useState<LiveExercise[]>(() => initialExercises ?? startSession(workout, history));
-  // Merge edits made in "Edit workout" into the running session.
+  // Merge edits made in "Edit plan" into the running session.
   const [syncedPlan, setSyncedPlan] = useState(workout);
   if (syncedPlan !== workout) {
     setSyncedPlan(workout);
@@ -89,6 +95,7 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
   }, [exercises, onProgress]);
   const [showDiscard, setShowDiscard] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null); // plan exercise id
   const notesOf = (planId?: string) => (planId ? workout.exercises.find((e) => e.id === planId)?.notes ?? '' : '');
@@ -198,9 +205,9 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
             <Text style={styles.liveText}>LIVE</Text>
           </View>
           <View style={styles.headerBtns}>
-            <Pressable onPress={onEdit} style={styles.editBtn} accessibilityLabel="Edit workout">
+            <Pressable onPress={onEdit} style={styles.editBtn} accessibilityLabel="Edit plan">
               <Feather name="edit-3" size={13} color={colors.ink} />
-              <Text style={styles.editBtnText}>Edit workout</Text>
+              <Text style={styles.editBtnText}>Edit plan</Text>
             </Pressable>
             <Pressable onPress={() => setShowDiscard(true)} style={styles.discardBtn}>
               <Text style={styles.discardBtnText}>Discard</Text>
@@ -239,13 +246,16 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
                       {info.muscle} · {ex.sets.filter((s) => s.type !== 'warmup').length} working sets
                     </Text>
                     <View style={styles.pillRow}>
-                      <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-                        <Feather name="info" size={13} color={colors.ink} />
-                        <Text style={styles.howToText}>How to do it</Text>
+                      <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`Learn about ${info.name}`}>
+                        <Feather name="eye" size={13} color={colors.ink} />
+                        <Text style={styles.howToText}>Learn</Text>
                       </Pressable>
                       {ex.planId && onNotesChange && (
                         <NotesPill hasNotes={!!notesOf(ex.planId)} onPress={() => setNotesFor(ex.planId!)} label={info.name} />
                       )}
+                      <Pressable onPress={() => setHistoryId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityRole="button" accessibilityLabel={`History for ${info.name}`}>
+                        <Feather name="clock" size={13} color={colors.ink} /><Text style={styles.howToText}>History</Text>
+                      </Pressable>
                     </View>
                   </View>
                   {exDone && (
@@ -255,7 +265,7 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
                   )}
                 </View>
 
-                <View style={styles.tableHead}>
+                <View style={styles.tableHead} onLayout={(event) => setTableWidth(event.nativeEvent.layout.width)}>
                   <Text style={[styles.th, styles.colSet]}>SET</Text>
                   <Text style={[styles.th, styles.colStep, { width: stepW }]}>KG</Text>
                   <Text style={[styles.th, styles.colStep, { width: stepW }]}>REPS</Text>
@@ -292,8 +302,8 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
 
           <Text style={styles.tip}>
             {exercises.length === 0
-              ? 'No exercises yet. Tap Edit workout to add some.'
-              : 'Need to add or remove an exercise or set? Tap Edit workout — your timer keeps running.'}
+              ? 'No exercises yet. Tap Edit plan to add some.'
+              : 'Need to add or remove an exercise or set? Tap Edit plan — your timer keeps running.'}
           </Text>
         </KeyboardAwareScrollView>
 
@@ -377,6 +387,11 @@ export default function LiveWorkoutScreen({ workout, history, startedAt: started
         }}
       />
 
+      {historyId && <Modal visible animationType="slide" onRequestClose={() => setHistoryId(null)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+          <ExerciseDetail exId={historyId} sessions={sessions} strength={strength} onBack={() => setHistoryId(null)} backLabel="Back to workout" />
+        </SafeAreaView>
+      </Modal>}
       {infoId && <ExerciseInfoSheet exId={infoId} onClose={() => setInfoId(null)} />}
       {notesFor && onNotesChange && (
         <NotesSheet
@@ -475,11 +490,11 @@ const useStyles = makeStyles((colors, { card }) => ({
   exMeta: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 2 },
   exDone: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
 
-  tableHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, marginBottom: 6 },
+  tableHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, borderWidth: 1, borderColor: 'transparent', marginBottom: 6 },
   th: { fontFamily: font.bold, fontSize: 10.5, letterSpacing: 0.8, color: colors.text3 },
   colSet: { width: 34 },
-  colStep: { width: STEPPER_WIDTH, textAlign: 'center' },
-  colDone: { marginLeft: 'auto', alignItems: 'flex-end', textAlign: 'right' },
+  colStep: { textAlign: 'center' },
+  colDone: { width: 40, alignItems: 'flex-end', textAlign: 'right' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

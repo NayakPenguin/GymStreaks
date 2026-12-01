@@ -130,8 +130,8 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
                       Default {info.kg > 0 ? `${formatKg(info.kg)} kg` : 'bodyweight'} × {info.reps}
                     </Text>
                     <Pressable onPress={() => setInfoId(info.id)} style={styles.howTo} hitSlop={6}>
-                      <Feather name="info" size={13} color={colors.ink} />
-                      <Text style={styles.howToText}>How to do it</Text>
+                      <Feather name="eye" size={13} color={colors.ink} />
+                      <Text style={styles.howToText}>Learn</Text>
                     </Pressable>
                   </View>
                 </View>

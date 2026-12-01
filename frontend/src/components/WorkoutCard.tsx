@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { countSets, estimateMinutes, Workout } from '../data';
+import { parseDate } from '../progress';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import ExerciseThumb from './ExerciseThumb';
 
@@ -29,14 +30,16 @@ type Props = {
   isToday?: boolean;
   action?: 'open' | 'choose';
   onPress: () => void;
+  onStart?: () => void;
+  lastDone?: string | null;
+  disabled?: boolean;
   onDelete?: () => void; // shows a trash button (Workouts tab)
 };
 
-export default function WorkoutCard({ workout, isToday, action = 'open', onPress, onDelete }: Props) {
+export default function WorkoutCard({ workout, isToday, action = 'open', onPress, onDelete, onStart, lastDone, disabled }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, isToday && styles.cardToday, pressed && styles.pressed]}>
+  const details = <>
       <Collage workout={workout} />
       <View style={styles.info}>
         <View style={styles.titleRow}>
@@ -63,10 +66,17 @@ export default function WorkoutCard({ workout, isToday, action = 'open', onPress
           </Text>
         </View>
       </View>
+  </>;
+  return (
+    <View style={[styles.card, isToday && styles.cardToday]}>
+      <View style={styles.mainRow}>
+      {onStart ? <View style={styles.details}>{details}</View> : (
+        <Pressable onPress={onPress} style={({ pressed }) => [styles.details, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`Choose ${workout.name}`}>
+          {details}
+        </Pressable>
+      )}
       {action === 'choose' ? (
-        <View style={styles.choose}>
-          <Text style={styles.chooseText}>Choose</Text>
-        </View>
+<Pressable onPress={onPress} style={styles.choose} accessibilityRole="button" accessibilityLabel={`Choose ${workout.name}`}><Text style={styles.chooseText}>Choose</Text></Pressable>
       ) : (
         <>
           {onDelete ? (
@@ -78,12 +88,37 @@ export default function WorkoutCard({ workout, isToday, action = 'open', onPress
           )}
         </>
       )}
-    </Pressable>
+      </View>
+      {onStart && <View style={styles.footer}>
+        <View style={styles.lastRow}>
+          <Feather name="clock" size={12} color={colors.text2} />
+          <Text style={styles.lastText}>Last done: {lastDone ? parseDate(lastDone).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Not yet'}</Text>
+        </View>
+        <View style={styles.actions}>
+          <Pressable onPress={onPress} style={styles.edit} accessibilityRole="button" accessibilityLabel={`Edit ${workout.name}`}>
+            <Feather name="edit-2" size={15} color={colors.text} /><Text style={styles.editText}>Edit</Text>
+          </Pressable>
+          <Pressable onPress={onStart} disabled={disabled || !workout.exercises.length} style={[styles.start, (disabled || !workout.exercises.length) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`Start ${workout.name}`}>
+            <Feather name="play" size={15} color={colors.ink} /><Text style={styles.startText}>Start workout</Text>
+          </Pressable>
+        </View>
+      </View>}
+    </View>
   );
 }
 
 const useStyles = makeStyles((colors, { card }) => ({
-  card: { ...card, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 },
+  card: { ...card, padding: 12 },
+  mainRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  details: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  footer: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line, gap: 10 },
+  lastRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  lastText: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
+  actions: { flexDirection: 'row', gap: 8 },
+  edit: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 13 },
+  editText: { fontFamily: font.bold, fontSize: 13, color: colors.text },
+  start: { flex: 1.5, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.lime, borderRadius: 13 },
+  startText: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
   cardToday: { borderColor: colors.text, borderWidth: 1.5 },
   pressed: { opacity: 0.85 },
   collage: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: 14, overflow: 'hidden' },

@@ -199,6 +199,7 @@ export async function fetchProfile(user: User): Promise<AccountProfile> {
     tagline: 'Building the habit',
     weight: Number(p?.weight_kg ?? 70),
     height: p?.height_cm ?? 170,
+    measurementsDefault: p?.weight_kg == null || p?.height_cm == null,
     gender: p?.gender ?? 'Other',
     age: p?.date_of_birth ? ageFromDob(p.date_of_birth) : (p?.age_years ?? 25),
     dateOfBirth: p?.date_of_birth ?? undefined,

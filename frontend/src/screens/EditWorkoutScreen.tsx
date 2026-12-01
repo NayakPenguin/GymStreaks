@@ -238,9 +238,9 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                         </Text>
                         {!compact && (
                           <View style={styles.pillRow}>
-                            <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`How to do ${info.name}`}>
-                              <Feather name="info" size={13} color={colors.ink} />
-                              <Text style={styles.howToText}>How to do it</Text>
+                            <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`Learn about ${info.name}`}>
+                              <Feather name="eye" size={13} color={colors.ink} />
+                              <Text style={styles.howToText}>Learn</Text>
                             </Pressable>
                             <NotesPill hasNotes={!!ex.notes} onPress={() => setNotesFor(ex.id)} label={info.name} />
                           </View>

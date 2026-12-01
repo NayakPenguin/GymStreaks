@@ -13,6 +13,7 @@ export type Profile = {
   tagline: string;
   weight: number; // kg
   height: number; // cm
+  measurementsDefault?: boolean; // true when weight or height came from an account fallback
   gender: Gender;
   age: number;
   visibility: Visibility;
@@ -201,11 +202,12 @@ export function deltaVsPrevious(sessions: Session[], sessionIndex: number, exId:
 export function exerciseHistory(sessions: Session[], exId: string) {
   return sessions
     .filter((s) => s.exercises.some((e) => e.exId === exId))
-    .map((s) => {
+    .flatMap((s) => {
       const e = s.exercises.find((x) => x.exId === exId)!;
-      const top = topSet(e)!;
+      const top = topSet(e);
+      if (!top) return [];
       const w = working(e);
-      return { date: s.date, sets: w.length, reps: top.reps, kg: top.kg, e1rm: e1rm(top.kg, top.reps) };
+      return [{ date: s.date, sets: w.length, reps: top.reps, kg: top.kg, e1rm: e1rm(top.kg, top.reps) }];
     })
     .reverse();
 }

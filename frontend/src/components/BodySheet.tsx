@@ -26,6 +26,7 @@ export default function BodySheet({ profile, onSave, onClose }: { profile: Profi
   const save = () =>
     onSave({
       ...profile,
+      measurementsDefault: false,
       weight: Math.round(kg * 100) / 100,
       height: cm,
       age: profile.dateOfBirth ? profile.age : parseInt(age, 10) || profile.age,
