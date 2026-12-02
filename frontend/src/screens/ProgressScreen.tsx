@@ -24,7 +24,7 @@ import {
 import { toBackendId } from '../lib/catalog';
 import { useBackHandler } from '../lib/useBackHandler';
 import { exportProgress } from '../exports/exportActions';
-import { formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
+import { benchmarks, calculateOverallScore, formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
@@ -86,6 +86,21 @@ function ProgressHome(props: {
   const missing = GROUPS.filter((g) => overall?.categoryScores[g] == null).map((g) => GROUP_LABELS[g]);
   const series = (strength?.history ?? []).filter((h): h is typeof h & { score: number } => h.score !== null);
   const selectedPoint = series.find((point) => point.date === selectedScoreDate);
+  const historicalGroups = useMemo(() => {
+    if (!selectedPoint || !strength) return overall?.categoryScores;
+    const byExercise = new Map<string, number[]>();
+    for (const session of [...sessions].filter(s => s.date <= selectedPoint.date).sort((a,b) => a.date.localeCompare(b.date))) {
+      for (const [id, score] of Object.entries(strength.sessionScores[session.id] ?? {})) {
+        byExercise.set(id, [...(byExercise.get(id) ?? []), score].slice(-3));
+      }
+    }
+    const scores = [...byExercise].filter(([id]) => benchmarks.has(id)).map(([exerciseId, values]) => {
+      const sorted = [...values].sort((a,b) => a-b);
+      const mid = Math.floor(sorted.length / 2);
+      return { exerciseId, metric: benchmarks.get(exerciseId)!.metric, baseScore: 0, estimated1RM: null, normalizedPerformance: 0, qualifyingSets: 0, setMultiplier: 1, score: sorted.length % 2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2, defaultFields: [] };
+    });
+    return calculateOverallScore(scores as Parameters<typeof calculateOverallScore>[0], benchmarks, {allowExperimental:true}).categoryScores;
+  }, [selectedPoint, strength, sessions, overall]);
   const shown = total !== null ? selectedPoint?.score ?? total : null;
   const gain = series.length > 1 && shown !== null ? Math.round(shown - series[0].score) : null;
   const exerciseScore = useMemo(() => new Map((strength?.exercises ?? []).map((e) => [e.exerciseId, e])), [strength]);
@@ -168,7 +183,7 @@ function ProgressHome(props: {
         {total !== null && series.length === 1 && <Text style={styles.chartNote}>Your first complete score. Keep training to build your graph.</Text>}
         <View style={styles.groups}>
           {GROUPS.map((g) => {
-            const v = overall?.categoryScores[g] ?? null;
+            const v = historicalGroups?.[g] ?? null;
             return (
               <View key={g} style={[styles.group, v !== null && styles.groupOn]}>
                 <Text style={styles.groupLabel}>{GROUP_LABELS[g]}</Text>
@@ -312,7 +327,10 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
   const first = hist[0];
   const last = hist[hist.length - 1];
   const progress = first && last && first.kg > 0 ? Math.round(((last.kg - first.kg) / first.kg) * 100) : null;
-  const chart = hist.map((h) => ({ label: shortLabel(h.date), value: h.kg > 0 ? h.kg : h.reps }));
+  const chart = [...sessions].sort((a,b) => a.date.localeCompare(b.date)).flatMap(session => {
+    const score = strength?.sessionScores[session.id]?.[toBackendId(exId)];
+    return score == null ? [] : [{label: shortLabel(session.date), value: score}];
+  });
   const current = strength?.exercises.find((e) => e.exerciseId === toBackendId(exId)) ?? null;
 
   const share = async () => {
@@ -375,7 +393,7 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
 
       {chart.length > 1 && (
         <View style={[card, { padding: 14 }]}>
-          <Text style={styles.chartLabel}>{maxKg > 0 ? 'Top set (kg)' : 'Reps'}</Text>
+          <Text style={styles.chartLabel}>Strength score (points)</Text>
           <LineChart data={chart} height={170} />
         </View>
       )}
@@ -391,7 +409,7 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
             <View style={{ flex: 1 }}>
               <Text style={styles.histDate}>{longLabel(h.date)}</Text>
               <Text style={styles.histMeta}>
-                {h.sets} sets × {h.reps} reps
+                {h.sets} {h.sets === 1 ? 'set' : 'sets'} × {h.reps} {h.reps === 1 ? 'rep' : 'reps'}
               </Text>
             </View>
             <Text style={styles.histKg}>{h.kg > 0 ? `${formatKg(h.kg)} kg` : 'BW'}</Text>

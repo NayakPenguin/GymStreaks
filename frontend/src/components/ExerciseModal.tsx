@@ -169,7 +169,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
               >
                 <Feather name={isEdit ? 'check' : 'plus'} size={18} color={colors.onPrimary} />
                 <Text style={styles.saveText}>
-                  {sets.length === 0 ? 'Add at least one set' : isEdit ? 'Save changes' : `Add to workout · ${sets.length} sets`}
+                  {sets.length === 0 ? 'Add at least one set' : isEdit ? 'Save changes' : `Add to workout · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`}
                 </Text>
               </Pressable>
             </View>

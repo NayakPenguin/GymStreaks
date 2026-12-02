@@ -35,7 +35,7 @@ export function buildDemoPeople(today = new Date()): DemoPerson[] {
   const definitions = [
     { id: 'a', name: 'Person A', description: '2 workouts · chest + back only', expectation: 'Locked graph · Arms and Legs still needed', weight: 72, height: 173, age: 23 },
     { id: 'b', name: 'Person B', description: '3 months · all four groups', expectation: 'A steady climb with a shorter history', weight: 65, height: 168, age: 28 },
-    { id: 'c', name: 'Person C', description: '1 year · all four groups', expectation: 'Consistent gains across a full year', weight: 80, height: 182, age: 32 },
+    { id: 'c', name: 'Person C', description: '1 year · all four groups', expectation: 'Today completed · open Home to view and share the summary', weight: 80, height: 182, age: 32 },
     { id: 'd', name: 'Person D', description: '1 year · all four groups', expectation: 'Gains, a plateau, a setback and recovery', weight: 70, height: 175, age: 26 },
   ] as const;
 
@@ -61,6 +61,10 @@ export function buildDemoPeople(today = new Date()): DemoPerson[] {
         sets: Array.from({ length: 3 }, () => ({ kg: Math.round(anchor * factor * 2) / 2, reps: 8, type: 'normal' as const })),
       }));
       sessions.push({ id: `demo-${person.id}-${isoDate(date)}`, date: isoDate(date), workoutId: lift.workoutId, name: lift.name, minutes: 35 + slot * 5, bodyweight: profile.weight, height: profile.height, exercises });
+    }
+    if (person.id === 'c') {
+      sessions.push({id: 'demo-c-today', date: isoDate(today), workoutId: 'push', name: 'Push Day', minutes: 82, bodyweight: profile.weight, height: profile.height,
+        exercises: [{exId: 'bench', sets: [{type: 'normal', kg: 42.5, reps: 9}, {type: 'normal', kg: 42.5, reps: 9}, {type: 'normal', kg: 60, reps: 11}]}]});
     }
     return { ...person, profile, sessions: sessions.reverse() };
   });

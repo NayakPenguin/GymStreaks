@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import Svg, { Line, Path } from 'react-native-svg';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -53,17 +53,33 @@ const heroSizes = (n: number, screenWidth: number) => {
 const GRID = 22;
 function HeroGrid() {
   const { colors } = useTheme();
-  const lines = Array.from({ length: 40 }, (_, i) => (i + 1) * GRID);
-  return (
-    <Svg width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
-      {lines.map((x) => (
-        <Line key={`v${x}`} x1={x} y1={0} x2={x} y2={900} stroke={colors.text} strokeOpacity={0.055} strokeWidth={1} />
-      ))}
-      {lines.map((y) => (
-        <Line key={`h${y}`} x1={0} y1={y} x2={900} y2={y} stroke={colors.text} strokeOpacity={0.055} strokeWidth={1} />
-      ))}
+  const [size, setSize] = useState({width: 0, height: 0});
+  return <View pointerEvents="none" style={{position:'absolute', top:0, bottom:0, left:0, right:0}} onLayout={e => setSize(e.nativeEvent.layout)}>
+    <Svg width={size.width} height={size.height}>
+      {Array.from({length: Math.ceil(size.width / GRID)}, (_,i) => <Line key={`x${i}`} x1={i*GRID} x2={i*GRID} y1={0} y2={size.height} stroke={colors.text} strokeOpacity={0.055} />)}
+      {Array.from({length: Math.ceil(size.height / GRID)}, (_,i) => <Line key={`y${i}`} y1={i*GRID} y2={i*GRID} x1={0} x2={size.width} stroke={colors.text} strokeOpacity={0.055} />)}
     </Svg>
-  );
+  </View>;
+}
+
+function GoldShine() {
+  const [progress] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    let animation: Animated.CompositeAnimation | undefined;
+    let mounted = true;
+    const start = (reduced: boolean) => {
+      animation?.stop(); progress.setValue(0);
+      if (reduced || !mounted) return;
+      animation = Animated.loop(Animated.sequence([Animated.delay(5000), Animated.timing(progress, {toValue:1, duration:1300, easing:Easing.inOut(Easing.ease), useNativeDriver:true}), Animated.timing(progress, {toValue:0, duration:0, useNativeDriver:true})]));
+      animation.start();
+    };
+    AccessibilityInfo.isReduceMotionEnabled().then(start);
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', start);
+    return () => {mounted=false; animation?.stop(); listener.remove();};
+  }, [progress]);
+  return <View pointerEvents="none" style={{position:'absolute', top:0, bottom:0, left:0, right:0, overflow:'hidden', borderRadius:20}}>
+    <Animated.View style={{position:'absolute', top:-40, bottom:-40, width:35, backgroundColor:'rgba(255,224,120,0.32)', opacity:progress.interpolate({inputRange:[0,0.1,0.8,1],outputRange:[0,1,1,0]}), transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[-60,300]})},{rotate:'-22deg'}]}} />
+  </View>;
 }
 
 // Loose lime pen strokes behind the hero card.
@@ -159,6 +175,7 @@ export default function HomeScreen(p: Props) {
         <View style={styles.lifts}>
           {lifts.map((l, i) => (
             <Pressable key={l.exId} onPress={p.onOpenProgress} style={[card, styles.lift, i === 0 && (scheme === 'dark' ? styles.liftTopDark : styles.liftTop)]} accessibilityRole="button" accessibilityLabel={`${getExercise(l.exId).name}: ${formatKg(l.kg)} kilograms for ${l.reps}`}>
+              {i === 0 && <GoldShine />}
               <View style={[styles.liftRank, i === 0 && styles.liftRankTop]}>
                 {i === 0 ? <MaterialCommunityIcons name="trophy-outline" size={13} color={colors.ink} /> : <Text style={styles.liftRankText}>{i + 1}</Text>}
               </View>
@@ -270,7 +287,7 @@ function TodayCard(p: Props & { bodyText: string; onEditBody: () => void }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.todayTitle}>{w.name}</Text>
             <Text style={styles.todayBody}>
-              {w.exercises.length} exercises · {countSets(w)} sets · ~{estimateMinutes(w)} min
+              {w.exercises.length} {w.exercises.length === 1 ? 'exercise' : 'exercises'} · {countSets(w)} {countSets(w) === 1 ? 'set' : 'sets'} · ~{estimateMinutes(w)} min
             </Text>
           </View>
           <View style={styles.thumbRow}>

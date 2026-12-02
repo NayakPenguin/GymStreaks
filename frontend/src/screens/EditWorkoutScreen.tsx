@@ -186,8 +186,8 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
               maxLength={40}
             />
             <View style={styles.metaRow}>
-              <Meta icon="layers" text={`${count} exercises`} />
-              <Meta icon="repeat" text={`${countSets(workout)} sets`} />
+              <Meta icon="layers" text={`${count} ${count === 1 ? 'exercise' : 'exercises'}`} />
+              <Meta icon="repeat" text={`${countSets(workout)} ${countSets(workout) === 1 ? 'set' : 'sets'}`} />
               <Meta icon="clock" text={`~${estimateMinutes(workout)} min`} />
               <Text style={styles.autosave}>Saves automatically</Text>
             </View>
@@ -241,7 +241,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                           {info.name}
                         </Text>
                         <Text style={styles.exMeta}>
-                          {compact ? `${ex.sets.length} sets` : `${info.muscle} · ${info.equipment}`}
+                          {compact ? `${ex.sets.length} ${ex.sets.length === 1 ? 'set' : 'sets'}` : `${info.muscle} · ${info.equipment}`}
                         </Text>
                         {!compact && (
                           <View style={styles.pillRow}>
@@ -387,7 +387,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
           onSave={(exId, sets) => {
             onChange({ ...workout, exercises: [...workout.exercises, { id: uid(), exId, sets }] });
             setAdding(false);
-            toast.show(`${getExercise(exId).name} added · ${sets.length} sets`, { icon: 'plus-circle' });
+            toast.show(`${getExercise(exId).name} added · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`, { icon: 'plus-circle' });
           }}
         />
       )}

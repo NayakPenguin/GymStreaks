@@ -2,24 +2,29 @@ import { ComponentRef, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Line } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as MediaLibrary from 'expo-media-library/legacy';
-import { LogoMark } from '../components/Decor';
 import { SessionSummary } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
-type Props = { summary: SessionSummary; onDone: () => void };
+type Props = { summary: SessionSummary; workoutDays: number; onDone: () => void };
 
-const RED = '#FF4A3D';
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Shareable workout card (shown after Finish). Save/Share turn the card into an image on the phone.
-export default function ShareSummaryScreen({ summary, onDone }: Props) {
-  const { colors } = useTheme();
+export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Props) {
+  const { colors, scheme } = useTheme();
   const styles = useStyles();
   const cardRef = useRef<ComponentRef<typeof View>>(null);
+  const [darkCard, setDarkCard] = useState(scheme === 'dark');
+  const ink = darkCard ? '#fafafa' : '#101010';
+  const [cardSize, setCardSize] = useState({width:0,height:0});
+  const [weightWidth, setWeightWidth] = useState(0);
+  const weightFontSize = weightWidth > 0 ? Math.max(1, (cardSize.width - 68) * 100 / weightWidth) : 72;
+  const durationLabel = summary.minutes >= 60 ? `${Math.floor(summary.minutes / 60)} hr${summary.minutes % 60 ? ` ${summary.minutes % 60} min` : ''}` : `${summary.minutes} min`;
   const [toast, setToast] = useState('');
 
   const flash = (msg: string) => {
@@ -29,7 +34,7 @@ export default function ShareSummaryScreen({ summary, onDone }: Props) {
 
   const textSummary =
     `${summary.name} done on GymStreaks — ${plural(summary.exercises, 'exercise')}, ${plural(summary.sets, 'set')}, ` +
-    `${summary.volume.toLocaleString()} kg in ${summary.minutes} min.` +
+    `${summary.volume.toLocaleString()} kg in ${durationLabel}.` +
     (summary.top ? ` Top set: ${summary.top.name} ${summary.top.kg} kg × ${summary.top.reps}${summary.top.isPR ? ' (PR)' : ''}.` : '');
 
   const capture = () => captureRef(cardRef.current, { format: 'png', quality: 1, result: 'tmpfile' });
@@ -67,10 +72,6 @@ export default function ShareSummaryScreen({ summary, onDone }: Props) {
     }
   };
 
-  const delta = summary.deltaPct;
-  const deltaText = delta === null ? 'New' : `${delta > 0 ? '+' : ''}${delta}%`;
-  const deltaColor = delta === null ? '#fff' : delta >= 0 ? '#5BE38A' : '#FF8A80';
-
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.topBar}>
@@ -84,70 +85,53 @@ export default function ShareSummaryScreen({ summary, onDone }: Props) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* The card — this exact view becomes the shared image */}
-        <View ref={cardRef} collapsable={false} style={styles.card}>
-          <CardBackground />
-          <DumbbellArt />
-
-          <View style={styles.cardHead}>
-            <View style={styles.logo}>
-              <LogoMark size={24} color="#D6FF00" />
-              <Text style={styles.logoText}>GymStreaks</Text>
+        <View ref={cardRef} collapsable={false} onLayout={e => setCardSize(e.nativeEvent.layout)} style={[styles.card, {backgroundColor:darkCard ? '#101010' : '#fafafa',borderRadius:20,borderWidth:2,borderColor:darkCard ? '#deded8' : '#55554e',padding:32}]}>
+          <Svg width={cardSize.width} height={cardSize.height} style={StyleSheet.absoluteFill}>
+            {Array.from({length:Math.ceil(cardSize.width/24)},(_,i) => <Line key={`x${i}`} x1={i*24} x2={i*24} y1={0} y2={cardSize.height} stroke={ink} strokeOpacity={0.09} />)}
+            {Array.from({length:Math.ceil(cardSize.height/24)},(_,i) => <Line key={`y${i}`} y1={i*24} y2={i*24} x1={0} x2={cardSize.width} stroke={ink} strokeOpacity={0.09} />)}
+          </Svg>
+          <View style={styles.cardHead}><Text style={[styles.logoText,{color:ink}]}>GymStreaks</Text><Text style={[styles.dateText,{color:ink}]}>{summary.date}</Text></View>
+          <Text style={{fontFamily:font.bold,color:ink,marginTop:26,letterSpacing:1}}>WORKOUT COMPLETE</Text>
+          <Text style={[styles.title,{color:ink,maxWidth:'100%',marginTop:6}]}>{summary.name}</Text>
+          <Text style={[styles.subtitle,{color:ink}]}>{plural(summary.exercises,'exercise')} · {plural(summary.sets,'set')}</Text>
+          <View style={{marginTop:12, width:'100%'}}>
+            <View pointerEvents="none" accessible={false} style={{position:'absolute',opacity:0,width:10000,alignItems:'flex-start'}}>
+              <Text accessible={false} onLayout={event => {
+                const width = event.nativeEvent.layout.width;
+                if (width > 0 && width !== weightWidth) setWeightWidth(width);
+              }} style={{fontFamily:font.black,fontSize:100,includeFontPadding:false}} numberOfLines={1}>{summary.volume.toLocaleString()}<Text style={{fontSize:50}}> kg</Text></Text>
             </View>
-            <View style={styles.dateChip}>
-              <Text style={styles.dateText}>{summary.date}</Text>
+            <Text accessibilityLabel={`${summary.volume.toLocaleString()} kilograms`} numberOfLines={1} adjustsFontSizeToFit style={{fontFamily:font.black,fontSize:weightFontSize,lineHeight:weightFontSize * 0.95,includeFontPadding:false,color:darkCard ? '#deff00' : '#a4b500'}}>{summary.volume.toLocaleString()}<Text style={{color:ink,fontSize:weightFontSize * 0.5}}> kg</Text></Text>
+          </View>
+          <Text style={{fontFamily:font.medium,color:ink,marginTop:0}}>TOTAL WEIGHT LIFTED</Text>
+          <View style={{borderTopWidth:1,borderColor:ink,marginTop:18,paddingTop:18,flexDirection:'row',gap:12}}>
+            <View style={{flex:1,borderWidth:1,borderColor:darkCard ? '#deff0033' : '#a4b50033',backgroundColor:darkCard ? '#deff001a' : '#a4b50014',borderRadius:8,paddingHorizontal:10,paddingVertical:6}}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue,{color:ink,textAlign:'center'}]}>{durationLabel}</Text>
+            </View>
+            <View style={{flex:1,borderWidth:1,borderColor:darkCard ? '#deff0033' : '#a4b50033',backgroundColor:darkCard ? '#deff001a' : '#a4b50014',borderRadius:8,paddingHorizontal:10,paddingVertical:6}}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue,{color:ink,textAlign:'center'}]}>Day {workoutDays}<Text style={{fontFamily:font.medium,fontSize:12}}> of training</Text></Text>
             </View>
           </View>
-
-          <Text style={styles.title} numberOfLines={2}>
-            {summary.name}
-          </Text>
-          <Text style={styles.subtitle}>
-            {plural(summary.exercises, 'exercise')} · {plural(summary.sets, 'set')}
-          </Text>
-
-          <View style={styles.tiles}>
-            <Tile icon={<Feather name="clock" size={18} color="#fff" />} value={`${summary.minutes} min`} label="Duration" />
-            <Tile
-              icon={<Feather name="layers" size={18} color="#fff" />}
-              value={`${summary.volume.toLocaleString()} kg`}
-              label="Total Volume"
-              wide
-            />
-            <Tile
-              icon={<MaterialCommunityIcons name="fire" size={19} color="#fff" />}
-              value={deltaText}
-              valueColor={deltaColor}
-              label="vs last time"
-            />
-          </View>
-
-          {summary.top && (
-            <>
-              <Text style={styles.topLabel}>Top Exercise</Text>
-              <View style={styles.topRow}>
-                <View style={styles.trophy}>
-                  <MaterialCommunityIcons name="trophy-outline" size={18} color="#FFD7D2" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.topName} numberOfLines={1}>
-                    {summary.top.name}
-                  </Text>
-                  <Text style={styles.topSet}>
-                    {summary.top.kg} kg × {summary.top.reps}
-                    {summary.top.isPR ? ' · new personal record' : ''}
-                  </Text>
-                </View>
-                {summary.top.isPR && (
-                  <View style={styles.prTag}>
-                    <Text style={styles.prText}>PR</Text>
-                  </View>
-                )}
+          {summary.top && <View style={{marginTop:24,gap:12}}>
+            <Text style={{fontFamily:font.bold,color:ink}}>🏆 TODAY’S BEST</Text>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
+              <Text style={[styles.topName,{color:ink,flex:1}]}>{summary.top.name}</Text>
+              <View style={{alignItems:'flex-end',flexShrink:0}}>
+                <Text style={{fontFamily:font.extrabold,fontSize:15,color:ink}}>{summary.top.kg} kg<Text style={{fontFamily:font.medium}}> × {plural(Number(summary.top.reps),'rep')}</Text></Text>
               </View>
-            </>
-          )}
+            </View>
+          </View>}
         </View>
 
+        <View accessibilityRole="radiogroup" accessibilityLabel="Summary color" style={{flexDirection:'row', justifyContent:'center', gap:12, marginTop:18}}>
+          {[false, true].map(dark => (
+            <Pressable key={String(dark)} hitSlop={6} accessibilityRole="radio" accessibilityLabel={dark ? 'Dark summary' : 'Light summary'} accessibilityState={{checked:darkCard === dark}} onPress={() => setDarkCard(dark)} style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:darkCard === dark ? colors.text : colors.line,padding:3}}>
+              <View style={{width:22,height:22,borderRadius:11,backgroundColor:dark ? '#101010' : '#fafafa',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:colors.line}}>
+                {darkCard === dark && <Feather name="check" size={14} color={dark ? '#fafafa' : '#101010'} />}
+              </View>
+            </Pressable>
+          ))}
+        </View>
         {/* Actions */}
         <View style={styles.actions}>
           <Action
@@ -171,19 +155,6 @@ export default function ShareSummaryScreen({ summary, onDone }: Props) {
   );
 }
 
-function Tile({ icon, value, label, valueColor = '#fff', wide }: { icon: React.ReactNode; value: string; label: string; valueColor?: string; wide?: boolean }) {
-  const styles = useStyles();
-  return (
-    <View style={[styles.tile, wide && { flex: 1.35 }]}>
-      {icon}
-      <Text style={[styles.tileValue, { color: valueColor }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-    </View>
-  );
-}
-
 function Action({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress: () => void }) {
   const styles = useStyles();
   return (
@@ -191,58 +162,6 @@ function Action({ label, icon, onPress }: { label: string; icon: React.ReactNode
       <View style={styles.actionCircle}>{icon}</View>
       <Text style={styles.actionLabel}>{label}</Text>
     </Pressable>
-  );
-}
-
-// Deep crimson gradient with a glowing red wave along the bottom.
-function CardBackground() {
-  return (
-    <Svg style={StyleSheet.absoluteFill} viewBox="0 0 340 460" preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#8C1424" />
-          <Stop offset="0.55" stopColor="#5A0B18" />
-          <Stop offset="1" stopColor="#2E050C" />
-        </LinearGradient>
-        <LinearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor="#B3122B" stopOpacity="0.2" />
-          <Stop offset="0.6" stopColor="#FF3B3B" stopOpacity="0.85" />
-          <Stop offset="1" stopColor="#FF6A4D" stopOpacity="1" />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="340" height="460" fill="url(#bg)" />
-      <Path d="M0 440 C90 430 170 410 240 380 C280 362 315 350 340 346 L340 460 L0 460 Z" fill="url(#wave)" opacity={0.55} />
-      <Path d="M60 460 C140 440 220 410 340 372 L340 460 Z" fill="url(#wave)" />
-    </Svg>
-  );
-}
-
-// Stylised dark dumbbell for the card's top-right corner.
-function DumbbellArt() {
-  const styles = useStyles();
-  return (
-    <Svg style={styles.dumbbell} width={150} height={150} viewBox="0 0 150 150">
-      <Defs>
-        <LinearGradient id="plate" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#4A4A4F" />
-          <Stop offset="0.5" stopColor="#1C1C20" />
-          <Stop offset="1" stopColor="#0B0B0D" />
-        </LinearGradient>
-        <LinearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#E5E5E8" />
-          <Stop offset="1" stopColor="#7C7C82" />
-        </LinearGradient>
-      </Defs>
-      <G transform="rotate(-28 75 75)">
-        <Rect x="30" y="70" width="100" height="12" rx="5" fill="url(#bar)" />
-        <Rect x="18" y="38" width="24" height="76" rx="10" fill="url(#plate)" stroke="#5C5C62" strokeWidth={1.2} />
-        <Rect x="40" y="46" width="14" height="60" rx="6" fill="url(#plate)" stroke="#5C5C62" strokeWidth={1.2} />
-        <Rect x="104" y="46" width="14" height="60" rx="6" fill="url(#plate)" stroke="#5C5C62" strokeWidth={1.2} />
-        <Rect x="116" y="38" width="24" height="76" rx="10" fill="url(#plate)" stroke="#5C5C62" strokeWidth={1.2} />
-        <Rect x="21" y="42" width="5" height="68" rx="2.5" fill="#FFFFFF" opacity={0.12} />
-        <Rect x="119" y="42" width="5" height="68" rx="2.5" fill="#FFFFFF" opacity={0.12} />
-      </G>
-    </Svg>
   );
 }
 
@@ -255,7 +174,7 @@ const useStyles = makeStyles((colors, { shadow }) => ({
   doneText: { fontFamily: font.bold, fontSize: 15, color: colors.text },
 
   content: { padding: 20, paddingTop: 12, paddingBottom: 32 },
-  card: { borderRadius: 26, overflow: 'hidden', padding: 20, minHeight: 440, backgroundColor: '#5A0B18', ...shadow },
+  card: { borderRadius: 26, overflow: 'hidden', padding: 20, backgroundColor: '#5A0B18', ...shadow },
   dumbbell: { position: 'absolute', right: -26, top: 52 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   logo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -308,7 +227,7 @@ const useStyles = makeStyles((colors, { shadow }) => ({
   },
   topName: { fontFamily: font.bold, fontSize: 15, color: '#fff' },
   topSet: { fontFamily: font.medium, fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 1 },
-  prTag: { backgroundColor: RED, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  prTag: { backgroundColor: '#FF4A3D', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   prText: { fontFamily: font.extrabold, fontSize: 11, color: '#fff', letterSpacing: 0.5 },
 
   actions: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 28 },

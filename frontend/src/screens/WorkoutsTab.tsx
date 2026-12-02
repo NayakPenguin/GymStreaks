@@ -50,7 +50,7 @@ export default function WorkoutsTab({ workouts, todayId, sessions, onStart, onOp
         <View style={styles.headerActions}>
           <Pressable accessibilityRole="button" accessibilityLabel="Import workouts" hitSlop={5} style={[styles.headerButton, (exporting || loading) && { opacity: 0.4 }]} disabled={exporting || loading} onPress={() => setTransfer('import')}><Feather name="upload" size={18} color={colors.text} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Export workouts" hitSlop={5} style={[styles.headerButton, (exporting || !workouts.length || loading) && { opacity: 0.4 }]} disabled={exporting || !workouts.length || loading} onPress={() => setTransfer('export')}>{exporting ? <ActivityIndicator size="small" color={colors.text} /> : <Feather name="download" size={18} color={colors.text} />}</Pressable>
-          <Pressable onPress={onNew} style={styles.plus} accessibilityRole="button" accessibilityLabel="New workout" disabled={loading}><Feather name="plus" size={22} color={colors.ink} /></Pressable>
+          <Pressable onPress={onNew} style={styles.plus} hitSlop={5} accessibilityRole="button" accessibilityLabel="New workout" disabled={loading}><Feather name="plus" size={18} color={colors.ink} /></Pressable>
         </View>
       </View>
       <Text style={styles.sub}>Choose a plan to start training, or edit it to make it yours.</Text>
@@ -132,7 +132,7 @@ const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
   title: { flex: 1, marginRight: 8, fontFamily: font.black, fontSize: 34, color: colors.text, letterSpacing: -1.2 },
-  plus: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: 38, height: 38, borderRadius: radius.md, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
   sub: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, marginTop: 4, lineHeight: 19 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },

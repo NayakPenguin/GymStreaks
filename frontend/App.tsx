@@ -310,7 +310,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const online = !!account;
   const toast = useToast();
 
-  const [tab, setTab] = useState<Tab>(demoPerson ? 'progress' : 'home');
+  const [tab, setTab] = useState<Tab>(demoPerson?.id === 'c' ? 'home' : demoPerson ? 'progress' : 'home');
   const [workouts, setWorkouts] = useState<Workout[]>(() =>
     online
       ? (data?.workouts ?? [])
@@ -323,8 +323,11 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const [onlineStrength, setOnlineStrength] = useState<StrengthOverview | null>(data?.strength ?? null);
   const [busy, setBusy] = useState<string | null>(null); // blocking overlay message
   const [todayPlanId, setTodayPlanId] = useState<string | null>(null);
-  const [demoToday, setDemoToday] = useState<DayStatus>('none');
-  const [lastSession, setLastSession] = useState<SessionSummary | null>(null);
+  const [demoToday, setDemoToday] = useState<DayStatus>(demoPerson?.id === 'c' ? 'workout' : 'none');
+  const [lastSession, setLastSession] = useState<SessionSummary | null>(demoPerson?.id === 'c' ? {
+    name: 'Push Day', date: new Date().toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'}), duration:'1:22:00', minutes:82, exercises:1, sets:3, volume:1425, deltaPct:null,
+    top:{name:'Barbell Bench Press',kg:'60',reps:'11',isPR:false},
+  } : null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
@@ -333,7 +336,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [restSecs, setRestSecs] = useState(initialProfile.restSeconds ?? DEFAULT_REST);
-  const [demoSessionId, setDemoSessionId] = useState<string | null>(null);
+  const [demoSessionId, setDemoSessionId] = useState<string | null>(demoPerson?.id === 'c' ? 'demo-c-today' : null);
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const busyRef = useRef(false);
 
@@ -799,7 +802,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     return (
       <View style={styles.root}>
         <StatusBar style={barStyle} />
-        <ShareSummaryScreen summary={lastSession} onDone={() => setShowSummary(false)} />
+        <ShareSummaryScreen workoutDays={__DEV__ && demoPerson ? 69 : workoutDays} summary={__DEV__ && demoPerson ? { ...lastSession, volume: 1425, minutes: 82, duration: '1:22:00' } : lastSession} onDone={() => setShowSummary(false)} />
         {toast.view}
       </View>
     );

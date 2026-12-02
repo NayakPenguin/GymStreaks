@@ -1,5 +1,6 @@
+import { privacy, terms } from '../legal';
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
 // MaterialCommunityIcons is used by the hidden member badge below.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -31,6 +32,7 @@ type Sheet = 'visibility' | 'units' | 'appearance' | null;
 export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, onLogOut, onDeleteAccount }: Props) {
   const { colors, card, mode, setMode, scheme } = useTheme();
   const styles = useStyles();
+  const [info, setInfo] = useState<'legal' | 'help' | 'feedback' | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
@@ -54,10 +56,27 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
     }
   };
 
-  const soon = (what: string) => () => flash(`${what} is coming soon.`);
+
 
   return (
     <View style={{ flex: 1 }}>
+      <Modal visible={info !== null} animationType="slide" onRequestClose={() => setInfo(null)}>
+        <View style={{flex: 1, backgroundColor: colors.card, paddingTop: 48}}>
+          <Pressable accessibilityRole="button" onPress={() => setInfo(null)} style={{padding: 20}}><Text style={styles.rowTitle}>Close</Text></Pressable>
+          <ScrollView contentContainerStyle={{padding: 24, paddingBottom: 60, gap: 16}}>
+            <Text style={styles.title}>{info === 'legal' ? 'Privacy & Terms' : info === 'help' ? 'Help & Support' : 'Feedback & Feature Requests'}</Text>
+            {info === 'legal' ? <>
+              <Text style={styles.rowSub}>Updated December 2, 2026</Text>
+              {[{title: 'Privacy Policy', sections: privacy}, {title: 'Terms of Use', sections: terms}].map(doc => <View key={doc.title} style={{gap:16}}><Text style={styles.title}>{doc.title}</Text>{doc.sections.map(section => <View key={section.id} style={{gap:8}}><Text style={styles.rowTitle}>{section.title}</Text>{section.paragraphs.map(text => <Text key={text} style={styles.rowSub}>{text}</Text>)}{section.bullets?.map(text => <Text key={text} style={styles.rowSub}>• {text}</Text>)}</View>)}</View>)}
+            </> : <>
+              <Text style={styles.rowSub}>{info === 'help' ? 'Create or edit a plan in Workouts, add exercises and sets, then start your workout. Mark completed sets before finishing; unfinished sets are not saved. One workout counts per day. Add extra exercises to the same plan. Progress shows your logged history and strength scores; record supported exercises across Chest, Back, Arms and Legs to unlock the overall graph. Arms includes shoulders. Profile lets you change measurements and units. Workout plans export as JSON, Excel or PDF; only GymStreaks version 1 JSON can be imported. Review the import instructions before adding plans. Export your history before deleting your account.' : 'Send bug reports and feature ideas by email or through GitHub issues. Include the app version, device, steps to reproduce and expected result. Remove personal details from screenshots. Never share passwords, authentication codes or private workout exports publicly.'}</Text>
+              <Text style={styles.rowSub}>For support, privacy or account deletion requests, email support@gymstreaks.com. For deletion, use the subject Account deletion and send from your account email. We may verify ownership; never send your password. You can also use Profile → Delete Account. Support messages are forwarded through ImprovMX to Gmail.</Text>
+              <Pressable onPress={() => Linking.openURL('https://github.com/NayakPenguin/GymStreaks/issues')}><Text style={styles.rowTitle}>Open GitHub issues ↗</Text></Pressable>
+            </>}
+            <Pressable onPress={() => Linking.openURL('mailto:support@gymstreaks.com')}><Text style={styles.rowTitle}>Email support@gymstreaks.com ↗</Text></Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Brand size={15} />
         <View style={styles.titleRow}>
@@ -169,9 +188,9 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         {/* Support & Legal */}
         <Text style={styles.section}>Support & Legal</Text>
         <View style={[card, styles.list]}>
-          <Row icon={<Feather name="message-square" size={18} color={colors.text} />} title="Feedback & Feature Requests" sub="Suggest improvements or report an issue" onPress={soon('Feedback')} />
-          <Row icon={<Feather name="help-circle" size={18} color={colors.text} />} title="Help & Support" sub="Guides, troubleshooting and FAQs" onPress={soon('Help & Support')} />
-          <Row icon={<Feather name="shield" size={18} color={colors.text} />} title="Privacy & Terms" sub="Data ownership, privacy policy and terms of use" onPress={soon('Privacy & Terms')} last />
+          <Row icon={<Feather name="message-square" size={18} color={colors.text} />} title="Feedback & Feature Requests" sub="Suggest improvements or report an issue" onPress={() => setInfo('feedback')} />
+          <Row icon={<Feather name="help-circle" size={18} color={colors.text} />} title="Help & Support" sub="Guides, troubleshooting and FAQs" onPress={() => setInfo('help')} />
+          <Row icon={<Feather name="shield" size={18} color={colors.text} />} title="Privacy & Terms" sub="Data ownership, privacy policy and terms of use" onPress={() => setInfo('legal')} last />
         </View>
 
         <View style={styles.accountRow}>
