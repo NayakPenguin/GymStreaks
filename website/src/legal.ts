@@ -46,7 +46,7 @@ export const privacy: LegalSection[] = [
     id: "services",
     title: "Storage and service providers",
     paragraphs: [
-      "Supabase provides account authentication and database storage for signed-in use. Google processes information if you choose its sign-in option. Expo delivers app updates and may process technical information involved in checking for and delivering an update. Hosting, authentication, and update providers may process operational logs under their own terms.",
+      "Supabase provides account authentication and database storage for signed-in use. Google processes information if you choose its sign-in option. Expo delivers app updates and may process technical information involved in checking for and delivering an update. Hosting, authentication, and update providers may process operational logs under their own terms. Support messages sent to support@gymstreaks.com are forwarded by ImprovMX to the project’s Gmail inbox, so ImprovMX and Google process those messages. Include only information needed to resolve your request.",
       "The app keeps authentication and per-account cached data in local device or browser storage. This is not a promise that local storage is encrypted. Cloud providers may process information in countries other than where you live; applicable safeguards depend on the deployed services and their arrangements.",
       "The development demo uses generated sample people. Those sample fixtures are separate from signed-in accounts and are not uploaded as your fitness history.",
     ],
@@ -73,7 +73,7 @@ export const privacy: LegalSection[] = [
     title: "Access, correction, and privacy requests",
     paragraphs: [
       "You can edit profile measurements and plans in the app and use its available export tools. Depending on your location, you may also have rights to access, correct, delete, restrict, object to processing, withdraw optional consent, or receive a portable copy of personal information. You may raise a complaint with the relevant privacy authority.",
-      "For a request you cannot complete in the app, contact the project maintainer through the contact route below. Do not put health information, passwords, exported reports, or account identifiers in a public GitHub issue. If no private contact is listed yet, request a private contact channel without posting personal details. Identity may need to be verified before an account-specific request is actioned.",
+      "For a request you cannot complete in the app, contact the project maintainer through the contact route below. Do not put health information, passwords, exported reports, or account identifiers in a public GitHub issue. Use the support email listed below for private requests. Identity may need to be verified before an account-specific request is actioned.",
     ],
   },
   {

@@ -10,9 +10,9 @@ export const site = {
   apkUrl:
     "https://github.com/NayakPenguin/GymStreaks/releases/download/latest-apk/GymStreaks.apk",
   playStoreUrl: null as string | null,
-  // Add an owner-approved private contact before app-store submission.
-  contactEmail: null as string | null,
-  legalUpdated: "December 1, 2026",
+  // Public support alias; delivery is forwarded to the owner’s designated inbox.
+  contactEmail: "support@gymstreaks.com" as string | null,
+  legalUpdated: "December 2, 2026",
 };
 export const releases = [
   {

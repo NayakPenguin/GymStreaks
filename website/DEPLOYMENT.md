@@ -1,34 +1,41 @@
-# Current website deployment
+# Production deployment
 
-Published: December 1, 2026. Public, read-only, no website login.
+The website is deployed to Firebase Hosting project `gymstreaks-27688` on the Spark plan.
 
-- Live URL: https://gymstreaks.abuzzblanket.chatgpt.site
-- Custom domain: https://gymstreaks.com (awaiting Hostinger DNS verification)
-- Hosting: Sites / static deployment
-- Site project: `appgprj_6b0f0b75a51081918bb25e830f0f5cb9`
-- Initial saved site version: 1 (separate from app version 1.0.0)
+- Production: https://gymstreaks.com/
+- Firebase URL: https://gymstreaks-27688.web.app/
+- Domain registrar and DNS: Hostinger
+- Verified: Firebase reports HOST_ACTIVE, OWNERSHIP_ACTIVE, CERT_ACTIVE; the production homepage loads over HTTPS.
 
-## Connect gymstreaks.com in Hostinger
+## Current DNS
 
-Open Hostinger → Domains → gymstreaks.com → DNS / DNS Zone Editor. Add the records below, returned by the hosting service for this exact domain. TTL can stay at the provider default.
+| Type | Host | Value | TTL |
+| --- | --- | --- | --- |
+| A | @ | 199.36.158.100 | 300 |
+| TXT | @ | hosting-site=gymstreaks-27688 | 300 |
 
-| Type | Name / host | Value / points to |
-| --- | --- | --- |
-| A | @ | 162.159.143.30 |
-| A | @ | 172.66.3.26 |
-| TXT | _openai-site-verification | openai-site-verification=u-H6IiBv1c8hZb7qexwS3rUx7i0uBPHtjxh_6vdvTPs |
-| TXT | _cf-custom-hostname | 71ee905b-09a7-4719-a939-677d61c6bb50 |
+The former parking A record (2.57.91.91) was replaced. Existing email-related DNS records were preserved. Firebase validated its certificate through HTTP; no additional ACME TXT record was needed. The existing www CNAME is preserved, but www has not been separately registered as a Firebase domain or verified.
 
-Hostinger usually appends the domain to the Name field, so use the short names in the table. Preserve all unrelated records, especially MX/email records. Existing A/AAAA records for the apex that point to a previous web host can conflict; change only the website records you intend to replace. Do not change nameservers or disable domain protections.
+## Redeploy
 
-The hosting service will verify DNS and provision HTTPS. The domain is not live merely because it has been registered with the host; wait for validation and test https://gymstreaks.com. The `www` hostname has not been attached; add it separately if wanted. Do not point a single domain to Firebase and Sites simultaneously.
+```bash
+cd website
+npm ci
+npm run build
+npm test
+firebase deploy --only hosting --project gymstreaks-27688
+```
 
-## Alternative: Firebase
+The previous Sites URL remains an alternate deployment, but its earlier domain-verification instructions are superseded. Do not apply its A records to this domain.
 
-For a GitHub-centered production workflow, Firebase Hosting is also a good fit and the configuration is ready. See README.md. Deploy `dist/` with the owner's chosen Firebase project, then use Firebase's own DNS records instead of those above. The current session could not list Firebase projects because no usable Firebase authorization was available, so no Firebase project or production deployment was created.
+## Support email
 
-## Remaining owner details
+support@gymstreaks.com is configured as an ImprovMX free forwarding alias to the owner-designated Gmail inbox. This is receive-only forwarding, not a paid mailbox or outbound SMTP service. Authoritative DNS was verified; end-to-end delivery into Gmail has not yet been confirmed.
 
-- Set an approved private support/privacy email in `src/content.ts` before app-store legal sign-off. Do not solicit personal information in public GitHub issues.
-- Review legal text against the actual operating identity, markets, provider deployment, and retention policy. The site documents the current implementation; it does not certify legal compliance.
-- Add the real Google Play URL when published. For now the Android download goes to the verified official GitHub preview release.
+| Type | Host | Value | Priority | TTL |
+| --- | --- | --- | --- | --- |
+| MX | @ | mx1.improvmx.com | 10 | 300 |
+| MX | @ | mx2.improvmx.com | 20 | 300 |
+| TXT | @ | v=spf1 include:spf.improvmx.com ~all | — | 300 |
+
+No existing Firebase, Resend, or DMARC records were removed. The website publishes only the support alias, not the destination inbox. Before app-store legal sign-off, review the operating details in the legal pages.

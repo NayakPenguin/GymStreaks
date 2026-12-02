@@ -703,10 +703,12 @@ function Contribute() {
             reports.
           </p>
           <p>
-            For account-specific or privacy concerns, use Delete Account in the
-            app where appropriate, or ask the{" "}
-            <External href={site.maintainer}>project maintainer</External> for a
-            private contact channel without posting personal details.
+            For support, privacy questions, or account-deletion requests, email{" "}
+            <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>.
+            For deletion requests, use the subject “Account deletion” and send
+            from the email associated with your GymStreaks account. We may verify
+            ownership before removing records. Never send your password.
+            You can also choose Delete Account in the app’s Profile screen.
           </p>
           <p>
             Code and assets are covered by their respective repository and

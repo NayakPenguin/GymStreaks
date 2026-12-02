@@ -79,7 +79,7 @@ The text is grounded in the repository: Supabase accounts/cloud records, local a
 
 Before app-store submission or a production legal sign-off, the owner should:
 
-- Set an approved **private support/privacy email** in `src/content.ts`. GitHub public issues must never be used to collect account or health details.
+- Maintain the configured **support/privacy email** in `src/content.ts` and test delivery after changing email providers. GitHub public issues must never be used to collect account or health details.
 - Confirm the operating person/entity, applicable jurisdiction, actual deployed provider regions, retention arrangements, and any required privacy legal basis. Obtain review appropriate to the intended markets; these pages are not a compliance certification.
 - Revisit the policy whenever permissions, providers, analytics, accounts, or data uses change. The current site includes no ad or analytics code.
 - Resolve the app repository's license scope: currently `frontend/LICENSE` contains Expo's MIT notice; no root project license was found. Do not assume that notice alone licenses every project file. Do not remove existing notices.
