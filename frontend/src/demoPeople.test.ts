@@ -11,7 +11,7 @@ const people = buildDemoPeople(today);
 assert.deepEqual(people, buildDemoPeople(today), 'fixtures are deterministic');
 assert.equal(people.length, 4);
 const results = people.map((person) => {
-  assert.ok(person.sessions.every((session, i, all) => session.date < isoDate(today) && (!i || session.date <= all[i - 1].date)), 'history is past-only and newest first');
+  assert.ok(person.sessions.every((session, i, all) => (person.id === 'c' ? session.date <= isoDate(today) : session.date < isoDate(today)) && (!i || session.date <= all[i - 1].date)), 'history has no future entries and is newest first');
   assert.ok(person.sessions.every((session) => session.bodyweight === person.profile.weight && session.height === person.profile.height));
   const overview = computeOverview(person.sessions.map((session) => ({
     id: session.id, date: session.date, bodyweightKg: session.bodyweight,
@@ -20,6 +20,8 @@ const results = people.map((person) => {
   console.log(`${person.name}: ${person.sessions.length} workouts; coverage ${overview.overall.coveragePct}%; score ${overview.overall.score}`);
   return overview;
 });
+assert.equal(people[2].sessions[0].date, isoDate(today), 'Person C has a completed workout today');
+assert.equal(people[2].sessions[0].minutes, 82);
 assert.equal(people[0].sessions.length, 2);
 assert.deepEqual(people[0].sessions.flatMap((session) => session.exercises.map((exercise) => exercise.exId)).sort(), ['bench', 'lat-pulldown']);
 assert.equal(results[0].overall.coveragePct, 50);
