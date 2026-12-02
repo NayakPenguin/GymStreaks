@@ -1,3 +1,4 @@
+import { secondaryCategory } from '../lib/exerciseCategory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -98,6 +99,7 @@ export default function ExerciseInfoSheet({ exId, onClose }: { exId: string; onC
             </View>
 
             <View style={styles.facts}>
+              <Fact label="Category" value={secondaryCategory(exId)} />
               <Fact label="Equipment" value={ex.equipment} />
               {info?.level && <Fact label="Level" value={cap(info.level)} />}
               {info?.mechanic && <Fact label="Type" value={cap(info.mechanic)} />}

@@ -63,7 +63,9 @@ jobs:
 
       - uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 28.0.0
+          packager: npm
+          eas-cache: false
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies

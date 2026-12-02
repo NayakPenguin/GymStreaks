@@ -1,574 +1,717 @@
 {
   "barbell-bench-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Chest"
   },
   "incline-dumbbell-press": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Chest"
   },
   "overhead-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "cable-lateral-raise": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Arms"
   },
   "lat-pulldown": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Back"
   },
   "barbell-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Back"
   },
   "face-pull": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "barbell-curl": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-curl": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "back-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "romanian-deadlift": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "standing-calf-raise": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "conventional-deadlift": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "chest-supported-row": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Back"
   },
   "hanging-leg-raise": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "close-grip-barbell-bench-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "incline-barbell-bench-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Chest"
   },
   "decline-barbell-bench-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Chest"
   },
   "dumbbell-bench-press": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Chest"
   },
   "decline-dumbbell-bench-press": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Chest"
   },
   "machine-chest-press": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Chest"
   },
   "smith-machine-bench-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "effective bar + plates"
+    "loadConvention": "effective bar + plates",
+    "secondaryCategory": "Chest"
   },
   "smith-machine-incline-bench-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "effective bar + plates"
+    "loadConvention": "effective bar + plates",
+    "secondaryCategory": "Chest"
   },
   "push-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Chest"
   },
   "incline-push-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Chest"
   },
   "decline-push-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Chest"
   },
   "diamond-push-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Arms"
   },
   "band-chest-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Chest"
   },
   "dumbbell-fly": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Chest"
   },
   "incline-dumbbell-fly": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Chest"
   },
   "cable-crossover": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Chest"
   },
   "pec-deck-fly": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Chest"
   },
   "seated-dumbbell-shoulder-press": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "arnold-press": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "machine-shoulder-press": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "seated-barbell-shoulder-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "barbell-push-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "single-arm-landmine-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "plates loaded (exclude unknown lever mass)"
+    "loadConvention": "plates loaded (exclude unknown lever mass)",
+    "secondaryCategory": "Arms"
   },
   "pike-push-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-lateral-raise": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "machine-lateral-raise": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-front-raise": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "rope-triceps-pushdown": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "straight-bar-triceps-pushdown": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "overhead-cable-triceps-extension": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "overhead-dumbbell-triceps-extension": {
     "weightStepKg": 2,
-    "loadConvention": "one dumbbell, total held load"
+    "loadConvention": "one dumbbell, total held load",
+    "secondaryCategory": "Arms"
   },
   "ez-bar-skull-crusher": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-triceps-kickback": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "band-triceps-pushdown": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Arms"
   },
   "parallel-bar-dip": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Chest"
   },
   "weighted-parallel-bar-dip": {
     "weightStepKg": 2.5,
-    "loadConvention": "bodyweight + added load"
+    "loadConvention": "bodyweight + added load",
+    "secondaryCategory": "Chest"
   },
   "pull-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Back"
   },
   "chin-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Back"
   },
   "neutral-grip-pull-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Back"
   },
   "weighted-pull-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "bodyweight + added load"
+    "loadConvention": "bodyweight + added load",
+    "secondaryCategory": "Back"
   },
   "weighted-chin-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "bodyweight + added load"
+    "loadConvention": "bodyweight + added load",
+    "secondaryCategory": "Back"
   },
   "close-grip-lat-pulldown": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Back"
   },
   "single-arm-lat-pulldown": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Back"
   },
   "straight-arm-cable-pulldown": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Back"
   },
   "band-lat-pulldown": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Back"
   },
   "one-arm-dumbbell-row": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Back"
   },
   "seated-cable-row": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Back"
   },
   "single-arm-cable-row": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Back"
   },
   "seated-machine-row": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Back"
   },
   "t-bar-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "plates loaded (exclude unknown lever mass)"
+    "loadConvention": "plates loaded (exclude unknown lever mass)",
+    "secondaryCategory": "Back"
   },
   "pendlay-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Back"
   },
   "inverted-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Back"
   },
   "ring-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Back"
   },
   "suspension-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Back"
   },
   "band-row": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Back"
   },
   "reverse-pec-deck-fly": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "bent-over-dumbbell-reverse-fly": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "cable-reverse-fly": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Arms"
   },
   "band-pull-apart": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Arms"
   },
   "barbell-shrug": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Back"
   },
   "dumbbell-shrug": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Back"
   },
   "dumbbell-hammer-curl": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "incline-dumbbell-curl": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-preacher-curl": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-concentration-curl": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "ez-bar-curl": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "ez-bar-preacher-curl": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "cable-biceps-curl": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Arms"
   },
   "band-biceps-curl": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Arms"
   },
   "reverse-barbell-curl": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Arms"
   },
   "dumbbell-wrist-curl": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Arms"
   },
   "front-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "pause-back-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "dumbbell-goblet-squat": {
     "weightStepKg": 2,
-    "loadConvention": "one dumbbell, total held load"
+    "loadConvention": "one dumbbell, total held load",
+    "secondaryCategory": "Legs"
   },
   "kettlebell-goblet-squat": {
     "weightStepKg": 2,
-    "loadConvention": "single kettlebell"
+    "loadConvention": "single kettlebell",
+    "secondaryCategory": "Legs"
   },
   "bodyweight-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "smith-machine-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "effective bar + plates"
+    "loadConvention": "effective bar + plates",
+    "secondaryCategory": "Legs"
   },
   "hack-squat": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "belt-squat": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "leg-press": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "single-leg-press": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "barbell-split-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "dumbbell-bulgarian-split-squat": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Legs"
   },
   "bodyweight-bulgarian-split-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "dumbbell-walking-lunge": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Legs"
   },
   "dumbbell-reverse-lunge": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Legs"
   },
   "bodyweight-reverse-lunge": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "dumbbell-step-up": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Legs"
   },
   "bodyweight-step-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "pistol-squat": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Legs"
   },
   "sumo-deadlift": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "trap-bar-deadlift": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "dumbbell-romanian-deadlift": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Legs"
   },
   "single-leg-dumbbell-romanian-deadlift": {
     "weightStepKg": 2,
-    "loadConvention": "per dumbbell / hand"
+    "loadConvention": "per dumbbell / hand",
+    "secondaryCategory": "Legs"
   },
   "barbell-good-morning": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "kettlebell-deadlift": {
     "weightStepKg": 2,
-    "loadConvention": "single kettlebell"
+    "loadConvention": "single kettlebell",
+    "secondaryCategory": "Legs"
   },
   "kettlebell-swing": {
     "weightStepKg": 2,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Cardio"
   },
   "cable-pull-through": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "45-degree-back-extension": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Back"
   },
   "barbell-hip-thrust": {
     "weightStepKg": 2.5,
-    "loadConvention": "total bar + plates"
+    "loadConvention": "total bar + plates",
+    "secondaryCategory": "Legs"
   },
   "machine-hip-thrust": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "glute-bridge": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "single-leg-glute-bridge": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "cable-glute-kickback": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Legs"
   },
   "leg-extension": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "seated-leg-curl": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "lying-leg-curl": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "nordic-hamstring-curl": {
     "weightStepKg": 2.5,
-    "loadConvention": "unweighted, one standardized strict set"
+    "loadConvention": "unweighted, one standardized strict set",
+    "secondaryCategory": "Legs"
   },
   "seated-calf-raise": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "single-leg-standing-calf-raise": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "leg-press-calf-raise": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "machine-hip-abduction": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "machine-hip-adduction": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Legs"
   },
   "banded-lateral-walk": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Legs"
   },
   "crunch": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "reverse-crunch": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "sit-up": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "bicycle-crunch": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "dead-bug": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "bird-dog": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "hanging-knee-raise": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "captains-chair-knee-raise": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "cable-crunch": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Abs"
   },
   "machine-ab-crunch": {
     "weightStepKg": 5,
-    "loadConvention": "displayed resistance"
+    "loadConvention": "displayed resistance",
+    "secondaryCategory": "Abs"
   },
   "ab-wheel-rollout": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   },
   "cable-wood-chop": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Abs"
   },
   "pallof-press": {
     "weightStepKg": 5,
-    "loadConvention": "one cable stack / side"
+    "loadConvention": "one cable stack / side",
+    "secondaryCategory": "Abs"
   },
   "band-pallof-press": {
     "weightStepKg": 2.5,
-    "loadConvention": "not standardized"
+    "loadConvention": "not standardized",
+    "secondaryCategory": "Abs"
   }
 }

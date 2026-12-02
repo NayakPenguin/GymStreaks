@@ -1,3 +1,4 @@
+import { secondaryCategory } from '../lib/exerciseCategory';
 import { useMemo, useState } from 'react';
 import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import KeyboardAwareScrollView from './KeyboardAwareScrollView';
@@ -85,7 +86,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowName}>{item.name}</Text>
                       <Text style={styles.rowMeta}>
-                        {item.muscle} · {item.equipment}
+                        {item.muscle}{secondaryCategory(item.id) !== item.muscle ? ` · ${secondaryCategory(item.id)}` : ''} · {item.equipment}
                       </Text>
                       {added && <Text style={styles.rowAdded}>Already in workout</Text>}
                     </View>
@@ -123,6 +124,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
                       <View style={[styles.tag, styles.tagLav]}>
                         <Text style={styles.tagText}>{info.muscle}</Text>
                       </View>
+                      {secondaryCategory(info.id) !== info.muscle && <View style={styles.tag}><Text style={styles.tagText}>{secondaryCategory(info.id)}</Text></View>}
                       <View style={styles.tag}>
                         <Text style={styles.tagText}>{info.equipment}</Text>
                       </View>
