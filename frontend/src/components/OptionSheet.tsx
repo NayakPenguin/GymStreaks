@@ -10,7 +10,7 @@ type Props<T extends string> = {
   kicker: string;
   title: string;
   options: Option<T>[];
-  selected: T;
+  selected?: T; // leave out for a list of actions (nothing pre-ticked; each row shows a › instead)
   onSelect: (v: T) => void;
   onClose: () => void;
 };
@@ -37,7 +37,7 @@ export default function OptionSheet<T extends string>({ visible, kicker: kickerT
                   disabled={o.disabled}
                   onPress={() => onSelect(o.value)}
                   style={[styles.option, on && styles.optionOn, o.disabled && { opacity: 0.45 }]}
-                  accessibilityRole="radio"
+                  accessibilityRole={selected === undefined ? 'button' : 'radio'}
                   accessibilityState={{ selected: on, disabled: o.disabled }}
                 >
                   {o.icon && (
@@ -49,7 +49,11 @@ export default function OptionSheet<T extends string>({ visible, kicker: kickerT
                     <Text style={styles.label}>{o.label}</Text>
                     {!!o.hint && <Text style={styles.hint}>{o.hint}</Text>}
                   </View>
-                  {on && <Feather name="check" size={18} color={colors.text} />}
+                  {selected === undefined ? (
+                    <Feather name="chevron-right" size={20} color={colors.text2} />
+                  ) : (
+                    on && <Feather name="check" size={18} color={colors.text} />
+                  )}
                 </Pressable>
               );
             })}

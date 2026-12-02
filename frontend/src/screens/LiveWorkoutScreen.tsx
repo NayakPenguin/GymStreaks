@@ -247,22 +247,24 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
                     <Text style={styles.exMeta}>
                       {info.muscle} · {ex.sets.filter((s) => s.type !== 'warmup').length} working sets
                     </Text>
-                    <View style={styles.pillRow}>
-                      <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`Learn about ${info.name}`}>
-                        <Feather name="eye" size={13} color={colors.ink} />
-                        <Text style={styles.howToText}>Learn</Text>
-                      </Pressable>
-                      {ex.planId && onNotesChange && (
-                        <NotesPill hasNotes={!!notesOf(ex.planId)} onPress={() => setNotesFor(ex.planId!)} label={info.name} />
-                      )}
-                      <HistoryButton exId={ex.exId} name={info.name} backLabel="Back to workout" />
-                    </View>
                   </View>
                   {exDone && (
                     <View style={styles.exDone}>
                       <Feather name="check" size={13} color={colors.ink} />
                     </View>
                   )}
+                </View>
+
+                {/* Learn · Notes · History on one full-width row */}
+                <View style={styles.pillRow}>
+                  <Pressable onPress={() => setInfoId(ex.exId)} style={[styles.howTo, styles.pillWide]} hitSlop={4} accessibilityLabel={`Learn about ${info.name}`}>
+                    <Feather name="eye" size={13} color={colors.ink} />
+                    <Text style={styles.howToText}>Learn</Text>
+                  </Pressable>
+                  {ex.planId && onNotesChange && (
+                    <NotesPill hasNotes={!!notesOf(ex.planId)} onPress={() => setNotesFor(ex.planId!)} label={info.name} style={styles.pillWide} />
+                  )}
+                  <HistoryButton exId={ex.exId} name={info.name} backLabel="Back to workout" style={styles.pillWide} />
                 </View>
 
                 <View style={styles.tableHead} onLayout={(event) => setTableWidth(event.nativeEvent.layout.width)}>
@@ -551,7 +553,8 @@ const useStyles = makeStyles((colors, { card }) => ({
     elevation: 6,
   },
   fabText: { fontFamily: font.bold, fontSize: 14, color: colors.onPrimary },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  pillRow: { flexDirection: 'row', gap: 6, marginBottom: 10 },
+  pillWide: { flex: 1, justifyContent: 'center', alignSelf: 'stretch', paddingVertical: 7, paddingHorizontal: 6 },
   howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
   howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   infoBtn: {

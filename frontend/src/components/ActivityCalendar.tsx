@@ -37,6 +37,10 @@ export default function ActivityCalendar({ today, firstDate, statusForDate, load
       <Pressable style={styles.titleBtn} accessibilityRole="button" accessibilityLabel={`Show ${mode === 'week' ? 'month' : 'week'}`} onPress={() => setMode(mode === 'week' ? 'month' : 'week')} hitSlop={8}>
         <Feather name="calendar" size={18} color={colors.text} />
         <Text style={styles.title} numberOfLines={1}>{current ? 'This ' : ''}{mode === 'week' ? 'Week' : 'Month'}</Text>
+        {/* Shows the title can be tapped to switch between the week and the whole month */}
+        <View style={styles.expand}>
+          <Feather name={mode === 'week' ? 'maximize-2' : 'minimize-2'} size={12} color={colors.text} />
+        </View>
       </Pressable>
       <Text style={[styles.meta, styles.range]} numberOfLines={1}>{mode === 'week' ? range.label.replace(/, \d{4}$/, '') : range.label}</Text>
       {(['left', 'right'] as const).map((dir) => {
@@ -72,7 +76,8 @@ const useStyles = makeStyles((colors) => ({
   card: { padding: 16, gap: 10 }, head: { flexDirection: 'row', gap: 2, alignItems: 'center' },
   titleBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   range: { flex: 1, textAlign: 'right', marginLeft: 8, marginRight: 2 },
-  title: { fontFamily: font.bold, fontSize: 17, color: colors.text, textDecorationLine: 'underline' },
+  title: { fontFamily: font.bold, fontSize: 17, color: colors.text },
+  expand: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft, marginLeft: -2 },
   arrow: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   meta: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
   return: { fontFamily: font.bold, fontSize: 12, color: colors.text, textDecorationLine: 'underline' },

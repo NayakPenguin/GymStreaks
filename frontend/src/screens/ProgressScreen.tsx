@@ -22,7 +22,9 @@ import {
 } from '../progress';
 import { toBackendId } from '../lib/catalog';
 import { useBackHandler } from '../lib/useBackHandler';
-import { exportProgress } from '../exports/exportActions';
+import { exportProgress, PROGRESS_PDF_NAME } from '../exports/exportActions';
+import { useToast } from '../components/Toast';
+import InfoModal from '../components/InfoModal';
 import { benchmarks, calculateOverallScore, formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -59,6 +61,9 @@ export default function ProgressScreen({ sessions, profile, strength, onProfileC
   );
 }
 
+type LogOrder = 'newest' | 'oldest' | 'gains' | 'drops';
+const ORDER_LABEL: Record<LogOrder, string> = { newest: 'Newest first', oldest: 'Oldest first', gains: 'Biggest score gains', drops: 'Biggest score dips' };
+
 function ProgressHome(props: {
   sessions: Session[];
   profile: Profile;
@@ -73,10 +78,10 @@ function ProgressHome(props: {
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
   const [limit, setLimit] = useState(8);
-  const [logOrder, setLogOrder] = useState<'newest' | 'oldest'>('newest');
+  const [logOrder, setLogOrder] = useState<LogOrder>('newest');
+  const toast = useToast();
   const [sortOpen, setSortOpen] = useState(false);
   const newestSessions = useMemo(() => [...sessions].sort((a,b) => b.date.localeCompare(a.date)), [sessions]);
-  const orderedLogs = logOrder === 'newest' ? newestSessions : [...newestSessions].reverse();
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState<Muscle | 'All'>('All');
   const [exporting, setExporting] = useState(false);
@@ -120,14 +125,41 @@ function ProgressHome(props: {
     }));
   }, [strength, sessions]);
 
+  // Daily logs order: by date, or by how much the Strength Score moved that day (days without a change go last).
+  const orderedLogs = useMemo(() => {
+    if (logOrder === 'newest') return newestSessions;
+    if (logOrder === 'oldest') return [...newestSessions].reverse();
+    const sign = logOrder === 'gains' ? -1 : 1;
+    const deltaOf = (date: string) => dailyScoreChanges.get(date)?.delta ?? null;
+    return [...newestSessions].sort((a, b) => {
+      const da = deltaOf(a.date), db = deltaOf(b.date);
+      if (da === null || db === null) return da === null ? (db === null ? 0 : 1) : -1;
+      return sign * (da - db) || b.date.localeCompare(a.date);
+    });
+  }, [logOrder, newestSessions, dailyScoreChanges]);
+
   const filteredExercises = exercises.filter((id) => matchesExerciseSearch(getExercise(id), search, muscle));
+  // Download the progress PDF: the button shows a spinner straight away (the PDF takes a moment to build) and a
+  // message at the bottom says when it's done and where it went.
   const downloadReport = async () => {
     if (exporting) return;
     setExporting(true); setExportError('');
-    try { await exportProgress(profile, sessions, strength); } catch (error) { setExportError(error instanceof Error ? error.message : 'Could not download the PDF.'); } finally { setExporting(false); }
+    toast.show('Preparing your progress report…', { icon: 'download' });
+    await new Promise((r) => setTimeout(r, 60)); // let the spinner paint before the PDF work starts
+    try {
+      const where = await exportProgress(profile, sessions, strength);
+      if (where === 'saved') toast.show(`Downloaded · ${PROGRESS_PDF_NAME}`, { icon: 'check-circle' });
+      else if (where === 'downloaded') toast.show('Download started · check your Downloads', { icon: 'check-circle' });
+      else if (where === 'shared') toast.show('Choose “Save to Files” to keep the report', { icon: 'info' });
+      else toast.show('Download cancelled', { icon: 'x' });
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Could not download the PDF.');
+      toast.show('Couldn’t download the report', { icon: 'alert-circle' });
+    } finally { setExporting(false); }
   };
 
   return (
+    <>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Brand size={15} />
       <View style={styles.titleRow}>
@@ -192,15 +224,16 @@ function ProgressHome(props: {
             );
           })}
         </View>
-        <View style={{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',gap:10}}>
-        <Text style={[styles.exScoreSub,{fontStyle:'italic',flex:1}]}>Based on your body metrics and gender benchmarks.</Text>
-        <Pressable accessibilityRole="button" accessibilityState={{expanded:showInfo}} onPress={() => setShowInfo(value => !value)} hitSlop={6} style={{alignSelf:'flex-start',paddingVertical:3}}>
-          <Text style={{fontFamily:font.medium,fontSize:12,color:colors.text2,textDecorationLine:'underline'}}>{showInfo ? 'Learn less' : 'Learn more'}</Text>
-        </Pressable>
-        </View>
-        {showInfo && <Text style={styles.info}>
+        {/* One sentence that wraps naturally; "Learn more" opens the explanation in a floating card */}
+        <Text style={[styles.exScoreSub,{fontStyle:'italic'}]}>
+          Based on your body metrics and gender benchmarks.{' '}
+          <Text onPress={() => setShowInfo(true)} accessibilityRole="button" suppressHighlighting style={{fontFamily:font.semibold,fontStyle:'normal',color:colors.text,textDecorationLine:'underline'}}>Learn more</Text>
+        </Text>
+        <InfoModal visible={showInfo} title="How your Strength Score works" onClose={() => setShowInfo(false)}>
+          <Text style={[styles.info, styles.infoPlain]}>
           {'Scores are experimental performance estimates, not population percentiles or medical assessments. The formula uses logged weight and reps, bodyweight and sex-specific benchmark categories. Height is recorded but currently does not change the score; age under 18 is not scored. Missing inputs may use reference defaults.\n\nFor weighted exercises, completed working sets of 1–10 reps qualify; warm-ups are excluded. One rep uses the logged load. For 2–10 reps, estimated one-rep maximum = load × (1 + reps ÷ 30). Weighted pull-ups and dips include bodyweight plus added load. Dumbbell loads follow the per-hand convention.\n\nThe best estimate is converted to an eight-rep equivalent by dividing by (1 + 8 ÷ 30), then multiplied by (reference bodyweight ÷ your bodyweight)^0.67. It is mapped between experimental 15-, 50- and 85-point anchors for the benchmark category. These are points, not verified percentiles.\n\nA repeatability factor uses working sets within 85% of the best estimate: 1 set × 0.94, 2 × 0.97, 3 × 1.00, 4 × 1.02, 5 × 1.03, and 6 or more × 1.04. This factor is experimental.\n\nThe latest scored session is used for each exercise, including decreases. Exercises are averaged within Chest, Back, Arms and Legs; Arms includes shoulders. Overall score = 2.5 × the sum of the four group scores. All four groups are needed. Scores can exceed the nominal 100/1,000 scales. Unweighted rep-only exercises use a separate performance score and do not unlock the overall graph. Unsupported exercises remain unscored.\n\nPR is separate: the single working set with the highest weight × reps. Heaviest is the greatest working-set load. Dragging the graph shows historical scores using only information available on that date.'}
-        </Text>}
+          </Text>
+        </InfoModal>
         <View style={styles.bodyRow}>
           <Feather name="user" size={16} color={colors.text2} />
           <Text style={styles.bodyText}>
@@ -238,13 +271,18 @@ function ProgressHome(props: {
         <>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
             <Text style={styles.section}>Daily logs</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Sort daily logs: ${logOrder === 'newest' ? 'Newest first' : 'Oldest first'}`} hitSlop={8} onPress={() => setSortOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:6}}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Sort daily logs: ${ORDER_LABEL[logOrder]}`} hitSlop={8} onPress={() => setSortOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:6}}>
               <Feather name="filter" size={14} color={colors.text2} />
-              <Text style={{fontFamily:font.medium,fontSize:12.5,color:colors.text2}}>{logOrder === 'newest' ? 'Newest first' : 'Oldest first'}</Text>
+              <Text style={{fontFamily:font.medium,fontSize:12.5,color:colors.text2}}>{ORDER_LABEL[logOrder]}</Text>
               <Feather name="chevron-down" size={14} color={colors.text2} />
             </Pressable>
           </View>
-          <OptionSheet visible={sortOpen} kicker="DAILY LOGS" title="Sort by order" selected={logOrder} options={[{value:'newest',label:'Newest first',icon:'arrow-down'},{value:'oldest',label:'Oldest first',icon:'arrow-up'}]} onSelect={order => {setLogOrder(order);setLimit(8);setSortOpen(false);}} onClose={() => setSortOpen(false)} />
+          <OptionSheet visible={sortOpen} kicker="DAILY LOGS" title="Sort by order" selected={logOrder} options={[
+            {value:'newest',label:ORDER_LABEL.newest,icon:'arrow-down'},
+            {value:'oldest',label:ORDER_LABEL.oldest,icon:'arrow-up'},
+            {value:'gains',label:ORDER_LABEL.gains,hint:'Days your Strength Score went up the most',icon:'trending-up'},
+            {value:'drops',label:ORDER_LABEL.drops,hint:'Days your Strength Score dipped the most',icon:'trending-down'},
+          ]} onSelect={order => {setLogOrder(order);setLimit(8);setSortOpen(false);}} onClose={() => setSortOpen(false)} />
           {orderedLogs.slice(0, limit).map((s) => (
             <View key={s.id} style={styles.day}>
               <View style={styles.dayHead}>
@@ -305,7 +343,7 @@ function ProgressHome(props: {
           ))}
           {limit < sessions.length && (
             <Pressable onPress={() => setLimit((l) => l + 8)} style={styles.more}>
-              <Text style={styles.moreText}>{logOrder === 'newest' ? 'Show older workouts' : 'Show newer workouts'}</Text>
+              <Text style={styles.moreText}>{logOrder === 'newest' ? 'Show older workouts' : logOrder === 'oldest' ? 'Show newer workouts' : 'Show more workouts'}</Text>
               <Feather name="chevron-down" size={16} color={colors.text} />
             </Pressable>
           )}
@@ -349,6 +387,8 @@ function ProgressHome(props: {
       )}
       <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} {sessions.length === 1 ? 'WORKOUT' : 'WORKOUTS'} LOGGED</Text>
     </ScrollView>
+    {toast.view}
+    </>
   );
 }
 
@@ -380,7 +420,12 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
         <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel={backLabel}>
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
-
+        {/* Latest Strength Score for this exercise (out of 100), pinned top right */}
+        {current && (
+          <View style={styles.scoreBadge} accessibilityLabel={`Strength score ${formatScore(current.score)} out of 100`}>
+            <Text style={styles.scoreBadgeText}>{formatScore(current.score)}</Text>
+          </View>
+        )}
       </View>
       <View style={styles.detailTitle}>
         <ExerciseThumb exId={exId} size={46} width={64} radius={12} />
@@ -477,6 +522,9 @@ function Tile({ label, value, unit, color, icon }: { label: string; value: strin
 const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  infoPlain: { backgroundColor: 'transparent', padding: 0, borderWidth: 0, marginTop: 0 },
+  scoreBadge: { minWidth: 64, height: 40, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.limeSoft, borderWidth: 1, borderColor: colors.limeBorder },
+  scoreBadgeText: { fontFamily: font.black, fontSize: 18, color: colors.text, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
   title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
   circleBtn: {
     width: 42,

@@ -1,5 +1,5 @@
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
+import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
 import {
   Animated,
   Easing,
@@ -19,6 +19,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import HistoryButton from '../components/HistoryButton';
+import NameWorkoutDialog from '../components/NameWorkoutDialog';
+import { isDefaultName, nameTaken } from '../lib/workoutNames';
 import NotesSheet, { NotesPill } from '../components/NotesSheet';
 import ExerciseModal from '../components/ExerciseModal';
 import ExerciseThumb from '../components/ExerciseThumb';
@@ -40,6 +42,8 @@ type Props = {
   restSecs: number; // shared rest time (used when the auto rest timer is on)
   onRestChange: (secs: number) => void;
   liveDone?: Map<string, Set<string>>; // live mode: completed set ids per plan exercise in the running workout
+  isNew?: boolean; // just created: leaving with "New Workout" asks for a proper name
+  otherNames?: string[]; // the user's other plan names (a clash must be renamed before leaving)
 };
 
 // While dragging, every exercise folds into a compact row of this height.
@@ -47,7 +51,7 @@ const ROW = 72;
 const GAP = 12;
 const STEP = ROW + GAP;
 
-export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, onDelete, mode = 'plan', restSecs, onRestChange, liveDone }: Props) {
+export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, onDelete, mode = 'plan', restSecs, onRestChange, liveDone, isNew, otherNames = [] }: Props) {
   const isLive = mode === 'live';
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { colors, card } = useTheme();
@@ -68,6 +72,26 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   const dragRef = useRef<{ from: number; to: number } | null>(null);
 
   const count = workout.exercises.length;
+
+  // Leaving (Back / Start) a plan with a clashing name, or a new plan still called "New Workout", asks for a name
+  // first. Saying "keep it" for the default name is remembered for this visit. An empty plan just leaves.
+  const [naming, setNaming] = useState<null | (() => void)>(null);
+  const [keptDefault, setKeptDefault] = useState(false);
+  const leave = (action: () => void) => () => {
+    const clash = nameTaken(workout.name, otherNames);
+    const unnamed = !!isNew && !keptDefault && isDefaultName(workout.name);
+    if (!isLive && count > 0 && (clash || unnamed)) return setNaming(() => action);
+    action();
+  };
+  const goBack = leave(onBack);
+  const goStart = onStart ? leave(onStart) : undefined;
+  // Android Back in the plan editor goes through the same check (the live editor is handled by the app).
+  useBackHandler(() => {
+    if (isLive) return false;
+    if (naming) setNaming(null);
+    else goBack();
+    return true;
+  });
 
   const updateExercise = (planId: string, patch: Partial<PlanExercise>) =>
     onChange({ ...workout, exercises: workout.exercises.map((e) => (e.id === planId ? { ...e, ...patch } : e)) });
@@ -141,7 +165,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
             <Text style={styles.backLiveText}>Back to workout</Text>
           </Pressable>
         ) : (
-          <Pressable onPress={onBack} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to workouts">
+          <Pressable onPress={goBack} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to workouts">
             <Feather name="arrow-left" size={18} color={colors.text} />
           </Pressable>
         )}
@@ -243,16 +267,6 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                         <Text style={styles.exMeta}>
                           {compact ? `${ex.sets.length} ${ex.sets.length === 1 ? 'set' : 'sets'}` : `${info.muscle} · ${info.equipment}`}
                         </Text>
-                        {!compact && (
-                          <View style={styles.pillRow}>
-                            <Pressable onPress={() => setInfoId(ex.exId)} style={styles.howTo} hitSlop={6} accessibilityLabel={`Learn about ${info.name}`}>
-                              <Feather name="eye" size={13} color={colors.ink} />
-                              <Text style={styles.howToText}>Learn</Text>
-                            </Pressable>
-                            <NotesPill hasNotes={!!ex.notes} onPress={() => setNotesFor(ex.id)} label={info.name} />
-                            <HistoryButton exId={ex.exId} name={info.name} backLabel={isLive ? 'Back to editing' : 'Back to plan'} />
-                          </View>
-                        )}
                       </View>
                       {!compact && (
                         <>
@@ -273,6 +287,17 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                       )}
                     </View>
 
+                    {/* Learn · Notes · History on one full-width row, so they never wrap on narrow phones */}
+                    {!compact && (
+                      <View style={styles.pillRow}>
+                        <Pressable onPress={() => setInfoId(ex.exId)} style={[styles.howTo, styles.pillWide]} hitSlop={4} accessibilityLabel={`Learn about ${info.name}`}>
+                          <Feather name="eye" size={13} color={colors.ink} />
+                          <Text style={styles.howToText}>Learn</Text>
+                        </Pressable>
+                        <NotesPill hasNotes={!!ex.notes} onPress={() => setNotesFor(ex.id)} label={info.name} style={styles.pillWide} />
+                        <HistoryButton exId={ex.exId} name={info.name} backLabel={isLive ? 'Back to editing' : 'Back to plan'} style={styles.pillWide} />
+                      </View>
+                    )}
                     {!compact && (
                       <PlanSetsTable
                         exId={ex.exId}
@@ -303,7 +328,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
           </Pressable>
           {!isLive && onStart && (
             <Pressable
-              onPress={onStart}
+              onPress={goStart}
               disabled={empty}
               style={({ pressed }) => [styles.startBtn, { flex: 1, height: 56, paddingVertical: 0, marginBottom: 0 }, empty && styles.startDisabled, pressed && { opacity: 0.85 }]}
             >
@@ -356,6 +381,21 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
           />
         );
       })()}
+
+      {naming && (
+        <NameWorkoutDialog
+          name={workout.name}
+          otherNames={otherNames}
+          onCancel={() => setNaming(null)}
+          onDone={(name) => {
+            const next = naming;
+            setNaming(null);
+            if (isDefaultName(name)) setKeptDefault(true);
+            if (name !== workout.name) onChange({ ...workout, name });
+            next();
+          }}
+        />
+      )}
 
       <RestTimeSheet
         visible={restOpen}
@@ -538,7 +578,8 @@ const useStyles = makeStyles((colors, { kicker }) => ({
   restTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   restSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 2 },
   restLink: { fontFamily: font.bold, color: colors.text, textDecorationLine: 'underline' },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  pillRow: { flexDirection: 'row', gap: 6, marginBottom: 10 },
+  pillWide: { flex: 1, justifyContent: 'center', alignSelf: 'stretch', paddingVertical: 7, paddingHorizontal: 6 },
   howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
   howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   info: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },

@@ -13,6 +13,7 @@ import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
 import { useToast } from './src/components/Toast';
 import { LoadingOverlay, LoadingScreen } from './src/components/Loading';
 import { HistoryProvider } from './src/components/HistoryButton';
+import { DEFAULT_WORKOUT_NAME, dedupeNames, uniqueName } from './src/lib/workoutNames';
 import UpdateBanner from './src/components/UpdateBanner';
 import ConfirmDialog from './src/components/ConfirmDialog';
 import HomeScreen from './src/screens/HomeScreen';
@@ -332,6 +333,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   } : null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [newWorkoutId, setNewWorkoutId] = useState<string | null>(null); // created this visit (asks for a name on leaving)
   const [live, setLive] = useState<LiveState | null>(null);
   const [liveEditing, setLiveEditing] = useState(false); // "Edit workout" opened from the live workout
   const [liveLogged, setLiveLogged] = useState<LiveExercise[]>([]); // latest sets in the live workout (for Edit plan warnings)
@@ -553,6 +555,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     : demoPerson ? longDate(parseDate(demoStart)) : baseStats.since;
 
   const editing = workouts.find((w) => w.id === editingId) ?? null;
+  const listed = workouts.filter((w) => w.exercises.length > 0); // empty plans aren't shown in lists
   const liveWorkout = live ? (workouts.find((w) => w.id === live.routineId) ?? null) : null;
   const effectiveTodayId = todayWorkoutId(workouts, sessions, today, todayPlanId);
   const planned = workouts.find((w) => w.id === effectiveTodayId) ?? null;
@@ -577,7 +580,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       return true;
     }
     if (editingId) {
-      setEditingId(null);
+      closeEditor();
       return true;
     }
     if (sheetOpen) {
@@ -702,14 +705,17 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   };
 
   const newWorkout = () => {
+    const name = uniqueName(DEFAULT_WORKOUT_NAME, workouts.map((w) => w.name));
     if (!online) {
-      const draft: Workout = { id: uid(), name: 'New Workout', focus: [], exercises: [] };
+      const draft: Workout = { id: uid(), name, focus: [], exercises: [] };
+      setNewWorkoutId(draft.id);
       setWorkouts((prev) => [...prev, draft]);
       return setEditingId(draft.id);
     }
     return withBusy('Creating workout…', async () => {
-      const draft: Workout = { id: api.uuid(), name: 'New Workout', focus: [], exercises: [] };
+      const draft: Workout = { id: api.uuid(), name, focus: [], exercises: [] };
       await api.saveRoutine(draft);
+      setNewWorkoutId(draft.id);
       setWorkouts((prev) => [...prev, draft]);
       setEditingId(draft.id);
     });
@@ -733,6 +739,33 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       throw error;
     } finally { busyRef.current = false; }
   };
+
+  // Leaving the plan editor: a plan with no exercises isn't kept (it would only clutter the lists).
+  const closeEditor = () => {
+    const w = editing;
+    setEditingId(null);
+    setNewWorkoutId(null);
+    if (!w || w.exercises.length > 0) return;
+    const p = pendingSaves.current[w.id];
+    if (p) clearTimeout(p.timer);
+    delete pendingSaves.current[w.id];
+    setWorkouts((prev) => prev.filter((x) => x.id !== w.id));
+    if (todayPlanId === w.id) setTodayPlanId(null);
+    if (online) api.deleteRoutine(w.id).catch(() => {});
+    toast.show('Empty workout removed', { icon: 'trash-2' });
+  };
+
+  // Plans saved with the same name (e.g. the app closed while a clash was on screen) get their own number:
+  // "Push Day", "Push Day 2"… Checked whenever the editor is closed.
+  useEffect(() => {
+    if (editingId) return;
+    const changed = dedupeNames(workouts);
+    if (!changed.length) return;
+    const byId = new Map(changed.map((w) => [w.id, w]));
+    setWorkouts((prev) => prev.map((w) => byId.get(w.id) ?? w));
+    changed.forEach(queueSave);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workouts, editingId]);
 
   const createStarters = () =>
     withBusy('Adding starter workouts…', async () => {
@@ -870,8 +903,10 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
           workout={editing}
           isToday={editing.id === effectiveTodayId}
           onChange={changeWorkout}
-          onBack={() => setEditingId(null)}
+          onBack={closeEditor}
           onStart={() => startWorkout(editing.id)}
+          isNew={editing.id === newWorkoutId}
+          otherNames={workouts.filter((w) => w.id !== editing.id).map((w) => w.name)}
           onDelete={() => deleteWorkout(editing)}
           restSecs={restSecs}
           onRestChange={changeRest}
@@ -926,7 +961,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             <WorkoutsTab
               sessions={sessions}
               onStart={(workout) => startWorkout(workout.id)}
-              workouts={workouts}
+              workouts={listed}
               todayId={effectiveTodayId}
               completedToday={todayStatus === 'workout'}
               onOpen={(w) => setEditingId(w.id)}
@@ -944,7 +979,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               onProfileChange={changeProfile}
               workoutDays={workoutDays}
               since={since}
-              planCount={workouts.length}
+              planCount={listed.length}
               sessions={sessions}
               onOpenWorkouts={() => setTab('workouts')}
               email={account?.user.email}
@@ -958,7 +993,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       </SafeAreaView>
       <SelectWorkoutSheet
         visible={sheetOpen}
-        workouts={workouts}
+        workouts={listed}
         selectedId={effectiveTodayId}
         onClose={() => setSheetOpen(false)}
         onChoose={(w) => {

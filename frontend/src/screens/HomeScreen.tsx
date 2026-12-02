@@ -6,6 +6,7 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Brand, FlameMascot } from '../components/Decor';
 import ActivityCalendar from '../components/ActivityCalendar';
 import BodySheet from '../components/BodySheet';
+import InfoModal, { InfoText } from '../components/InfoModal';
 import { Profile, Session, shortLabel, topLifts } from '../progress';
 import { formatHeight, formatWeight } from '../lib/units';
 import ExerciseThumb from '../components/ExerciseThumb';
@@ -108,6 +109,7 @@ export default function HomeScreen(p: Props) {
   const { colors, card, scheme, setMode } = useTheme();
   const styles = useStyles();
   const [bodyOpen, setBodyOpen] = useState(false);
+  const [liftsInfo, setLiftsInfo] = useState(false);
   const measurementsDefault = p.profile.measurementsDefault || !(p.profile.weight > 0 && p.profile.height > 0);
   const bodyText = measurementsDefault ? 'Add your weight & height' : `${formatWeight(p.profile.weight, p.profile.weightUnit)} · ${formatHeight(p.profile.height, p.profile.heightUnit)}`;
   const lifts = topLifts(p.sessions, 3);
@@ -167,10 +169,16 @@ export default function HomeScreen(p: Props) {
       {/* Best lifts: the three heaviest lifts so far (by estimated one-rep max) */}
       <View style={styles.liftsHead}>
         <Text style={styles.liftsTitle}>Best lifts</Text>
-        <Pressable onPress={p.onOpenProgress} hitSlop={8} accessibilityRole="button" accessibilityLabel="Open Progress">
-          <Text style={styles.liftsLink}>All progress</Text>
+        <Pressable onPress={() => setLiftsInfo(true)} hitSlop={10} style={styles.infoBtn} accessibilityRole="button" accessibilityLabel="How best lifts are worked out">
+          <Feather name="info" size={15} color={colors.text2} />
         </Pressable>
       </View>
+      <InfoModal visible={liftsInfo} title="How best lifts work" onClose={() => setLiftsInfo(false)}>
+        <InfoText>
+          Each lift is ranked by its estimated one-rep max: the most you could lift once, worked out from your best working set as weight × (1 + reps ÷ 30).
+        </InfoText>
+        <InfoText>Warm-up sets and bodyweight-only sets don’t count. The card shows the actual set behind the estimate.</InfoText>
+      </InfoModal>
       {lifts.length ? (
         <View style={styles.lifts}>
           {lifts.map((l, i) => (
@@ -386,7 +394,8 @@ const useStyles = makeStyles((colors) => ({
   heroSince: { fontFamily: font.semibold, fontSize: 16, color: colors.text, marginTop: 12 },
   heroStats: { fontFamily: font.semibold, fontSize: 13.5, color: colors.text, marginTop: 6 },
 
-  liftsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: -4, paddingHorizontal: 2 },
+  liftsHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: -4, paddingHorizontal: 2 },
+  infoBtn: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   liftsTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
   liftsLink: { fontFamily: font.bold, fontSize: 12.5, color: colors.text2, textDecorationLine: 'underline' },
   lifts: { flexDirection: 'row', gap: 10 },

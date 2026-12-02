@@ -7,7 +7,7 @@ import { Workout } from '../data';
 import { Profile, Session } from '../progress';
 import { StrengthOverview } from '../strength';
 import { exportWorkoutData, parseWorkoutFile } from './workoutFormat';
-import { downloadFile } from './files';
+import { downloadFile, saveFile } from './files';
 import { buildWorkoutWorkbook } from './workbook';
 import { buildProgressPdf, buildWorkoutPdf } from './pdfReports';
 
@@ -28,6 +28,7 @@ export async function exportWorkouts(workouts: Workout[], format: 'json' | 'xlsx
   return downloadFile(await buildWorkoutPdf(workouts, await pdfFont()), 'gymstreaks-workouts.pdf', 'application/pdf');
 }
 
+export const PROGRESS_PDF_NAME = 'gymstreaks-progress.pdf';
 export async function exportProgress(profile: Profile, sessions: Session[], strength: StrengthOverview | null) {
-  return downloadFile(await buildProgressPdf(profile, sessions, strength, await pdfFont()), 'gymstreaks-progress.pdf', 'application/pdf');
+  return saveFile(await buildProgressPdf(profile, sessions, strength, await pdfFont()), PROGRESS_PDF_NAME, 'application/pdf');
 }

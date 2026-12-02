@@ -1,5 +1,5 @@
 import { ComponentRef, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Line } from 'react-native-svg';
@@ -7,6 +7,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { SessionSummary } from '../data';
+import { compareWeight } from '../lib/weightCompare';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = { summary: SessionSummary; workoutDays: number; onDone: () => void };
@@ -26,6 +27,14 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
   const weightFontSize = weightWidth > 0 ? Math.max(1, (cardSize.width - 64) * 100 / weightWidth) : 72;
   const durationLabel = summary.minutes >= 60 ? `${Math.floor(summary.minutes / 60)} hr${summary.minutes % 60 ? ` ${summary.minutes % 60} min` : ''}` : `${summary.minutes} min`;
   const [toast, setToast] = useState('');
+  const [fun] = useState(() => compareWeight(summary.volume)); // one "that's like lifting…" line per card
+  // The card is laid out at full Story size (what Save/Share capture as 1080×1920); on screen it's shown smaller.
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const CARD_W = Math.min(screenW - 40, 360);
+  const CARD_H = (CARD_W * 16) / 9;
+  const previewH = Math.min(CARD_H, Math.max(320, screenH * 0.5));
+  const scale = previewH / CARD_H;
+  const previewW = CARD_W * scale;
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -85,8 +94,10 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={{width:'100%',maxWidth:420,alignSelf:'center',borderRadius:20,overflow:'hidden'}}>
-        <View ref={cardRef} collapsable={false} onLayout={e => setCardSize(e.nativeEvent.layout)} style={{width:'100%',aspectRatio:9/16,backgroundColor:darkCard ? '#101010' : '#fafafa',paddingHorizontal:32,paddingVertical:32,overflow:'hidden',justifyContent:'center'}}>
+        <View style={{width:previewW,height:previewH,alignSelf:'center',borderRadius:20,overflow:'hidden'}}>
+        {/* Scaled for display only; the card inside keeps its full size so the saved image stays sharp */}
+        <View style={{position:'absolute',width:CARD_W,height:CARD_H,left:(previewW - CARD_W) / 2,top:(previewH - CARD_H) / 2,transform:[{scale}]}}>
+        <View ref={cardRef} collapsable={false} onLayout={e => setCardSize(e.nativeEvent.layout)} style={{width:CARD_W,height:CARD_H,backgroundColor:darkCard ? '#101010' : '#fafafa',paddingHorizontal:32,paddingVertical:32,overflow:'hidden',justifyContent:'center'}}>
           <Svg width={cardSize.width} height={cardSize.height} style={StyleSheet.absoluteFill}>
             {Array.from({length:Math.ceil(cardSize.width/24)},(_,i) => <Line key={`x${i}`} x1={i*24} x2={i*24} y1={0} y2={cardSize.height} stroke={ink} strokeOpacity={0.09} />)}
             {Array.from({length:Math.ceil(cardSize.height/24)},(_,i) => <Line key={`y${i}`} y1={i*24} y2={i*24} x1={0} x2={cardSize.width} stroke={ink} strokeOpacity={0.09} />)}
@@ -105,6 +116,14 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
             <Text accessibilityLabel={`${summary.volume.toLocaleString()} kilograms`} numberOfLines={1} adjustsFontSizeToFit style={{fontFamily:font.black,fontSize:weightFontSize,lineHeight:weightFontSize * 0.95,includeFontPadding:false,color:darkCard ? '#deff00' : '#a4b500'}}>{summary.volume.toLocaleString()}<Text style={{color:ink,fontSize:weightFontSize * 0.5}}> kg</Text></Text>
           </View>
           <Text style={{fontFamily:font.medium,color:ink,marginTop:0}}>TOTAL WEIGHT LIFTED</Text>
+          {fun && (
+            <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:12,paddingVertical:8,paddingHorizontal:10,borderRadius:12,backgroundColor:darkCard ? '#ffffff12' : '#10101009'}}>
+              <View style={{width:38,height:38,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:darkCard ? '#deff001f' : '#a4b5001a'}}>
+                <Text style={{fontSize:22}}>{fun.emoji}</Text>
+              </View>
+              <Text style={{flex:1,fontFamily:font.bold,fontSize:14.5,lineHeight:19,color:ink}}>{fun.text}</Text>
+            </View>
+          )}
           <View style={{borderTopWidth:1,borderColor:ink,marginTop:18,paddingTop:18,flexDirection:'row',gap:12}}>
             <View style={{flex:1,borderWidth:1,borderColor:darkCard ? '#deff0033' : '#a4b50033',backgroundColor:darkCard ? '#deff001a' : '#a4b50014',borderRadius:8,paddingHorizontal:10,paddingVertical:6}}>
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue,{color:ink,textAlign:'center'}]}>{durationLabel}</Text>
@@ -122,6 +141,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
               </View>
             </View>
           </View>}
+        </View>
         </View>
 
         <View pointerEvents="none" style={[StyleSheet.absoluteFill,{borderRadius:20,borderWidth:2,borderColor:darkCard ? '#deded8' : '#55554e'}]} />
@@ -145,9 +165,9 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
           />
           <Action label="Save" onPress={save} icon={<Feather name="download" size={24} color={colors.text} />} />
           <Action label="Share" onPress={shareImage} icon={<Feather name="share" size={23} color={colors.text} />} />
-          <Action label="More" onPress={shareText} icon={<Feather name="more-horizontal" size={24} color={colors.text} />} />
+          <Action label="Share text" onPress={shareText} icon={<Feather name="message-square" size={23} color={colors.text} />} />
         </View>
-        <Text style={styles.hint}>Instagram and Share open your phone’s share sheet with the card as an image.</Text>
+        <Text style={styles.hint}>Instagram, Save and Share use the full Story-size image (1080 × 1920). Share text sends a short message instead.</Text>
       </ScrollView>
 
       {!!toast && (

@@ -56,7 +56,7 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
       <Text style={styles.sub}>Choose a plan to train or edit.</Text>
 
       {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
-      <OptionSheet visible={transfer === 'export'} kicker="YOUR PLANS" title="Export workouts" selected="json" options={[
+      <OptionSheet visible={transfer === 'export'} kicker="YOUR PLANS" title="Export workouts" options={[
         { value: 'xlsx', label: 'Excel (.xlsx)', hint: 'Overview and every planned set', icon: 'grid' },
         { value: 'pdf', label: 'PDF (.pdf)', hint: 'A readable copy of your plans', icon: 'file-text' },
         { value: 'json', label: 'JSON (.json)', hint: 'Import these plans into GymStreaks', icon: 'code' },
