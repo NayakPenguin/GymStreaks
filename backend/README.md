@@ -181,7 +181,7 @@ const { data, error } = await supabase
   .range(0, 19)
 ```
 
-Call `get_workout_calendar` with inclusive start/end dates and the user's current local date. It returns one row per date with the completed session count, rest-day flag, assigned routine ID, and a status: `trained`, `rest`, `scheduled`, `skipped`, or `none`. Multiple sessions on one date count as one training day for streak/calendar activity. A past date is `skipped` only when the schedule history shows a routine assigned to that weekday on that date and neither a completed workout nor a rest day exists.
+Call `get_workout_calendar` with inclusive start/end dates and the user's current local date. It returns one row per date with the completed session count, rest-day flag, assigned routine ID, and a status: `trained`, `rest`, `scheduled`, `skipped`, or `none`. Multiple sessions on one date count as one training day for streak/calendar activity. After migration `20261202000200_infer_past_rest_days.sql`, past dates from the first recorded workout/rest day with no completed workout are inferred as `rest`, including previously skipped scheduled days. Today stays open unless explicitly logged. Completed workouts take priority over rest.
 
 Mark a rest day by inserting its local date into `rest_days`; undo it by deleting that user's date. The composite primary key prevents duplicate rest-day entries. Call `get_exercise_progress` with a catalog ID and optional inclusive date bounds to get the highest logged weight per local date. Bodyweight sets have no weight and do not create a weight progress point.
 
@@ -223,7 +223,7 @@ Formula and benchmarks: `/STRENGTH_ENGINE.md` and `/gymstreaks_benchmarks.csv`. 
 - `routines`, `routine_exercises`, and `routine_sets` hold the plan, with ordered exercises and a reps and weight target for each set.
 - `routine_weekdays` and `routine_weekday_history` hold current and historical weekday assignments.
 - `workout_sessions`, `workout_session_exercises`, and `workout_sets` hold drafts and completed workouts separately from routine targets. Each session keeps its workout name and local date. Removing a routine clears its link from the session and preserves the completed sets.
-- `rest_days` records explicit rest days by user and local date.
+- `rest_days` records explicit rest days by user and local date. Historical missing days are inferred as rest when reading calendar/stats; no synthetic rows or cron job are needed.
 - `account_preferences` and `body_measurements` hold the profile and bodyweight history.
 
 Weights are stored in kilograms. A missing weight represents a bodyweight set or an unset routine target. A logged workout stores the local date separately from its timestamps so calendar queries can use the date recorded at the time.

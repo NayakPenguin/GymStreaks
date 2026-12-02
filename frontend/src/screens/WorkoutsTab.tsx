@@ -15,6 +15,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 type Props = {
   workouts: Workout[];
   todayId: string | null;
+  completedToday?: boolean;
   sessions: Session[];
   onStart: (w: Workout) => void;
   onOpen: (w: Workout) => void;
@@ -26,7 +27,7 @@ type Props = {
 };
 
 // The Workouts section: every saved workout. Tap one to edit it or start it.
-export default function WorkoutsTab({ workouts, todayId, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport }: Props) {
+export default function WorkoutsTab({ workouts, todayId, completedToday = false, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [confirm, setConfirm] = useState<Workout | null>(null);
@@ -48,12 +49,11 @@ export default function WorkoutsTab({ workouts, todayId, sessions, onStart, onOp
       <View style={styles.titleRow}>
         <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Workouts</Text>
         <View style={styles.headerActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Import workouts" hitSlop={5} style={[styles.headerButton, (exporting || loading) && { opacity: 0.4 }]} disabled={exporting || loading} onPress={() => setTransfer('import')}><Feather name="upload" size={18} color={colors.text} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Export workouts" hitSlop={5} style={[styles.headerButton, (exporting || !workouts.length || loading) && { opacity: 0.4 }]} disabled={exporting || !workouts.length || loading} onPress={() => setTransfer('export')}>{exporting ? <ActivityIndicator size="small" color={colors.text} /> : <Feather name="download" size={18} color={colors.text} />}</Pressable>
           <Pressable onPress={onNew} style={styles.plus} hitSlop={5} accessibilityRole="button" accessibilityLabel="New workout" disabled={loading}><Feather name="plus" size={18} color={colors.ink} /></Pressable>
         </View>
       </View>
-      <Text style={styles.sub}>Choose a plan to start training, or edit it to make it yours.</Text>
+      <Text style={styles.sub}>Choose a plan to train or edit.</Text>
 
       {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
       <OptionSheet visible={transfer === 'export'} kicker="YOUR PLANS" title="Export workouts" selected="json" options={[
@@ -94,9 +94,9 @@ export default function WorkoutsTab({ workouts, todayId, sessions, onStart, onOp
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <MaterialCommunityIcons name="fire" size={15} color={colors.limeDark} />
-            <Text style={styles.sectionTitle}>Planned for today</Text>
+            <Text style={styles.sectionTitle}>{completedToday ? 'Workout done today' : 'Planned for today'}</Text>
           </View>
-          <WorkoutCard workout={today} isToday onStart={() => onStart(today)} lastDone={lastDone.get(today.id)} disabled={loading} onPress={() => onOpen(today)} onDelete={() => setConfirm(today)} />
+          <WorkoutCard workout={today} isToday completed={completedToday} onStart={() => onStart(today)} lastDone={lastDone.get(today.id)} disabled={loading} onPress={() => onOpen(today)} onDelete={() => setConfirm(today)} />
         </View>
       )}
 

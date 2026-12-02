@@ -34,7 +34,9 @@ async function main() {
   const font = readFileSync('node_modules/@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf');
   const plansPdf = await buildWorkoutPdf(notes, font);
   assert.ok((await PDFDocument.load(plansPdf)).getPageCount() >= 2);
-  const [a, b] = buildDemoPeople(new Date(2026, 11, 1));
+  const people = buildDemoPeople(new Date(2026, 11, 1));
+  const a = people.find(person => person.id === 'a')!;
+  const b = people.find(person => person.id === 'b')!;
   const overview = computeOverview(b.sessions.map((session) => ({ id: session.id, date: session.date, bodyweightKg: session.bodyweight, exercises: session.exercises.map((exercise) => ({ exerciseId: toBackendId(exercise.exId), sets: exercise.sets.map((set) => ({ kg: set.kg, reps: set.reps, warmup: false })) })) })), { sex: 'male', age: b.profile.age, heightCm: b.profile.height }, '2026-12-01');
   const progressPdf = await buildProgressPdf(b.profile, b.sessions, overview, font);
   assert.ok((await PDFDocument.load(progressPdf)).getPageCount() > 3, 'all history is paginated');

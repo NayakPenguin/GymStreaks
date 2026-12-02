@@ -20,7 +20,7 @@ export default function DemoPeopleScreen({ people, onSelect, onExit }: Props) {
         <Text style={styles.intro}>Explore different training histories. Switch people any time to compare their progress.</Text>
         {people.map((person) => (
           <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Open ${person.name}`} onPress={() => onSelect(person)} style={({ pressed }) => [card, styles.person, pressed && { opacity: 0.75 }]}>
-            <View style={styles.avatar}><Text style={styles.initial}>{person.id.toUpperCase()}</Text></View>
+            <View style={styles.avatar}><Text style={styles.initial}>{person.name.replace('Person ', '')}</Text></View>
             <View style={styles.details}>
               <Text style={styles.name}>{person.name}</Text>
               <Text style={styles.description}>{person.description}</Text>

@@ -35,14 +35,13 @@ function friendly(e: unknown): string {
 }
 
 type Props = {
-  onDemo: () => void;
   onDeveloperDemo: () => void;
   // Keeps this screen up after the reset code signs the user in, until the new password is saved.
   onHold: (hold: boolean) => void;
 };
 
 // Welcome + create account / sign in. Email sign-up is confirmed with a 6-digit code sent by email.
-export default function AuthScreen({ onDemo, onDeveloperDemo, onHold }: Props) {
+export default function AuthScreen({ onDeveloperDemo, onHold }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [mode, setMode] = useState<Mode>('signup');
@@ -398,10 +397,7 @@ export default function AuthScreen({ onDemo, onDeveloperDemo, onHold }: Props) {
             </Pressable>
           )}
 
-          <Pressable onPress={onDemo} disabled={disabled} style={({ pressed }) => [styles.demo, pressed && { opacity: 0.8 }]}>
-            <Feather name="play-circle" size={17} color={colors.text} />
-            <Text style={styles.demoText}>Explore the demo (no account)</Text>
-          </Pressable>
+
         </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

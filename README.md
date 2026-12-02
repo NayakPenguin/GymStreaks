@@ -89,14 +89,16 @@ To connect to Supabase, copy `frontend/.env.example` to `frontend/.env.local` an
 
 ### Local demo people
 
-In development mode, the offline demo opens a Person A–D picker instead of onboarding. Choose a person to open Progress; use **Switch person** to return to the picker. Switching resets in-memory edits.
+In development mode, the offline demo opens a Person A–F picker instead of onboarding. Choose a person to open Progress; use **Switch person** to return to the picker. Switching resets in-memory edits.
 
 | Person | Sample history | Expected graph |
 |---|---|---|
-| A | One chest day and one back day | Locked until Arms and Legs are recorded |
-| B | Three months, all four groups | Steady growth |
-| C | One year, all four groups | Steady growth over a longer period |
-| D | One year, all four groups | Climb, plateau, setback and recovery |
+| A | Brand new, no workouts | Empty history, no automatic plan |
+| B | First workout yesterday | Partial score, next plan suggested |
+| C | One chest day and one back day | Locked until Arms and Legs are recorded |
+| D | Three months, all four groups | Steady growth |
+| E | One year plus today completed | Varied sets, PR differs from heaviest |
+| F | One year with recovery | Plateau, setback, recovery and varied sets |
 
 On Progress, touch or drag across the strength graph to update the main strength score for the selected date. A compact row shows the selected date on the left and “Drag to inspect” on the right. Hidden markers remain selectable; all history stays visible.
 

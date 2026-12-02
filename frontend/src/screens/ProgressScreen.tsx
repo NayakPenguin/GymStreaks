@@ -1,7 +1,7 @@
 import OptionSheet from '../components/OptionSheet';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import BodySheet from '../components/BodySheet';
 import { Brand, DumbbellMark } from '../components/Decor';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
@@ -80,6 +80,7 @@ function ProgressHome(props: {
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState<Muscle | 'All'>('All');
   const [exporting, setExporting] = useState(false);
+  const [exerciseTextHeights, setExerciseTextHeights] = useState<Record<string, number>>({});
   const [exportError, setExportError] = useState('');
   const [selectedScoreDate, setSelectedScoreDate] = useState<string | null>(null);
 
@@ -140,15 +141,7 @@ function ProgressHome(props: {
       {/* Strength score (Strength Engine V1, 1,000-point scale) */}
       <View style={[card, styles.scoreCard]}>
         <View style={styles.scoreHead}>
-          <Pressable onPress={() => setShowInfo((v) => !v)} style={styles.scoreLabelRow} hitSlop={6}>
-            <Text style={styles.scoreLabel}>Strength Score</Text>
-            {overall?.experimental !== false && (
-              <View style={styles.previewChip}>
-                <Text style={styles.previewText}>PREVIEW</Text>
-              </View>
-            )}
-            <Feather name="info" size={15} color={colors.text2} />
-          </Pressable>
+          <Text style={styles.scoreLabel}>Strength Score</Text>
           {gain !== null && (
             <View style={{ alignItems: 'flex-end' }}>
               <View style={styles.gainChip}>
@@ -179,12 +172,6 @@ function ProgressHome(props: {
               : 'Train Chest, Back, Arms, and Legs. Log at least one scored exercise in each group to unlock your strength graph.'}
           </Text>
         )}
-        {showInfo && (
-          <Text style={styles.info}>
-            Each lift gets a score (about 50 = typical trained lifter, 100+ = elite) from your best set, adjusted for bodyweight. Your
-            overall score equally weights Chest, Back, Arms, and Legs on a nominal 1,000-point scale. Arms includes both shoulder and arm exercises. Each exercise counts toward one primary group. Completed working sets of 1–10 reps with a supported load can unlock a group; warm-ups and unweighted rep-only exercises do not. Current scores use your latest scored session. Benchmarks are experimental, so treat this as a preview.
-          </Text>
-        )}
         {total !== null && series.length > 0 ? (
           <InteractiveStrengthChart data={series} selectedDate={selectedScoreDate} onSelectDate={setSelectedScoreDate} />
         ) : (
@@ -205,10 +192,19 @@ function ProgressHome(props: {
             );
           })}
         </View>
+        <View style={{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',gap:10}}>
+        <Text style={[styles.exScoreSub,{fontStyle:'italic',flex:1}]}>Based on your body metrics and gender benchmarks.</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:showInfo}} onPress={() => setShowInfo(value => !value)} hitSlop={6} style={{alignSelf:'flex-start',paddingVertical:3}}>
+          <Text style={{fontFamily:font.medium,fontSize:12,color:colors.text2,textDecorationLine:'underline'}}>{showInfo ? 'Learn less' : 'Learn more'}</Text>
+        </Pressable>
+        </View>
+        {showInfo && <Text style={styles.info}>
+          {'Scores are experimental performance estimates, not population percentiles or medical assessments. The formula uses logged weight and reps, bodyweight and sex-specific benchmark categories. Height is recorded but currently does not change the score; age under 18 is not scored. Missing inputs may use reference defaults.\n\nFor weighted exercises, completed working sets of 1–10 reps qualify; warm-ups are excluded. One rep uses the logged load. For 2–10 reps, estimated one-rep maximum = load × (1 + reps ÷ 30). Weighted pull-ups and dips include bodyweight plus added load. Dumbbell loads follow the per-hand convention.\n\nThe best estimate is converted to an eight-rep equivalent by dividing by (1 + 8 ÷ 30), then multiplied by (reference bodyweight ÷ your bodyweight)^0.67. It is mapped between experimental 15-, 50- and 85-point anchors for the benchmark category. These are points, not verified percentiles.\n\nA repeatability factor uses working sets within 85% of the best estimate: 1 set × 0.94, 2 × 0.97, 3 × 1.00, 4 × 1.02, 5 × 1.03, and 6 or more × 1.04. This factor is experimental.\n\nThe latest scored session is used for each exercise, including decreases. Exercises are averaged within Chest, Back, Arms and Legs; Arms includes shoulders. Overall score = 2.5 × the sum of the four group scores. All four groups are needed. Scores can exceed the nominal 100/1,000 scales. Unweighted rep-only exercises use a separate performance score and do not unlock the overall graph. Unsupported exercises remain unscored.\n\nPR is separate: the single working set with the highest weight × reps. Heaviest is the greatest working-set load. Dragging the graph shows historical scores using only information available on that date.'}
+        </Text>}
         <View style={styles.bodyRow}>
           <Feather name="user" size={16} color={colors.text2} />
           <Text style={styles.bodyText}>
-            {formatWeight(profile.weight, profile.weightUnit)} · {formatHeight(profile.height, profile.heightUnit)} · {profile.gender}
+            {formatWeight(profile.weight, profile.weightUnit)} · {formatHeight(profile.height, profile.heightUnit)}
           </Text>
           <View style={styles.currentTag}>
             <Text style={styles.currentText}>Current</Text>
@@ -329,16 +325,19 @@ function ProgressHome(props: {
               const score = exerciseScore.get(toBackendId(exId));
               return (
                 <Pressable key={exId} onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
-                  <ExerciseThumb exId={exId} size={66} width={76} radius={12} />
-                  <View style={{ flex: 1, gap: 7 }}>
+                  <ExerciseThumb exId={exId} size={exerciseTextHeights[exId] ?? 100} width={84} radius={12} />
+                  <View onLayout={event => {
+                    const height = event.nativeEvent.layout.height;
+                    setExerciseTextHeights(previous => previous[exId] === height ? previous : {...previous, [exId]:height});
+                  }} style={{ flex: 1, gap: 7 }}>
                     <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
                       <Text style={[styles.exItemName,{flexShrink:1}]} numberOfLines={2}>{getExercise(exId).name}</Text>
                       <View style={{backgroundColor:colors.lime,borderRadius:radius.pill,paddingHorizontal:9,paddingVertical:5}}><Text style={{fontFamily:font.extrabold,fontSize:12.5,color:colors.ink}}>Score {score ? formatScore(score.score) : '—'}</Text></View>
                     </View>
                     <Text style={styles.exItemMeta}>{hist.length} sessions · last {last ? shortLabel(last.date) : '—'}</Text>
                     <View style={styles.exerciseStats}>
-                      <View style={styles.scoreChip}><Text style={{fontFamily:font.regular,fontSize:12,color:colors.text2}}>PR <Text style={styles.scoreChipText}>{pr ? `${formatKg(pr.kg)} kg × ${pr.reps}` : '—'}</Text></Text></View>
-                      <View style={styles.scoreChip}><Text style={{fontFamily:font.regular,fontSize:12,color:colors.text2}}>Heaviest <Text style={styles.scoreChipText}>{heaviest ? `${formatKg(heaviest.kg)} kg × ${heaviest.reps}` : '—'}</Text></Text></View>
+                      <View accessibilityLabel={`Personal record: ${pr ? `${pr.kg} kilograms, ${pr.reps} reps` : 'none'}`} style={styles.scoreChip}><MaterialCommunityIcons name="trophy-outline" size={13} color={colors.text2} /><Text style={styles.scoreChipText}>{pr ? `${formatKg(pr.kg)} kg × ${pr.reps}` : '—'}</Text></View>
+                      <View accessibilityLabel={`Heaviest set: ${heaviest ? `${heaviest.kg} kilograms, ${heaviest.reps} reps` : 'none'}`} style={styles.scoreChip}><MaterialCommunityIcons name="weight-kilogram" size={13} color={colors.text2} /><Text style={styles.scoreChipText}>{heaviest ? `${formatKg(heaviest.kg)} kg × ${heaviest.reps}` : '—'}</Text></View>
                     </View>
                   </View>
                   <Feather name="chevron-right" size={18} color={colors.text3} />
@@ -418,6 +417,7 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
             <Text style={styles.scoreOf}>/100</Text>
           </View>
           <Text style={styles.exScoreSub}>{selectedExercisePoint ? 'Selected session' : 'Latest scored session'}{current.stale ? ' · not trained for 90+ days' : ''}</Text>
+          <Text style={[styles.exScoreSub,{fontStyle:'italic'}]}>Based on bodyweight and sex-specific benchmarks.</Text>
           {chart.length > 0 && <InteractiveStrengthChart data={chart} selectedDate={selectedExerciseDate} onSelectDate={setSelectedExerciseDate} />}
         </View>
       )}
@@ -503,7 +503,7 @@ const useStyles = makeStyles((colors) => ({
   partialText: { fontFamily: font.extrabold, fontSize: 10, letterSpacing: 0.6, color: colors.text2 },
   lockedGraph: { height: 170, alignItems: 'center', justifyContent: 'center', gap: 10 },
   chartNote: { fontFamily: font.medium, fontSize: 12, color: colors.text3, textAlign: 'center' },
-  scoreChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.line, marginRight: 6 },
+  scoreChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.line, marginRight: 0 },
   scoreChipText: { fontFamily: font.extrabold, fontSize: 12.5, color: colors.text },
   exScore: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   exScoreValue: { fontFamily: font.black, fontSize: 34, color: colors.text, letterSpacing: -1 },
@@ -536,7 +536,7 @@ const useStyles = makeStyles((colors) => ({
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dayTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text, letterSpacing: -0.2 },
   dayBody: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dayBodyText: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginRight: 6 },
+  dayBodyText: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginRight: 0 },
   dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   workoutTag: { paddingVertical: 2 },
   workoutTagText: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text },
@@ -554,7 +554,7 @@ const useStyles = makeStyles((colors) => ({
   empty: { fontFamily: font.medium, fontSize: 14, color: colors.text2, textAlign: 'center', paddingVertical: 20 },
 
   exportError: { fontFamily: font.medium, fontSize: 12, color: colors.danger, lineHeight: 18 },
-  exerciseStats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  exerciseStats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   prText: { fontFamily: font.bold, fontSize: 12.5, color: colors.text },
   section: { fontFamily: font.extrabold, fontSize: 17, color: colors.text, letterSpacing: -0.2, marginTop: 4 },
   exItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18 },

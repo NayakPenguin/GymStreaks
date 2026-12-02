@@ -174,7 +174,7 @@ export default function HomeScreen(p: Props) {
       {lifts.length ? (
         <View style={styles.lifts}>
           {lifts.map((l, i) => (
-            <Pressable key={l.exId} onPress={p.onOpenProgress} style={[card, styles.lift, i === 0 && (scheme === 'dark' ? styles.liftTopDark : styles.liftTop)]} accessibilityRole="button" accessibilityLabel={`${getExercise(l.exId).name}: ${formatKg(l.kg)} kilograms for ${l.reps}`}>
+            <View key={l.exId} accessible style={[card, styles.lift, i === 0 && (scheme === 'dark' ? styles.liftTopDark : styles.liftTop)]} accessibilityLabel={`${getExercise(l.exId).name}: ${formatKg(l.kg)} kilograms for ${l.reps}`}>
               {i === 0 && <GoldShine />}
               <View style={[styles.liftRank, i === 0 && styles.liftRankTop]}>
                 {i === 0 ? <MaterialCommunityIcons name="trophy-outline" size={13} color={colors.ink} /> : <Text style={styles.liftRankText}>{i + 1}</Text>}
@@ -184,7 +184,7 @@ export default function HomeScreen(p: Props) {
                 {formatKg(l.kg)}<Text style={styles.liftUnit}> kg</Text>
               </Text>
               <Text style={styles.liftSub} numberOfLines={1}>× {l.reps} · {shortLabel(l.date)}</Text>
-            </Pressable>
+            </View>
           ))}
         </View>
       ) : (
@@ -247,7 +247,7 @@ function TodayCard(p: Props & { bodyText: string; onEditBody: () => void }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={kicker}>{done ? 'WORKOUT COMPLETE' : 'REST DAY'}</Text>
-            <Text style={styles.todayTitle}>{done ? p.lastSession?.name ?? 'Workout done' : 'Recovery counts'}</Text>
+            <Text style={styles.todayTitle}>{done ? p.lastSession?.name ?? p.plannedWorkout?.name ?? 'Workout done' : 'Recovery counts'}</Text>
           </View>
           {done && <Feather name="chevron-right" size={22} color={colors.text} />}
         </Pressable>

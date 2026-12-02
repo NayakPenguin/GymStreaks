@@ -123,9 +123,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
               <Feather name="bar-chart-2" size={20} color={colors.text} />
               <View>
                 <Text style={styles.heroStatLabel}>Days Trained</Text>
-                <View style={styles.daysPill}>
-                  <Text style={styles.daysText}>{workoutDays} {workoutDays === 1 ? 'day' : 'days'}</Text>
-                </View>
+                <Text style={styles.heroStatValue}>{workoutDays} {workoutDays === 1 ? 'day' : 'days'}</Text>
               </View>
             </View>
           </View>
@@ -364,8 +362,6 @@ const useStyles = makeStyles((colors) => ({
   heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroStatLabel: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
   heroStatValue: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, marginTop: 2 },
-  daysPill: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.lime },
-  daysText: { fontFamily: font.extrabold, fontSize: 15, color: colors.ink },
   vline: { width: 1, alignSelf: 'stretch', backgroundColor: colors.line, marginHorizontal: 8 },
 
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },

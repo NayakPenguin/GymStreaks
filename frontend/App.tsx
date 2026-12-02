@@ -1,3 +1,4 @@
+import { todayWorkoutId } from './src/lib/todayWorkout';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -266,7 +267,7 @@ function Root() {
   if (!demo || holdAuth)
     return (
       <>
-        <AuthScreen onDeveloperDemo={() => {setDeveloperDemo(true); setDemo(true);}} onDemo={() => setDemo(true)} onHold={setHoldAuth} />
+        <AuthScreen onDeveloperDemo={() => {setDeveloperDemo(true); setDemo(true);}} onHold={setHoldAuth} />
         {!!linkError && (
           <ConfirmDialog visible icon="alert-circle" title="Sign-in didn’t finish" body={linkError} cancelLabel="OK" onCancel={() => setLinkError('')} onConfirm={() => setLinkError('')} />
         )}
@@ -311,7 +312,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const online = !!account;
   const toast = useToast();
 
-  const [tab, setTab] = useState<Tab>(demoPerson?.id === 'c' ? 'home' : demoPerson ? 'progress' : 'home');
+  const [tab, setTab] = useState<Tab>(demoPerson && ['new','day-one','c'].includes(demoPerson.id) ? 'home' : demoPerson ? 'progress' : 'home');
   const [workouts, setWorkouts] = useState<Workout[]>(() =>
     online
       ? (data?.workouts ?? [])
@@ -544,7 +545,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const demoStart = sessions.length ? sessions[sessions.length - 1].date : today;
   const demoElapsed = Math.round((parseDate(today).getTime() - parseDate(demoStart).getTime()) / 86400000);
   const workoutDays = online ? (stats?.training_days ?? 0) : (demoPerson ? demoDates.size : baseStats.workoutDays + (demoToday === 'workout' ? 1 : 0));
-  const restDays = online ? (stats?.rest_days ?? 0) : (demoPerson ? Math.max(0, demoElapsed - [...demoDates].filter((date) => date < today).length) : baseStats.restDays) + (demoToday === 'rest' ? 1 : 0);
+  const restDays = online ? (stats?.first_local_date ? Math.max(0, Math.round((parseDate(today).getTime() - parseDate(stats.first_local_date).getTime()) / 86400000) - (stats.training_days - (todayStatus === 'workout' ? 1 : 0))) + (todayStatus === 'rest' ? 1 : 0) : 0) : (demoPerson ? Math.max(0, demoElapsed - [...demoDates].filter((date) => date < today).length) : baseStats.restDays) + (demoToday === 'rest' ? 1 : 0);
   // First week: days before the account was created don't count (shown as not applicable on Home).
   const startIso = online ? isoDate(new Date(account!.user.created_at)) : demoPerson ? demoStart : null;
   const since = online
@@ -553,7 +554,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
 
   const editing = workouts.find((w) => w.id === editingId) ?? null;
   const liveWorkout = live ? (workouts.find((w) => w.id === live.routineId) ?? null) : null;
-  const planned = workouts.find((w) => w.id === todayPlanId) ?? null;
+  const effectiveTodayId = todayWorkoutId(workouts, sessions, today, todayPlanId);
+  const planned = workouts.find((w) => w.id === effectiveTodayId) ?? null;
   const todaySession = sessions.find((x) => x.date === today);
 
   // Android Back follows the navigation instead of closing the app. Screens on top (exercise detail, sheets) handle
@@ -866,7 +868,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         <StatusBar style={barStyle} />
         <EditWorkoutScreen
           workout={editing}
-          isToday={editing.id === todayPlanId}
+          isToday={editing.id === effectiveTodayId}
           onChange={changeWorkout}
           onBack={() => setEditingId(null)}
           onStart={() => startWorkout(editing.id)}
@@ -905,7 +907,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               since={since}
               today={today}
               firstDate={startIso}
-              statusForDate={(date) => online ? api.dayStatusOf(calByDate.get(date)) : date === today ? demoToday : demoDates.has(date) ? 'workout' : demoPerson && date >= demoStart && date < today ? 'rest' : 'none'}
+              statusForDate={(date) => online ? (date < today && stats?.first_local_date && date >= stats.first_local_date && api.dayStatusOf(calByDate.get(date)) !== 'workout' ? 'rest' : api.dayStatusOf(calByDate.get(date))) : date === today ? demoToday : demoDates.has(date) ? 'workout' : demoPerson && date >= demoStart && date < today ? 'rest' : 'none'}
               loadCalendarRange={online ? loadCalendarRange : undefined}
               todayLabel={week.todayLabel}
               todayStatus={todayStatus}
@@ -925,7 +927,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               sessions={sessions}
               onStart={(workout) => startWorkout(workout.id)}
               workouts={workouts}
-              todayId={todayPlanId}
+              todayId={effectiveTodayId}
+              completedToday={todayStatus === 'workout'}
               onOpen={(w) => setEditingId(w.id)}
               onNew={newWorkout}
               onDelete={deleteWorkout}
@@ -956,7 +959,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       <SelectWorkoutSheet
         visible={sheetOpen}
         workouts={workouts}
-        selectedId={todayPlanId}
+        selectedId={effectiveTodayId}
         onClose={() => setSheetOpen(false)}
         onChoose={(w) => {
           setTodayPlanId(w.id);

@@ -1,0 +1,15 @@
+import { strict as assert } from 'node:assert';
+import { todayWorkoutId } from './todayWorkout';
+import { Workout } from '../data';
+import { Session } from '../progress';
+const plans = ['a','b','c'].map(id => ({id,name:id,focus:[],exercises:[]} as Workout));
+const session = (date:string,workoutId:string):Session => ({id:date,date,workoutId,name:workoutId,minutes:30,bodyweight:72,height:173,exercises:[]});
+const today = '2026-12-02';
+assert.equal(todayWorkoutId(plans,[],today,null),null);
+assert.equal(todayWorkoutId(plans,[session('2026-12-01','a')],today,null),'b');
+assert.equal(todayWorkoutId(plans,[session('2026-12-01','c')],today,null),'a');
+assert.equal(todayWorkoutId(plans,[session(today,'b'),session('2026-12-01','a')],today,'c'),'b');
+assert.equal(todayWorkoutId(plans,[session('2026-12-01','a')],today,'c'),'c');
+assert.equal(todayWorkoutId(plans,[session('2026-12-01','deleted')],today,null),null);
+assert.equal(todayWorkoutId([],[],today,null),null);
+console.log('Today plan: first visit, rotation, wraparound, completed-day priority and explicit selection passed.');

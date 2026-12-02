@@ -28,6 +28,7 @@ export function Collage({ workout, size = 64 }: { workout: Workout; size?: numbe
 type Props = {
   workout: Workout;
   isToday?: boolean;
+  completed?: boolean;
   action?: 'open' | 'choose';
   onPress: () => void;
   onStart?: () => void;
@@ -36,7 +37,7 @@ type Props = {
   onDelete?: () => void; // shows a trash button (Workouts tab)
 };
 
-export default function WorkoutCard({ workout, isToday, action = 'open', onPress, onDelete, onStart, lastDone, disabled }: Props) {
+export default function WorkoutCard({ workout, isToday, completed = false, action = 'open', onPress, onDelete, onStart, lastDone, disabled }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const details = <>
@@ -48,7 +49,7 @@ export default function WorkoutCard({ workout, isToday, action = 'open', onPress
           </Text>
           {isToday && (
             <View style={styles.todayTag}>
-              <Text style={styles.todayText}>TODAY</Text>
+              <Text style={styles.todayText}>{completed ? 'DONE' : 'TODAY'}</Text>
             </View>
           )}
         </View>
@@ -98,8 +99,8 @@ export default function WorkoutCard({ workout, isToday, action = 'open', onPress
           <Pressable onPress={onPress} style={styles.edit} accessibilityRole="button" accessibilityLabel={`Edit ${workout.name}`}>
             <Feather name="edit-2" size={15} color={colors.text} /><Text style={styles.editText}>Edit</Text>
           </Pressable>
-          <Pressable onPress={onStart} disabled={disabled || !workout.exercises.length} style={[styles.start, (disabled || !workout.exercises.length) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`Start ${workout.name}`}>
-            <Feather name="play" size={15} color={colors.ink} /><Text style={styles.startText}>Start workout</Text>
+          <Pressable onPress={onStart} disabled={completed || disabled || !workout.exercises.length} style={[styles.start, (disabled || !workout.exercises.length) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={completed ? `Completed ${workout.name}` : `Start ${workout.name}`}>
+            <Feather name={completed ? "check" : "play"} size={15} color={colors.ink} /><Text style={styles.startText}>{completed ? 'Completed today' : 'Start workout'}</Text>
           </Pressable>
         </View>
       </View>}
