@@ -7,7 +7,6 @@ import WorkoutCard from '../components/WorkoutCard';
 import WorkoutImport from '../components/WorkoutImport';
 import OptionSheet from '../components/OptionSheet';
 import { WorkoutFile } from '../exports/workoutFormat';
-import { exportWorkouts } from '../exports/exportActions';
 import { Session } from '../progress';
 import { Workout } from '../data';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -24,16 +23,16 @@ type Props = {
   onCreateStarters?: () => void; // signed-in accounts with no workouts yet
   loading?: boolean;
   onImport: (file: WorkoutFile) => Promise<void>;
+  onExport: (format: 'json' | 'xlsx' | 'pdf') => void; // runs in the app (keeps going across tabs)
+  exporting: boolean;
 };
 
 // The Workouts section: every saved workout. Tap one to edit it or start it.
-export default function WorkoutsTab({ workouts, todayId, completedToday = false, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport }: Props) {
+export default function WorkoutsTab({ workouts, todayId, completedToday = false, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport, onExport, exporting }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [confirm, setConfirm] = useState<Workout | null>(null);
   const [transfer, setTransfer] = useState<'export' | 'import' | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [message, setMessage] = useState('');
   const lastDone = useMemo(() => {
     const dates = new Map<string, string>();
     for (const session of sessions) {
@@ -55,14 +54,13 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
       </View>
       <Text style={styles.sub}>Choose a plan to train or edit.</Text>
 
-      {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
       <OptionSheet visible={transfer === 'export'} kicker="YOUR PLANS" title="Export workouts" options={[
         { value: 'xlsx', label: 'Excel (.xlsx)', hint: 'Overview and every planned set', icon: 'grid' },
         { value: 'pdf', label: 'PDF (.pdf)', hint: 'A readable copy of your plans', icon: 'file-text' },
         { value: 'json', label: 'JSON (.json)', hint: 'Import these plans into GymStreaks', icon: 'code' },
-      ]} onClose={() => setTransfer(null)} onSelect={async (format) => {
-        setTransfer(null); setExporting(true); setMessage('');
-        try { await exportWorkouts(workouts, format as 'json' | 'xlsx' | 'pdf'); setMessage('Export ready.'); } catch (error) { setMessage(error instanceof Error ? error.message : 'Export failed. Please try again.'); } finally { setExporting(false); }
+      ]} onClose={() => setTransfer(null)} onSelect={(format) => {
+        setTransfer(null);
+        onExport(format as 'json' | 'xlsx' | 'pdf');
       }} />
       {transfer === 'import' && <WorkoutImport onClose={() => setTransfer(null)} onImport={onImport} />}
 

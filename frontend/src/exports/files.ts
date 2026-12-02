@@ -28,7 +28,8 @@ export async function downloadFile(bytes: Uint8Array, name: string, mime: string
 // Returns where it went, or 'cancelled' if the folder picker was closed.
 const SAVE_DIR_KEY = 'gymstreaks.saveDir';
 const DOWNLOADS = 'content://com.android.externalstorage.documents/tree/primary%3ADownload';
-export async function saveFile(bytes: Uint8Array, name: string, mime: string): Promise<'downloaded' | 'saved' | 'shared' | 'cancelled'> {
+export type SaveResult = 'downloaded' | 'saved' | 'shared' | 'cancelled';
+export async function saveFile(bytes: Uint8Array, name: string, mime: string): Promise<SaveResult> {
   if (Platform.OS === 'web') {
     await downloadFile(bytes, name, mime);
     return 'downloaded';

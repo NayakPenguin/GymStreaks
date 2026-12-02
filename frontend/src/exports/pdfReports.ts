@@ -5,6 +5,9 @@ import { getExercise, Workout } from '../data';
 import { Profile, Session, longLabel, setsSummary } from '../progress';
 import { formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 
+// Hand control back to the app now and then, so screens stay responsive while a long report is built.
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 const ink = rgb(0.06, 0.06, 0.05);
 const muted = rgb(0.4, 0.4, 0.36);
 const lime = rgb(0.82, 0.94, 0.35);
@@ -20,21 +23,45 @@ class Report {
     this.page.drawText(`${this.title}  |  ${this.doc.getPageCount()}`, { x: 42, y: 28, size: 8, font: this.font, color: muted });
   }
   space(amount = 8) { this.y -= amount; }
+  // Text width from cached per-character widths (measured once at size 1). Measuring whole lines through the
+  // font engine after every character made long reports very slow on phones.
+  private widths = new Map<string, number>();
+  private width(text: string, size: number) {
+    let w = 0;
+    for (const ch of text) {
+      let cw = this.widths.get(ch);
+      if (cw === undefined) {
+        cw = this.font.widthOfTextAtSize(ch, 1);
+        this.widths.set(ch, cw);
+      }
+      w += cw;
+    }
+    return w * size;
+  }
   text(value: string, size = 10, color = ink) {
-    const clean = value.replace(/[\u0000-\u001F]/g, ' ');
-    const words = clean.split(/\s+/);
+    const max = 505;
+    const words = value.replace(/[\u0000-\u001F]/g, ' ').split(/\s+/).filter(Boolean);
+    const space = this.width(' ', size);
     let line = '';
+    let lineW = 0;
     const emit = () => {
       if (this.y < 56) this.addPage();
-      this.page.drawText(line, { x: 42, y: this.y, size, font: this.font, color }); this.y -= size * 1.45; line = '';
+      this.page.drawText(line, { x: 42, y: this.y, size, font: this.font, color }); this.y -= size * 1.45; line = ''; lineW = 0;
     };
     for (const word of words) {
-      if (this.font.widthOfTextAtSize(`${line} ${word}`, size) > 505 && line) emit();
-      for (const char of word) {
-        if (this.font.widthOfTextAtSize(line + char, size) > 505 && line) emit();
-        line += char;
+      const w = this.width(word, size);
+      if (line && lineW + space + w > max) emit();
+      if (w <= max) {
+        line = line ? `${line} ${word}` : word;
+        lineW += (lineW ? space : 0) + w;
+        continue;
       }
-      line += ' ';
+      // A single word wider than the line: break it by characters.
+      for (const ch of word) {
+        const cw = this.width(ch, size);
+        if (line && lineW + cw > max) emit();
+        line += ch; lineW += cw;
+      }
     }
     if (line) emit();
   }
@@ -52,7 +79,8 @@ export async function buildWorkoutPdf(workouts: Workout[], font: Uint8Array): Pr
   const out = await report('Workout plans', font);
   out.text('Your workout plans', 25);
   out.text(`${workouts.length} plans | Weights in kilograms`, 10, muted);
-  for (const workout of workouts) {
+  for (const [i, workout] of workouts.entries()) {
+    if (i % 5 === 4) await breathe();
     out.heading(workout.name);
     out.text(`Focus: ${workout.focus.join(', ') || 'Full body'} | Auto rest: ${workout.autoRest ? 'On' : 'Off'}`, 9, muted);
     if (!workout.exercises.length) out.text('No exercises in this plan yet.', 10, muted);
@@ -92,7 +120,8 @@ export async function buildProgressPdf(profile: Profile, sessions: Session[], st
   out.heading('Exercise scores');
   for (const exercise of strength?.exercises ?? []) out.text(`${getExerciseForBackend(exercise.exerciseId)}: ${formatScore(exercise.score)} | ${exercise.sessions} sessions | Last ${longLabel(exercise.lastDate)}`, 10);
   out.heading('Workout history');
-  for (const session of sessions) {
+  for (const [i, session] of sessions.entries()) {
+    if (i % 15 === 14) await breathe();
     out.heading(`${longLabel(session.date)} - ${session.name}`);
     out.text(`${session.minutes} min | Bodyweight ${session.bodyweight} kg | Height ${session.height} cm`, 9, muted);
     for (const exercise of session.exercises) {

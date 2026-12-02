@@ -22,16 +22,14 @@ import {
 } from '../progress';
 import { toBackendId } from '../lib/catalog';
 import { useBackHandler } from '../lib/useBackHandler';
-import { exportProgress, PROGRESS_PDF_NAME } from '../exports/exportActions';
-import { useToast } from '../components/Toast';
 import InfoModal from '../components/InfoModal';
 import { benchmarks, calculateOverallScore, formatScore, GROUP_LABELS, GROUPS, StrengthOverview } from '../strength';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
-type Props = { sessions: Session[]; profile: Profile; strength: StrengthOverview | null; onProfileChange: (p: Profile) => void };
+type Props = { sessions: Session[]; profile: Profile; strength: StrengthOverview | null; onProfileChange: (p: Profile) => void; onDownload?: () => void; downloading?: boolean };
 
-export default function ProgressScreen({ sessions, profile, strength, onProfileChange }: Props) {
+export default function ProgressScreen({ sessions, profile, strength, onProfileChange, onDownload, downloading }: Props) {
   const [view, setView] = useState<'daily' | 'exercise'>('daily');
   const [selected, setSelected] = useState<string | null>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
@@ -45,7 +43,7 @@ export default function ProgressScreen({ sessions, profile, strength, onProfileC
 
   return (
     <>
-      <ProgressHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} />
+      <ProgressHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} onDownload={onDownload} downloading={!!downloading} />
       {bodyOpen && (
         <BodySheet
           profile={profile}
@@ -72,21 +70,20 @@ function ProgressHome(props: {
   setView: (v: 'daily' | 'exercise') => void;
   onOpen: (exId: string) => void;
   onEditBody: () => void;
+  onDownload?: () => void; // runs in the app, so it keeps going if you switch tabs
+  downloading: boolean;
 }) {
-  const { sessions, profile, strength, view, setView, onOpen, onEditBody } = props;
+  const { sessions, profile, strength, view, setView, onOpen, onEditBody, onDownload, downloading } = props;
   const { colors, card, kicker } = useTheme();
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
   const [limit, setLimit] = useState(8);
   const [logOrder, setLogOrder] = useState<LogOrder>('newest');
-  const toast = useToast();
   const [sortOpen, setSortOpen] = useState(false);
   const newestSessions = useMemo(() => [...sessions].sort((a,b) => b.date.localeCompare(a.date)), [sessions]);
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState<Muscle | 'All'>('All');
-  const [exporting, setExporting] = useState(false);
   const [exerciseTextHeights, setExerciseTextHeights] = useState<Record<string, number>>({});
-  const [exportError, setExportError] = useState('');
   const [selectedScoreDate, setSelectedScoreDate] = useState<string | null>(null);
 
   const overall = strength?.overall ?? null;
@@ -139,37 +136,17 @@ function ProgressHome(props: {
   }, [logOrder, newestSessions, dailyScoreChanges]);
 
   const filteredExercises = exercises.filter((id) => matchesExerciseSearch(getExercise(id), search, muscle));
-  // Download the progress PDF: the button shows a spinner straight away (the PDF takes a moment to build) and a
-  // message at the bottom says when it's done and where it went.
-  const downloadReport = async () => {
-    if (exporting) return;
-    setExporting(true); setExportError('');
-    toast.show('Preparing your progress report…', { icon: 'download' });
-    await new Promise((r) => setTimeout(r, 60)); // let the spinner paint before the PDF work starts
-    try {
-      const where = await exportProgress(profile, sessions, strength);
-      if (where === 'saved') toast.show(`Downloaded · ${PROGRESS_PDF_NAME}`, { icon: 'check-circle' });
-      else if (where === 'downloaded') toast.show('Download started · check your Downloads', { icon: 'check-circle' });
-      else if (where === 'shared') toast.show('Choose “Save to Files” to keep the report', { icon: 'info' });
-      else toast.show('Download cancelled', { icon: 'x' });
-    } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Could not download the PDF.');
-      toast.show('Couldn’t download the report', { icon: 'alert-circle' });
-    } finally { setExporting(false); }
-  };
-
   return (
     <>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Brand size={15} />
       <View style={styles.titleRow}>
         <Text style={styles.title}>Progress</Text>
-        <Pressable onPress={downloadReport} disabled={exporting} style={styles.circleBtn} accessibilityRole="button" accessibilityLabel="Download progress PDF">
-          {exporting ? <ActivityIndicator size="small" color={colors.text} /> : <Feather name="download" size={18} color={colors.text} />}
+        <Pressable onPress={onDownload} disabled={downloading || !onDownload} style={styles.circleBtn} accessibilityRole="button" accessibilityLabel="Download progress PDF" accessibilityState={{ busy: downloading }}>
+          {downloading ? <ActivityIndicator size="small" color={colors.text} /> : <Feather name="download" size={18} color={colors.text} />}
         </Pressable>
       </View>
 
-      {!!exportError && <Text style={styles.exportError} accessibilityRole="alert">{exportError}</Text>}
       {/* Strength score (Strength Engine V1, 1,000-point scale) */}
       <View style={[card, styles.scoreCard]}>
         <View style={styles.scoreHead}>
@@ -362,7 +339,14 @@ function ProgressHome(props: {
               const heaviest = [...hist].sort((a,b) => b.kg - a.kg || b.reps - a.reps)[0];
               const score = exerciseScore.get(toBackendId(exId));
               return (
-                <Pressable key={exId} onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
+                <View key={exId} style={score ? styles.exItemWrap : null}>
+                {/* Strength score tab sitting on the card's top-right edge */}
+                {score && (
+                  <View style={styles.exItemScore} accessibilityLabel={`Strength score ${formatScore(score.score)} out of 100`}>
+                    <Text style={styles.exItemScoreText}>{formatScore(score.score)}</Text>
+                  </View>
+                )}
+                <Pressable onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
                   <ExerciseThumb exId={exId} size={exerciseTextHeights[exId] ?? 100} width={84} radius={12} />
                   <View onLayout={event => {
                     const height = event.nativeEvent.layout.height;
@@ -370,7 +354,6 @@ function ProgressHome(props: {
                   }} style={{ flex: 1, gap: 7 }}>
                     <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
                       <Text style={[styles.exItemName,{flexShrink:1}]} numberOfLines={2}>{getExercise(exId).name}</Text>
-                      <View style={{backgroundColor:colors.lime,borderRadius:radius.pill,paddingHorizontal:9,paddingVertical:5}}><Text style={{fontFamily:font.extrabold,fontSize:12.5,color:colors.ink}}>Score {score ? formatScore(score.score) : '—'}</Text></View>
                     </View>
                     <Text style={styles.exItemMeta}>{hist.length} sessions · last {last ? shortLabel(last.date) : '—'}</Text>
                     <View style={styles.exerciseStats}>
@@ -380,6 +363,7 @@ function ProgressHome(props: {
                   </View>
                   <Feather name="chevron-right" size={18} color={colors.text3} />
                 </Pressable>
+                </View>
               );
             })}
           </View>
@@ -387,7 +371,6 @@ function ProgressHome(props: {
       )}
       <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} {sessions.length === 1 ? 'WORKOUT' : 'WORKOUTS'} LOGGED</Text>
     </ScrollView>
-    {toast.view}
     </>
   );
 }
@@ -420,12 +403,6 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
         <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel={backLabel}>
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
-        {/* Latest Strength Score for this exercise (out of 100), pinned top right */}
-        {current && (
-          <View style={styles.scoreBadge} accessibilityLabel={`Strength score ${formatScore(current.score)} out of 100`}>
-            <Text style={styles.scoreBadgeText}>{formatScore(current.score)}</Text>
-          </View>
-        )}
       </View>
       <View style={styles.detailTitle}>
         <ExerciseThumb exId={exId} size={46} width={64} radius={12} />
@@ -523,8 +500,9 @@ const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   infoPlain: { backgroundColor: 'transparent', padding: 0, borderWidth: 0, marginTop: 0 },
-  scoreBadge: { minWidth: 64, height: 40, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.limeSoft, borderWidth: 1, borderColor: colors.limeBorder },
-  scoreBadgeText: { fontFamily: font.black, fontSize: 18, color: colors.text, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  exItemWrap: { paddingTop: 12 },
+  exItemScore: { position: 'absolute', top: 0, right: 14, zIndex: 2, minWidth: 54, height: 26, paddingHorizontal: 10, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lime, borderWidth: 2, borderColor: colors.bg },
+  exItemScoreText: { fontFamily: font.black, fontSize: 13.5, color: colors.ink, fontVariant: ['tabular-nums'] },
   title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
   circleBtn: {
     width: 42,

@@ -13,6 +13,8 @@ import SelectWorkoutSheet from './src/components/SelectWorkoutSheet';
 import { useToast } from './src/components/Toast';
 import { LoadingOverlay, LoadingScreen } from './src/components/Loading';
 import { HistoryProvider } from './src/components/HistoryButton';
+import { exportProgress, exportWorkouts } from './src/exports/exportActions';
+import type { SaveResult } from './src/exports/files';
 import { DEFAULT_WORKOUT_NAME, dedupeNames, uniqueName } from './src/lib/workoutNames';
 import UpdateBanner from './src/components/UpdateBanner';
 import ConfirmDialog from './src/components/ConfirmDialog';
@@ -795,6 +797,33 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       .catch(showError);
   };
 
+  // Downloads (progress report, workout plans) run here, not inside a tab: the "Preparing…" message stays up
+  // until the file is ready, and you can keep moving between tabs meanwhile. One download at a time.
+  const [exportJob, setExportJob] = useState<'progress' | 'workouts' | null>(null);
+  const exportRef = useRef(false);
+  const runExport = async (job: 'progress' | 'workouts', preparing: string, task: () => Promise<SaveResult>) => {
+    if (exportRef.current) return toast.show('A download is already being prepared', { icon: 'clock' });
+    exportRef.current = true;
+    setExportJob(job);
+    toast.show(preparing, { sticky: true });
+    await new Promise((r) => setTimeout(r, 60)); // let the spinner show before the work starts
+    try {
+      const where = await task();
+      if (where === 'saved') toast.show('Downloaded · saved to your chosen folder', { icon: 'check-circle' });
+      else if (where === 'downloaded') toast.show('Download started · check your Downloads', { icon: 'check-circle' });
+      else if (where === 'shared') toast.show('Choose “Save to Files” to keep it', { icon: 'info' });
+      else toast.show('Download cancelled', { icon: 'x' });
+    } catch (e) {
+      toast.show(`Couldn’t download. ${errorText(e)}`, { icon: 'alert-circle' });
+    } finally {
+      exportRef.current = false;
+      setExportJob(null);
+    }
+  };
+  const downloadProgress = () => runExport('progress', 'Preparing your progress report…', () => exportProgress(profile, sessions, strength));
+  const downloadWorkouts = (format: 'json' | 'xlsx' | 'pdf') =>
+    runExport('workouts', `Preparing your workout plans (${format === 'xlsx' ? 'Excel' : format.toUpperCase()})…`, () => exportWorkouts(listed, format));
+
   const logOut = () => withBusy(online ? 'Signing out…' : 'Leaving the demo…', async () => onSignOut());
 
   const deleteAccount = () =>
@@ -970,9 +999,11 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               onCreateStarters={online ? createStarters : undefined}
               loading={!!busy}
               onImport={importWorkouts}
+              onExport={downloadWorkouts}
+              exporting={exportJob === 'workouts'}
             />
           )}
-          {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} />}
+          {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} onDownload={downloadProgress} downloading={exportJob === 'progress'} />}
           {tab === 'profile' && (
             <ProfileScreen
               profile={profile}
