@@ -160,3 +160,22 @@ npm test
 ```
 
 See the website README for Firebase Hosting, Hostinger DNS, release updates, and legal-content maintenance. `website/src/content.ts` holds the public links and version information.
+
+### Android build downloads
+
+Every push to `main` that changes `frontend/**` or the Android workflow builds a fresh APK.
+Download `GymStreaks.apk` from the `latest-apk` GitHub release or the successful
+**Android APK** run's artifacts. Compatible installed builds also receive OTA updates.
+Builds take longer than OTA-only publishing; a superseded in-progress run is cancelled.
+
+For a Play Store bundle, open **Actions → Android APK → Run workflow**, select
+`main`, and enable **Also build a production Android App Bundle**. Download
+`GymStreaks.aab` from that run's artifacts. This only builds the bundle and does
+not upload or submit it to Google Play. EAS production signing credentials must
+already be configured. Increase the Android version code before each new Play release.
+
+The equivalent Expo cloud build command, from `frontend/`, is:
+
+```sh
+npx eas-cli@28.0.0 build --platform android --profile production
+```

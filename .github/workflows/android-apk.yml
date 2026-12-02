@@ -1,13 +1,8 @@
 # Ships the Android app on every push to main that touches the app.
 #
-# - JS-only changes (same native "fingerprint" as the latest APK): publishes an over-the-air update with
-#   EAS Update (~2 min). Installed apps download it in the background and offer "Restart" when it's ready.
-# - Native changes (new native package, app.json/icon changes, Expo upgrade…): builds a new APK on this
-#   runner with `eas build --local` (no Expo build queue) and attaches it to the "latest-apk" GitHub release:
-#   https://github.com/<owner>/<repo>/releases/download/latest-apk/GymStreaks.apk
-#
-# Needs one repository secret: EXPO_TOKEN (expo.dev → Account settings → Access tokens).
-# Force a fresh APK: put [apk] in the commit message, or use "Run workflow" on the Actions tab.
+# Builds a fresh APK for every app push to main and keeps OTA updates for compatible installs.
+# Manual runs can also build a production AAB; nothing is submitted to Google Play.
+# Requires the existing EXPO_TOKEN repository secret and configured EAS signing credentials.
 name: Android APK
 
 on:
@@ -18,8 +13,8 @@ on:
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
     inputs:
-      force_build:
-        description: Build a new APK even if only JS changed
+      build_aab:
+        description: Also build a production Android App Bundle (no Play submission)
         type: boolean
         default: false
 
@@ -33,7 +28,7 @@ permissions:
 jobs:
   ship:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: frontend
@@ -84,7 +79,7 @@ jobs:
           npx --yes tsx src/lib/weightCompare.test.ts
           npx --yes tsx src/lib/workoutNames.test.ts
 
-      # The runtime version is a fingerprint of everything native. Same as the latest APK → an update is enough.
+      # Compatible installed APKs can still receive an OTA update alongside the fresh APK.
       - name: Update or new APK?
         id: plan
         env:
@@ -93,9 +88,7 @@ jobs:
           fp=$(npx expo-updates runtimeversion:resolve --platform android | node -pe "JSON.parse(require('fs').readFileSync(0, 'utf8')).runtimeVersion")
           last=$(gh release view latest-apk --json body -q .body 2>/dev/null | sed -n 's/^Runtime: //p' | head -1 || true)
           echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
-          force="${{ inputs.force_build }}"
-          case "$COMMIT_MESSAGE" in *"[apk]"*) force=true ;; esac
-          if [ "$fp" = "$last" ] && [ "$force" != "true" ]; then
+          if [ "$fp" = "$last" ]; then
             echo "mode=update" >> "$GITHUB_OUTPUT"
             echo "Native fingerprint unchanged ($fp): publishing an over-the-air update."
           else
@@ -120,20 +113,17 @@ jobs:
             echo "- Latest APK (for new installs): https://github.com/${{ github.repository }}/releases/download/latest-apk/GymStreaks.apk"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # --- New APK (native changes only) ---
+      # --- Fresh APK on every run ---
       - name: Free disk space
-        if: steps.plan.outputs.mode == 'build'
         working-directory: .
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
 
       - uses: actions/setup-java@v4
-        if: steps.plan.outputs.mode == 'build'
         with:
           distribution: temurin
           java-version: 17
 
       - name: Cache Gradle
-        if: steps.plan.outputs.mode == 'build'
         uses: actions/cache@v4
         with:
           path: |
@@ -143,20 +133,34 @@ jobs:
           restore-keys: gradle-
 
       - name: Build APK on this runner
-        if: steps.plan.outputs.mode == 'build'
+        id: apk
         run: eas build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/GymStreaks.apk"
 
       - name: Publish APK to the latest-apk release
-        if: steps.plan.outputs.mode == 'build'
         run: |
           fp="${{ steps.plan.outputs.fingerprint }}"
-          notes=$(printf 'Android APK built from %s.\n\nInstall it once; after that, app changes arrive as over-the-air updates until the next native change.\n\nRuntime: %s\n' "${GITHUB_SHA::7}" "$fp")
+          notes=$(printf 'Android APK built from %s.\n\nFresh APK for this commit. Compatible installed apps also receive over-the-air updates.\n\nRuntime: %s\n' "${GITHUB_SHA::7}" "$fp")
           gh release delete latest-apk --cleanup-tag --yes 2>/dev/null || true
           gh release create latest-apk "$RUNNER_TEMP/GymStreaks.apk" --title "GymStreaks APK (latest)" --prerelease --target "$GITHUB_SHA" --notes "$notes"
           {
             echo "## New Android APK"
             echo ""
             echo "- Download: https://github.com/${{ github.repository }}/releases/download/latest-apk/GymStreaks.apk"
-            echo "- Runtime: \`$fp\` (later JS-only pushes ship as over-the-air updates to this APK)"
+            echo "- Runtime: \`$fp\` (compatible installs also receive OTA updates)"
             echo "- Commit: ${GITHUB_SHA::7}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build production App Bundle
+        if: inputs.build_aab == true
+        run: eas build --platform android --profile production --local --non-interactive --output "$RUNNER_TEMP/GymStreaks.aab"
+
+      - name: Save build files
+        if: always() && steps.apk.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GymStreaks-android-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/GymStreaks.apk
+            ${{ runner.temp }}/GymStreaks.aab
+          if-no-files-found: error
+          retention-days: 30
