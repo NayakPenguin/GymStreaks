@@ -1,0 +1,16 @@
+import { strict as assert } from 'node:assert';
+import { weightStepKg, setSuggestionContext, startingKg, startingReps, suggestedKg } from './suggest';
+import { newSet, startSession, Workout } from '../data';
+assert.equal(weightStepKg('bench'), 2.5);
+assert.equal(weightStepKg('db-bench'), 2);
+assert.equal(weightStepKg('lat-pulldown'), 5);
+setSuggestionContext({sex:'male',bodyweightKg:72}, {bench:0}, {bench:12});
+assert.equal(startingKg('bench'),0);
+assert.equal(startingReps('bench'),12);
+const plan: Workout = {id:'qa', name:'QA', focus:[], exercises:[{id:'e',exId:'bench',sets:[{id:'s',type:'normal',kg:'40',reps:'8'}]}]};
+const live = startSession(plan,{bench:[{type:'normal',kg:'25',reps:'11'}]});
+assert.equal(live[0].sets[0].kg,'25');
+assert.equal(live[0].sets[0].reps,'11');
+assert.equal(newSet([{id:'s',type:'normal',kg:'0',reps:'12'}],'normal','bench').set.kg,'0');
+assert.ok(suggestedKg('bench',{sex:'male',bodyweightKg:90})! >= suggestedKg('bench',{sex:'male',bodyweightKg:60})!);
+console.log('Per-exercise increments, history precedence, zero loads and bodyweight suggestions passed.');

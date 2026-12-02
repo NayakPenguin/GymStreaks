@@ -1,3 +1,4 @@
+import loadMetadata from '../exerciseLoadMetadata.json';
 // Personalized starting weights (change request 30 Nov 2026, #3), worked backwards from the Strength Engine
 // benchmarks: pick a target score for the user's experience, invert the score curve for their sex, scale to their
 // bodyweight, adjust for the exercise's reps and round to the equipment's plate step. Height does not change the
@@ -20,11 +21,9 @@ function invert(score: number, l: number, m: number, u: number) {
   return u + ((score - 85) / 15) * (u - m);
 }
 
-const stepFor = (equipment: string, loadConvention: string) => {
-  const e = `${equipment} ${loadConvention}`.toLowerCase();
-  if (e.includes('dumbbell') || e.includes('kettlebell') || e.includes('per hand')) return 2;
-  if (e.includes('machine') || e.includes('cable') || e.includes('stack')) return 5;
-  return 2.5;
+export const weightStepKg = (exId: string): number => {
+  const metadata = loadMetadata as Record<string, {weightStepKg: number}>;
+  return metadata[toBackendId(exId)]?.weightStepKg ?? 2.5;
 };
 
 // Suggested working weight (kg) for an app exercise at its default reps, or null to keep the library default.
@@ -46,8 +45,8 @@ export function suggestedKg(exId: string, profile: SuggestionProfile, reps = get
   const r = Math.min(Math.max(reps, 1), 20);
   const load = (load8 * (1 + 8 / 30)) / (r === 1 ? 1 : 1 + r / 30);
 
-  const step = stepFor(String(getExercise(exId).equipment), String(row.load_convention ?? ''));
-  const rounded = Math.max(step, Math.round(load / step) * step);
+  const step = weightStepKg(exId);
+  const rounded = Math.max(row.metric === 'system_kg_8rep_equivalent' ? 0 : step, Math.round(load / step) * step);
   const isBar = String(row.load_convention ?? '').includes('total bar');
   return isBar ? Math.max(20, rounded) : rounded; // an empty Olympic bar is 20 kg
 }
@@ -63,7 +62,8 @@ export function personalizeWorkouts(workouts: Workout[], profile: SuggestionProf
       return {
         ...e,
         sets: e.sets.map((s) => {
-          const v = s.type === 'warmup' ? Math.floor(kg / 2 / 2.5) * 2.5 : s.type === 'drop' ? Math.round((kg * 0.75) / 2.5) * 2.5 : kg;
+          const step = weightStepKg(e.exId);
+          const v = s.type === 'warmup' ? Math.floor(kg / 2 / step) * step : s.type === 'drop' ? Math.round((kg * 0.75) / step) * step : kg;
           return { ...s, kg: String(Math.max(0, v)) };
         }),
       };
@@ -73,10 +73,14 @@ export function personalizeWorkouts(workouts: Workout[], profile: SuggestionProf
 
 // The profile the exercise picker uses for suggestions (set by the app when the profile loads or changes).
 let current: SuggestionProfile = {};
-let logged: Record<string, number> = {}; // last logged working weight per exercise
-export const setSuggestionContext = (profile: SuggestionProfile, lastLogged: Record<string, number>) => {
+let logged: Record<string, number> = {};
+let loggedReps: Record<string, number> = {}; // last logged working weight per exercise
+export const setSuggestionContext = (profile: SuggestionProfile, lastLogged: Record<string, number>, lastReps: Record<string, number> = {}) => {
   current = profile;
   logged = lastLogged;
+  loggedReps = lastReps;
 };
 // Starting weight for a newly added exercise: what you lifted last time, otherwise a personalized suggestion.
 export const startingKg = (exId: string) => logged[exId] ?? suggestedKg(exId, current) ?? getExercise(exId).kg;
+
+export const startingReps = (exId: string) => loggedReps[exId] ?? getExercise(exId).reps;

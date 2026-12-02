@@ -23,11 +23,6 @@ export const GROUP_LABELS: Record<Group, string> = { chest: 'Chest', back: 'Back
 
 export const sexOf = (gender: string | undefined): Sex | undefined => (gender === 'Male' ? 'male' : gender === 'Female' ? 'female' : undefined);
 
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-};
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 type SessionInput = {
@@ -63,14 +58,14 @@ export function computeOverview(
     }
   }
 
-  // Current score per exercise as of a date: median of its last up-to-three session scores.
+  // Current score per exercise as of a date: latest scored session.
   const currentAsOf = (date: string) => {
     const out: ExerciseScore[] = [];
     for (const list of byExercise.values()) {
-      const upto = list.filter((x) => x.date <= date).slice(-3);
+      const upto = list.filter((x) => x.date <= date).slice(-1);
       if (!upto.length) continue;
       const last = upto[upto.length - 1].score;
-      out.push({ ...last, score: median(upto.map((x) => x.score.score)), defaultFields: last.defaultFields });
+      out.push({ ...last, score: last.score, defaultFields: last.defaultFields });
     }
     return out;
   };

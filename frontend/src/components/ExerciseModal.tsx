@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import KeyboardAwareScrollView from './KeyboardAwareScrollView';
-import { startingKg } from '../strength/suggest';
+import { startingKg, startingReps } from '../strength/suggest';
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,7 +45,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
     setExId(e.id);
     // Default sets: your last logged weight, otherwise a suggestion for your profile; heavy lifts get one warm-up.
     const kg = startingKg(e.id);
-    setSets(makeSets({ kg, reps: e.reps, sets: e.sets, warmups: kg >= 40 ? 1 : 0 }));
+    setSets(makeSets({ kg, reps: startingReps(e.id), sets: e.sets, warmups: kg >= 40 ? 1 : 0 }));
     setStep('sets');
   };
 

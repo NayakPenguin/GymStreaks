@@ -58,7 +58,7 @@ const completeHistory = computeOverview(four.map((e, i) => ({
 near('history stays locked before fourth group', completeHistory.history[2].score, null);
 near('history unlocks on fourth group', completeHistory.history[3].score, 500);
 
-// History: median of last three sessions, no future data.
+// History: latest scored session, no future data.
 const ov = computeOverview(
   [10, 20, 30, 40].map((w, i) => ({
     id: `s${i}`,
@@ -69,7 +69,7 @@ const ov = computeOverview(
   { sex: 'male', age: 23 },
   '2026-01-05',
 );
-near('current = median of last 3 (20/30/40 kg → 30 kg score)', ov.exercises[0].score, calculateExerciseScore('barbell-curl', male72, sets(30), benchmarks)!.score);
+near('current = latest (20/30/40 kg → 40 kg score)', ov.exercises[0].score, calculateExerciseScore('barbell-curl', male72, sets(40), benchmarks)!.score);
 near('history points', ov.history.length, 4);
 
 if (failed) {

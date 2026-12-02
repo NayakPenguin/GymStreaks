@@ -1,0 +1,34 @@
+GymStreaks strength-engine evidence audit — 2 December 2026
+
+Decision
+No numerical benchmark shift has been made. The existing file is an experimental index, not a calibrated percentile system. A blanket left shift would fabricate certainty. Population choice is pending: recreational gym users recommended, competitive powerlifters separate. This audit is not completion of a validated calibration.
+
+Inventory
+143 rows: 58 experimental seeds, 44 equipment-dependent seeds, 9 performance-only seeds, 32 without a scoring protocol. Zero rows are approved for overall strength. See strength-benchmark-audit.csv for every row. Existing research_reference links are context, not proof that each numerical anchor was extracted from that source.
+
+Current model
+Weighted sets: Epley estimate E = load*(1+reps/30) for 2–10 reps; actual load for one rep. Convert to eight-rep-equivalent E/(1+8/30), scale by (reference bodyweight/user bodyweight)^0.67, interpolate at 15/50/85-point anchors, multiply by 0.94–1.04 according to comparable-set count. The 0.67 exponent and set bonus are not independently calibrated per exercise or sex. Height and age do not numerically adjust scores (age under 18 is excluded). Missing sex defaults to male; missing measurements use reference defaults. These defaults do not establish a matched percentile.
+
+Examples from current seeds, NOT population norms
+Male barbell bench, 72 kg bodyweight: 45 kg for eight reps in three comparable sets gives 50 points. At 60 kg bodyweight its 50-point load is about 39.8 kg; at 90 kg about 52.3 kg. Female reference bench, 60 kg bodyweight: 24 kg for eight reps in three comparable sets gives 50 points. Changing height alone does nothing. At 72 kg, male bench 20 kg for eight reps is about 20.8 base points, or 19.6 with the one-set multiplier. Its Epley estimate is about 25.3 kg, not evidence of any specific percentile. Incline dumbbell press uses per-hand load; bench uses total bar plus plates. These are different exercises: there is no justified universal conversion from one to another.
+
+Evidence reviewed
+1. van den Hoek et al. 2024, DOI 10.1016/j.jsams.2024.07.005, PMID 39060209. 809,986 competition entries, drug-tested unequipped powerlifting; norms by sex, age and weight class, bench/squat/deadlift only. Entries are not necessarily unique individuals. This is not a representative sample of recreational gym users, and competition singles are not three sets of eight.
+https://pubmed.ncbi.nlm.nih.gov/39060209/
+2. Isenmann et al. 2026, DOI 10.1038/s41598-026-60646-z. 393 participants, 197 female/196 male, ages 16–64; bench/squat/deadlift. Investigates sex, body mass, height and age using regression/z-scores. Relevant to anthropometric modeling, but cannot supply all machine/dumbbell exercise norms. Coefficients have not been extracted or externally validated for GymStreaks. Do not transplant these coefficients across exercises.
+https://pmc.ncbi.nlm.nih.gov/articles/PMC13338387/
+3. Roberts et al., DOI 10.1519/JSC.0000000000004987, PMID 39495260. Cross-validation of repetition-to-failure prediction for bench and leg extension in recreationally active men. Relevant to prediction uncertainty, not proof of universal Epley accuracy.
+https://pubmed.ncbi.nlm.nih.gov/39495260/
+4. Mayhew et al. 2008, PMID 18714230. Bench prediction in women before/after resistance training. Relevant to population and training-specific validation; not a female multiplier for all exercises.
+https://pubmed.ncbi.nlm.nih.gov/18714230/
+
+Calibration specification
+Define reference cohort and exercise technique/load convention first. Use direct, exercise-specific measurements with independent sex groups and adequate body-mass/age coverage. Use a fitted conditional distribution or empirical strata; estimate P15, P50, P85 with confidence intervals. A modeled anchor could be exp(mu(profile)+sigma*z_p) for a validated log-normal residual model; z15≈-1.0364, z50=0, z85≈1.0364. This is a modeling specification, not a fitted formula. Translate an eight-rep load using a separately validated, near-failure repetition model; collect effort/RIR because eight comfortable reps are not an eight-repetition maximum. Actual measured 1RM avoids that prediction layer.
+
+Keep repeated-set volume/repeatability outside percentile calculations. A percentile cannot exceed 100; retain a separate open-ended product index if desired. Sex-based research strata must be explained separately from gender identity; do not silently assign unmatched users to male norms. Avoid interpreting height as a generic bonus or penalty. Machine stack labels, pulley ratios, range of motion, bilateral/per-hand loads and assistance must be standardized.
+
+Accuracy reporting
+No defensible global accuracy percentage can currently be stated. Hold out users (not sets from the same users); report kg MAE/RMSE and prediction-interval coverage for load estimates, percentile calibration by sex/body mass/age, P15/P50/P85 confidence intervals, and same-person test/retest error. Track actual sample size per exercise and subgroup. No data means unvalidated, not 90% accurate. Version data and formula together; keep TypeScript and SQL aligned and test historical scores and suggestions before release.
+
+Next action
+Select comparison population, obtain usable primary tables/raw data and their license, extract/cross-check applicable coefficients, and fit/validate only supported exercises. Preserve provisional labels or leave unsupported exercises unrated. This requires data beyond the current engineering seeds; none of the reviewed sources justifies shifting all 143 rows.

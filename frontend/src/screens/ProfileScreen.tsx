@@ -22,6 +22,7 @@ type Props = {
   planCount: number;
   sessions: Session[];
   onOpenWorkouts: () => void;
+  avatarUrl?: string;
   email?: string; // signed-in account (none in the demo)
   onLogOut: () => void;
   onDeleteAccount?: () => void; // signed-in accounts only
@@ -29,7 +30,7 @@ type Props = {
 
 type Sheet = 'visibility' | 'units' | 'appearance' | null;
 
-export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, onLogOut, onDeleteAccount }: Props) {
+export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, avatarUrl, onLogOut, onDeleteAccount }: Props) {
   const { colors, card, mode, setMode, scheme } = useTheme();
   const styles = useStyles();
   const [info, setInfo] = useState<'legal' | 'help' | 'feedback' | null>(null);
@@ -86,7 +87,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         {/* Profile card */}
         <View style={[card, styles.hero]}>
           <View style={styles.heroTop}>
-            <Avatar size={92} />
+            <Avatar size={92} name={profile.name} imageUrl={avatarUrl} />
             <View style={{ flex: 1 }}>
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={1}>

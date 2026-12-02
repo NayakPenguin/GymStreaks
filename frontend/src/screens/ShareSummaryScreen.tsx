@@ -23,7 +23,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
   const ink = darkCard ? '#fafafa' : '#101010';
   const [cardSize, setCardSize] = useState({width:0,height:0});
   const [weightWidth, setWeightWidth] = useState(0);
-  const weightFontSize = weightWidth > 0 ? Math.max(1, (cardSize.width - 68) * 100 / weightWidth) : 72;
+  const weightFontSize = weightWidth > 0 ? Math.max(1, (cardSize.width - 64) * 100 / weightWidth) : 72;
   const durationLabel = summary.minutes >= 60 ? `${Math.floor(summary.minutes / 60)} hr${summary.minutes % 60 ? ` ${summary.minutes % 60} min` : ''}` : `${summary.minutes} min`;
   const [toast, setToast] = useState('');
 
@@ -37,7 +37,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
     `${summary.volume.toLocaleString()} kg in ${durationLabel}.` +
     (summary.top ? ` Top set: ${summary.top.name} ${summary.top.kg} kg × ${summary.top.reps}${summary.top.isPR ? ' (PR)' : ''}.` : '');
 
-  const capture = () => captureRef(cardRef.current, { format: 'png', quality: 1, result: 'tmpfile' });
+  const capture = () => captureRef(cardRef.current, { format: 'png', quality: 1, result: 'tmpfile', width: 1080, height: 1920 });
 
   const shareText = async () => {
     try {
@@ -85,7 +85,8 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View ref={cardRef} collapsable={false} onLayout={e => setCardSize(e.nativeEvent.layout)} style={[styles.card, {backgroundColor:darkCard ? '#101010' : '#fafafa',borderRadius:20,borderWidth:2,borderColor:darkCard ? '#deded8' : '#55554e',padding:32}]}>
+        <View style={{width:'100%',maxWidth:420,alignSelf:'center',borderRadius:20,overflow:'hidden'}}>
+        <View ref={cardRef} collapsable={false} onLayout={e => setCardSize(e.nativeEvent.layout)} style={{width:'100%',aspectRatio:9/16,backgroundColor:darkCard ? '#101010' : '#fafafa',paddingHorizontal:32,paddingVertical:32,overflow:'hidden',justifyContent:'center'}}>
           <Svg width={cardSize.width} height={cardSize.height} style={StyleSheet.absoluteFill}>
             {Array.from({length:Math.ceil(cardSize.width/24)},(_,i) => <Line key={`x${i}`} x1={i*24} x2={i*24} y1={0} y2={cardSize.height} stroke={ink} strokeOpacity={0.09} />)}
             {Array.from({length:Math.ceil(cardSize.height/24)},(_,i) => <Line key={`y${i}`} y1={i*24} y2={i*24} x1={0} x2={cardSize.width} stroke={ink} strokeOpacity={0.09} />)}
@@ -121,6 +122,9 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
               </View>
             </View>
           </View>}
+        </View>
+
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill,{borderRadius:20,borderWidth:2,borderColor:darkCard ? '#deded8' : '#55554e'}]} />
         </View>
 
         <View accessibilityRole="radiogroup" accessibilityLabel="Summary color" style={{flexDirection:'row', justifyContent:'center', gap:12, marginTop:18}}>

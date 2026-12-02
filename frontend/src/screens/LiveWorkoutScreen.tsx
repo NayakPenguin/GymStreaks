@@ -1,3 +1,4 @@
+import { weightStepKg } from '../strength/suggest';
 import { useEffect, useRef, useState } from 'react';
 import { KEYBOARD_BEHAVIOR } from '../lib/useBackHandler';
 import {
@@ -277,7 +278,7 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
                       <SetTypeBadge type={s.type} label={labels[i]} dark={s.done} />
                     </View>
                     <View style={styles.steppers}>
-                      <SetStepper value={s.kg} onChange={(kg) => updateSet(ex.id, s.id, { kg })} step={2.5} decimals label="weight in kg" max={500} width={stepW} />
+                      <SetStepper value={s.kg} onChange={(kg) => updateSet(ex.id, s.id, { kg })} step={weightStepKg(ex.exId)} decimals label="weight in kg" max={500} width={stepW} />
                       <SetStepper value={s.reps} onChange={(reps) => updateSet(ex.id, s.id, { reps })} step={1} label="reps" max={100} width={stepW} />
                     </View>
                     <View style={styles.colDone}>

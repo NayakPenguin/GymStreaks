@@ -35,10 +35,12 @@ for (const i of [1, 2, 3]) {
 assert.equal(people[1].sessions.at(-1)?.date, '2026-09-01');
 assert.equal(people[2].sessions.at(-1)?.date, '2025-12-01');
 assert.equal(people[3].sessions.at(-1)?.date, '2025-12-01');
-const c = results[2].history.filter((point) => point.score !== null).map((point) => point.score!);
-assert.ok(c.every((score, i) => !i || score >= c[i - 1]), 'Person C steadily gains');
+const c = results[2].history.filter((point) => point.score !== null && point.date < isoDate(today)).map((point) => point.score!);
+assert.ok(c.every((score, i) => !i || score >= c[i - 1]), 'Person C steadily gains before today’s deliberately lighter demo workout');
 const d = results[3].history.filter((point) => point.score !== null).map((point) => point.score!);
 assert.ok(Math.max(...d) - Math.min(...d.slice(Math.floor(d.length / 2))) > 100, 'Person D has a visible setback');
 assert.ok(d.at(-1)! - Math.min(...d.slice(Math.floor(d.length / 2))) > 80, 'Person D recovers after the setback');
 assert.notDeepEqual(c, d);
 console.log('Demo person coverage, date ranges, isolation and trend checks passed.');
+
+assert.ok(results[2].history.at(-1)!.score! < c.at(-1)!, 'Latest score reflects today’s lower performance without median smoothing');

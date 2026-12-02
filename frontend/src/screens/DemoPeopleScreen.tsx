@@ -5,16 +5,17 @@ import { Brand } from '../components/Decor';
 import { DemoPerson } from '../demoPeople';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
-type Props = { people: DemoPerson[]; onSelect: (person: DemoPerson) => void };
+type Props = { people: DemoPerson[]; onSelect: (person: DemoPerson) => void; onExit?: () => void };
 
-export default function DemoPeopleScreen({ people, onSelect }: Props) {
+export default function DemoPeopleScreen({ people, onSelect, onExit }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView contentContainerStyle={styles.content}>
         <Brand size={18} />
-        <Text style={styles.kicker}>LOCAL DEMO</Text>
+        <Text style={styles.kicker}>SAMPLE DATA</Text>
+        {onExit && <Pressable accessibilityRole="button" onPress={onExit}><Text style={styles.name}>Back to sign in</Text></Pressable>}
         <Text style={styles.title}>Choose a person.</Text>
         <Text style={styles.intro}>Explore different training histories. Switch people any time to compare their progress.</Text>
         {people.map((person) => (

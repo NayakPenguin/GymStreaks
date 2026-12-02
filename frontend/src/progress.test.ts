@@ -1,5 +1,5 @@
 import { deepStrictEqual, equal } from 'node:assert';
-import { exerciseHistory, Session, topLifts } from './progress';
+import { exerciseHistory, exercisePR, Session, topLifts } from './progress';
 const session = (date: string, sets: Session['exercises'][number]['sets']): Session => ({ id: date, date, workoutId: 'push', name: 'Push', minutes: 30, bodyweight: 72, height: 173, exercises: [{ exId: 'bench', sets }] });
 const records = [
   session('2026-12-01', [{ type: 'warmup', kg: 20, reps: 10 }]),
@@ -23,3 +23,6 @@ const lifts = topLifts([
 deepStrictEqual(lifts.map((l) => l.exId), ['deadlift', 'squat', 'bench']);
 equal(lifts[2].kg, 60);
 console.log('Top lifts: ranked by estimated 1RM, warm-ups and bodyweight sets ignored, top 3 only passed.');
+
+const pr = exercisePR([session("2026-12-01", [{type:"warmup",kg:200,reps:20},{type:"normal",kg:60,reps:5},{type:"normal",kg:40,reps:10}])], "bench");
+equal(pr?.kg, 40); equal(pr?.reps, 10);

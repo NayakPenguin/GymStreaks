@@ -225,7 +225,8 @@ export const estimateMinutes = (w: Workout) => Math.max(5, Math.round((countSets
 export function newSet(sets: PlanSet[], type: SetType, exId: string): { set: PlanSet; index: number } {
   const working = sets.filter((s) => s.type !== 'warmup');
   const lastWorking = working[working.length - 1];
-  const baseKg = parseFloat(lastWorking?.kg ?? '') || getExercise(exId).kg;
+  const parsedKg = parseFloat(lastWorking?.kg ?? '');
+  const baseKg = Number.isFinite(parsedKg) ? parsedKg : getExercise(exId).kg;
   const baseReps = lastWorking?.reps ?? String(getExercise(exId).reps);
   if (type === 'warmup') {
     // Warm-ups go after any existing warm-ups, before the working sets.
@@ -247,7 +248,7 @@ export function startSession(w: Workout, history: History): LiveExercise[] {
       exId: e.exId,
       sets: e.sets.map((s) => {
         const prev = past.filter((p) => p.type === s.type)[seen[s.type]++];
-        return { ...s, id: uid(), planId: s.id, done: false, previous: prev ? `${prev.kg}kg × ${prev.reps}` : '—' };
+        return { ...s, kg: prev?.kg ?? s.kg, reps: prev?.reps ?? s.reps, id: uid(), planId: s.id, done: false, previous: prev ? `${prev.kg}kg × ${prev.reps}` : '—' };
       }),
     };
   });

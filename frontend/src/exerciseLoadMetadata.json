@@ -1,0 +1,574 @@
+{
+  "barbell-bench-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "incline-dumbbell-press": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "overhead-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "cable-lateral-raise": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "lat-pulldown": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "barbell-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "face-pull": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "barbell-curl": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-curl": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "back-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "romanian-deadlift": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "standing-calf-raise": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "conventional-deadlift": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "chest-supported-row": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "hanging-leg-raise": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "close-grip-barbell-bench-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "incline-barbell-bench-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "decline-barbell-bench-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-bench-press": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "decline-dumbbell-bench-press": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "machine-chest-press": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "smith-machine-bench-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "effective bar + plates"
+  },
+  "smith-machine-incline-bench-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "effective bar + plates"
+  },
+  "push-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "incline-push-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "decline-push-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "diamond-push-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "band-chest-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "dumbbell-fly": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "incline-dumbbell-fly": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "cable-crossover": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "pec-deck-fly": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "seated-dumbbell-shoulder-press": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "arnold-press": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "machine-shoulder-press": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "seated-barbell-shoulder-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "barbell-push-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "single-arm-landmine-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "plates loaded (exclude unknown lever mass)"
+  },
+  "pike-push-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "dumbbell-lateral-raise": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "machine-lateral-raise": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "dumbbell-front-raise": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "rope-triceps-pushdown": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "straight-bar-triceps-pushdown": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "overhead-cable-triceps-extension": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "overhead-dumbbell-triceps-extension": {
+    "weightStepKg": 2,
+    "loadConvention": "one dumbbell, total held load"
+  },
+  "ez-bar-skull-crusher": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-triceps-kickback": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "band-triceps-pushdown": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "parallel-bar-dip": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "weighted-parallel-bar-dip": {
+    "weightStepKg": 2.5,
+    "loadConvention": "bodyweight + added load"
+  },
+  "pull-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "chin-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "neutral-grip-pull-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "weighted-pull-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "bodyweight + added load"
+  },
+  "weighted-chin-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "bodyweight + added load"
+  },
+  "close-grip-lat-pulldown": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "single-arm-lat-pulldown": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "straight-arm-cable-pulldown": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "band-lat-pulldown": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "one-arm-dumbbell-row": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "seated-cable-row": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "single-arm-cable-row": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "seated-machine-row": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "t-bar-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "plates loaded (exclude unknown lever mass)"
+  },
+  "pendlay-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "inverted-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "ring-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "suspension-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "band-row": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "reverse-pec-deck-fly": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "bent-over-dumbbell-reverse-fly": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "cable-reverse-fly": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "band-pull-apart": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "barbell-shrug": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-shrug": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "dumbbell-hammer-curl": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "incline-dumbbell-curl": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "dumbbell-preacher-curl": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "dumbbell-concentration-curl": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "ez-bar-curl": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "ez-bar-preacher-curl": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "cable-biceps-curl": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "band-biceps-curl": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "reverse-barbell-curl": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-wrist-curl": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "front-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "pause-back-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-goblet-squat": {
+    "weightStepKg": 2,
+    "loadConvention": "one dumbbell, total held load"
+  },
+  "kettlebell-goblet-squat": {
+    "weightStepKg": 2,
+    "loadConvention": "single kettlebell"
+  },
+  "bodyweight-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "smith-machine-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "effective bar + plates"
+  },
+  "hack-squat": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "belt-squat": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "leg-press": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "single-leg-press": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "barbell-split-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-bulgarian-split-squat": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "bodyweight-bulgarian-split-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "dumbbell-walking-lunge": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "dumbbell-reverse-lunge": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "bodyweight-reverse-lunge": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "dumbbell-step-up": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "bodyweight-step-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "pistol-squat": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "sumo-deadlift": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "trap-bar-deadlift": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "dumbbell-romanian-deadlift": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "single-leg-dumbbell-romanian-deadlift": {
+    "weightStepKg": 2,
+    "loadConvention": "per dumbbell / hand"
+  },
+  "barbell-good-morning": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "kettlebell-deadlift": {
+    "weightStepKg": 2,
+    "loadConvention": "single kettlebell"
+  },
+  "kettlebell-swing": {
+    "weightStepKg": 2,
+    "loadConvention": "not standardized"
+  },
+  "cable-pull-through": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "45-degree-back-extension": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "barbell-hip-thrust": {
+    "weightStepKg": 2.5,
+    "loadConvention": "total bar + plates"
+  },
+  "machine-hip-thrust": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "glute-bridge": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "single-leg-glute-bridge": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "cable-glute-kickback": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "leg-extension": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "seated-leg-curl": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "lying-leg-curl": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "nordic-hamstring-curl": {
+    "weightStepKg": 2.5,
+    "loadConvention": "unweighted, one standardized strict set"
+  },
+  "seated-calf-raise": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "single-leg-standing-calf-raise": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "leg-press-calf-raise": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "machine-hip-abduction": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "machine-hip-adduction": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "banded-lateral-walk": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "crunch": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "reverse-crunch": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "sit-up": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "bicycle-crunch": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "dead-bug": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "bird-dog": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "hanging-knee-raise": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "captains-chair-knee-raise": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "cable-crunch": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "machine-ab-crunch": {
+    "weightStepKg": 5,
+    "loadConvention": "displayed resistance"
+  },
+  "ab-wheel-rollout": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  },
+  "cable-wood-chop": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "pallof-press": {
+    "weightStepKg": 5,
+    "loadConvention": "one cable stack / side"
+  },
+  "band-pallof-press": {
+    "weightStepKg": 2.5,
+    "loadConvention": "not standardized"
+  }
+}

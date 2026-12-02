@@ -123,8 +123,9 @@ function Root() {
   const [linkError, setLinkError] = useState('');
   const [boot, setBoot] = useState<BootData | null>(null);
   const [accountError, setAccountError] = useState('');
+  const [developerDemo, setDeveloperDemo] = useState(false);
   const [demo, setDemo] = useState(!supabase);
-  const demoPeople = useMemo(() => __DEV__ ? buildDemoPeople() : [], []);
+  const demoPeople = useMemo(() => buildDemoPeople(), []);
   const [demoPerson, setDemoPerson] = useState<DemoPerson | null>(null);
   const [demoProfile, setDemoProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
@@ -265,15 +266,15 @@ function Root() {
   if (!demo || holdAuth)
     return (
       <>
-        <AuthScreen onDemo={() => setDemo(true)} onHold={setHoldAuth} />
+        <AuthScreen onDeveloperDemo={() => {setDeveloperDemo(true); setDemo(true);}} onDemo={() => setDemo(true)} onHold={setHoldAuth} />
         {!!linkError && (
           <ConfirmDialog visible icon="alert-circle" title="Sign-in didn’t finish" body={linkError} cancelLabel="OK" onCancel={() => setLinkError('')} onConfirm={() => setLinkError('')} />
         )}
       </>
     );
   // Development preview only. Release builds keep the existing demo and account onboarding.
-  if (__DEV__) {
-    if (!demoPerson) return <DemoPeopleScreen people={demoPeople} onSelect={setDemoPerson} />;
+  if (__DEV__ || developerDemo) {
+    if (!demoPerson) return <DemoPeopleScreen people={demoPeople} onSelect={setDemoPerson} onExit={developerDemo ? () => {setDeveloperDemo(false); setDemo(false);} : undefined} />;
     return <Main key={`demo-${demoPerson.id}`} account={null} initialProfile={demoPerson.profile} demoPerson={demoPerson} onSwitchDemo={() => setDemoPerson(null)} onSignOut={() => setDemoPerson(null)} />;
   }
   if (!demoProfile) return <OnboardingScreen onDone={(a) => setDemoProfile(profileFromAnswers(a, seedProfile))} />;
@@ -462,11 +463,12 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   // Starting weights for newly added exercises: last logged weight, otherwise a suggestion for this profile.
   useEffect(() => {
     const lastLogged: Record<string, number> = {};
+    const lastReps: Record<string, number> = {};
     for (const [exId, sets] of Object.entries(history)) {
-      const top = Math.max(0, ...sets.filter((s) => s.type !== 'warmup').map((s) => parseFloat(s.kg) || 0));
-      if (top > 0) lastLogged[exId] = top;
+      const previous = sets.find(s => s.type !== 'warmup');
+      if (previous) {lastLogged[exId] = Number(previous.kg); lastReps[exId] = Number(previous.reps);}
     }
-    setSuggestionContext({ sex: sexOf(profile.gender), bodyweightKg: profile.weight, experience: profile.experience }, lastLogged);
+    setSuggestionContext({ sex: sexOf(profile.gender), bodyweightKg: profile.weight, experience: profile.experience }, lastLogged, lastReps);
   }, [history, profile.gender, profile.weight, profile.experience]);
 
   // Demo: the same Strength Engine, computed on the phone.
@@ -943,6 +945,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               sessions={sessions}
               onOpenWorkouts={() => setTab('workouts')}
               email={account?.user.email}
+              avatarUrl={account?.user.user_metadata?.avatar_url ?? account?.user.user_metadata?.picture}
               onLogOut={logOut}
               onDeleteAccount={online ? deleteAccount : undefined}
             />

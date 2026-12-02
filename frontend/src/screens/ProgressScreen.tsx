@@ -1,23 +1,22 @@
+import OptionSheet from '../components/OptionSheet';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import BodySheet from '../components/BodySheet';
 import { Brand, DumbbellMark } from '../components/Decor';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
 import ExerciseThumb from '../components/ExerciseThumb';
 import ExerciseSearchControls, { matchesExerciseSearch } from '../components/ExerciseSearchControls';
-import LineChart from '../components/LineChart';
 import InteractiveStrengthChart from '../components/InteractiveStrengthChart';
 import { formatKg, getExercise, Muscle } from '../data';
 import {
   dayLabel,
-  e1rm,
   exerciseHistory,
+  exercisePR,
   progressExercises,
   longLabel,
   Profile,
   Session,
-  sessionVolume,
   setsSummary,
   shortLabel,
 } from '../progress';
@@ -74,6 +73,10 @@ function ProgressHome(props: {
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
   const [limit, setLimit] = useState(8);
+  const [logOrder, setLogOrder] = useState<'newest' | 'oldest'>('newest');
+  const [sortOpen, setSortOpen] = useState(false);
+  const newestSessions = useMemo(() => [...sessions].sort((a,b) => b.date.localeCompare(a.date)), [sessions]);
+  const orderedLogs = logOrder === 'newest' ? newestSessions : [...newestSessions].reverse();
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState<Muscle | 'All'>('All');
   const [exporting, setExporting] = useState(false);
@@ -86,12 +89,12 @@ function ProgressHome(props: {
   const missing = GROUPS.filter((g) => overall?.categoryScores[g] == null).map((g) => GROUP_LABELS[g]);
   const series = (strength?.history ?? []).filter((h): h is typeof h & { score: number } => h.score !== null);
   const selectedPoint = series.find((point) => point.date === selectedScoreDate);
-  const historicalGroups = useMemo(() => {
+  const historicalGroups = (() => {
     if (!selectedPoint || !strength) return overall?.categoryScores;
     const byExercise = new Map<string, number[]>();
     for (const session of [...sessions].filter(s => s.date <= selectedPoint.date).sort((a,b) => a.date.localeCompare(b.date))) {
       for (const [id, score] of Object.entries(strength.sessionScores[session.id] ?? {})) {
-        byExercise.set(id, [...(byExercise.get(id) ?? []), score].slice(-3));
+        byExercise.set(id, [...(byExercise.get(id) ?? []), score].slice(-1));
       }
     }
     const scores = [...byExercise].filter(([id]) => benchmarks.has(id)).map(([exerciseId, values]) => {
@@ -100,11 +103,21 @@ function ProgressHome(props: {
       return { exerciseId, metric: benchmarks.get(exerciseId)!.metric, baseScore: 0, estimated1RM: null, normalizedPerformance: 0, qualifyingSets: 0, setMultiplier: 1, score: sorted.length % 2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2, defaultFields: [] };
     });
     return calculateOverallScore(scores as Parameters<typeof calculateOverallScore>[0], benchmarks, {allowExperimental:true}).categoryScores;
-  }, [selectedPoint, strength, sessions, overall]);
+  })();
   const shown = total !== null ? selectedPoint?.score ?? total : null;
   const gain = series.length > 1 && shown !== null ? Math.round(shown - series[0].score) : null;
   const exerciseScore = useMemo(() => new Map((strength?.exercises ?? []).map((e) => [e.exerciseId, e])), [strength]);
   const exercises = useMemo(() => progressExercises(sessions), [sessions]);
+
+  const dailyScoreChanges = useMemo(() => {
+    const points = [...(strength?.history ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+    return new Map(sessions.map(session => {
+      const point = points.filter(p => p.date <= session.date).at(-1);
+      const previous = points.filter(p => p.date < session.date).at(-1)?.score;
+      const delta = point?.score != null && previous != null ? Math.round((point.score - previous) * 10) / 10 : null;
+      return [session.date, {delta, hasScore: point?.score != null}];
+    }));
+  }, [strength, sessions]);
 
   const filteredExercises = exercises.filter((id) => matchesExerciseSearch(getExercise(id), search, muscle));
   const downloadReport = async () => {
@@ -152,6 +165,7 @@ function ProgressHome(props: {
         <View style={styles.scoreRow} accessibilityLiveRegion="polite">
           <Text style={styles.score}>{shown !== null ? Math.round(shown) : '—'}</Text>
           <Text style={styles.scoreOf}>/1000</Text>
+          {series.length > 0 && <Text style={{fontFamily:font.medium,fontSize:12,color:colors.text2,marginLeft:'auto',alignSelf:'center'}}>Max {formatScore(Math.max(...series.map(point => point.score)))}</Text>}
           {total === null && measured > 0 && (
             <View style={styles.partialChip}>
               <Text style={styles.partialText}>PARTIAL · {measured} OF 4</Text>
@@ -168,8 +182,7 @@ function ProgressHome(props: {
         {showInfo && (
           <Text style={styles.info}>
             Each lift gets a score (about 50 = typical trained lifter, 100+ = elite) from your best set, adjusted for bodyweight. Your
-            overall score equally weights Chest, Back, Arms, and Legs on a nominal 1,000-point scale. Arms includes both shoulder and arm exercises. Each exercise counts toward one primary group. Completed working sets of 1–10 reps with a supported load can unlock a group; warm-ups and unweighted rep-only exercises do not. Current scores use the median of your last three
-            sessions. Benchmarks are experimental, so treat this as a preview.
+            overall score equally weights Chest, Back, Arms, and Legs on a nominal 1,000-point scale. Arms includes both shoulder and arm exercises. Each exercise counts toward one primary group. Completed working sets of 1–10 reps with a supported load can unlock a group; warm-ups and unweighted rep-only exercises do not. Current scores use your latest scored session. Benchmarks are experimental, so treat this as a preview.
           </Text>
         )}
         {total !== null && series.length > 0 ? (
@@ -227,7 +240,16 @@ function ProgressHome(props: {
 
       {view === 'daily' ? (
         <>
-          {sessions.slice(0, limit).map((s, idx) => (
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
+            <Text style={styles.section}>Daily logs</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Sort daily logs: ${logOrder === 'newest' ? 'Newest first' : 'Oldest first'}`} hitSlop={8} onPress={() => setSortOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:6}}>
+              <Feather name="filter" size={14} color={colors.text2} />
+              <Text style={{fontFamily:font.medium,fontSize:12.5,color:colors.text2}}>{logOrder === 'newest' ? 'Newest first' : 'Oldest first'}</Text>
+              <Feather name="chevron-down" size={14} color={colors.text2} />
+            </Pressable>
+          </View>
+          <OptionSheet visible={sortOpen} kicker="DAILY LOGS" title="Sort by order" selected={logOrder} options={[{value:'newest',label:'Newest first',icon:'arrow-down'},{value:'oldest',label:'Oldest first',icon:'arrow-up'}]} onSelect={order => {setLogOrder(order);setLimit(8);setSortOpen(false);}} onClose={() => setSortOpen(false)} />
+          {orderedLogs.slice(0, limit).map((s) => (
             <View key={s.id} style={styles.day}>
               <View style={styles.dayHead}>
                 <Text style={styles.dayTitle}>{dayLabel(s.date)}</Text>
@@ -235,28 +257,40 @@ function ProgressHome(props: {
                   <Text style={styles.dayBodyText}>{formatKg(s.bodyweight)} kg · {s.height} cm</Text>
                 </View>
               </View>
-              <View style={styles.dayMeta}>
+              <View style={[styles.dayMeta, {justifyContent:'space-between'}]}>
+                <View style={{flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap',flex:1}}>
                 <View style={styles.workoutTag}>
                   <Text style={styles.workoutTagText}>{s.name}</Text>
                 </View>
                 <Text style={styles.dayMetaText}>
-                  · {s.exercises.length} {s.exercises.length === 1 ? 'exercise' : 'exercises'} · {s.minutes} min · {sessionVolume(s).toLocaleString()} kg
+                  {s.exercises.length} {s.exercises.length === 1 ? 'exercise' : 'exercises'} · {s.minutes} min
                 </Text>
+                </View>
+                {(() => {
+                  const change = dailyScoreChanges.get(s.date);
+                  const delta = change?.delta;
+                  const color = delta == null || delta === 0 ? colors.text2 : delta > 0 ? colors.limeDark : colors.danger;
+                  const label = delta == null ? change?.hasScore ? 'First score' : 'Score locked' : `${delta > 0 ? '+' : ''}${formatScore(delta)} pts`;
+                  return <View accessibilityLabel={`Overall strength: ${label}`} style={{flexDirection:'row',alignItems:'center',gap:4}}>
+                    {delta != null && <Feather name={delta > 0 ? 'trending-up' : delta < 0 ? 'trending-down' : 'minus'} size={13} color={color} />}
+                    <Text style={[styles.deltaText,{color}]}>{label}</Text>
+                  </View>;
+                })()}
               </View>
               <View style={styles.exList}>
-                {s.exercises.map((e) => {
+                {s.exercises.map((e, exerciseIndex) => {
                   const backendId = toBackendId(e.exId);
                   const score = strength?.sessionScores[s.id]?.[backendId];
-                  const previous = sessions.slice(idx + 1).find((session) => strength?.sessionScores[session.id]?.[backendId] != null);
+                  const previous = newestSessions.find((session) => session.date < s.date && strength?.sessionScores[session.id]?.[backendId] != null);
                   const previousScore = previous ? strength?.sessionScores[previous.id]?.[backendId] : undefined;
                   const delta = score != null && previousScore != null ? Math.round((score - previousScore) * 10) / 10 : null;
                   const d = delta !== null ? { up: delta >= 0, text: `${delta > 0 ? '+' : ''}${formatScore(delta)} pts` } : null;
                   return (
-                    <Pressable key={e.exId} onPress={() => onOpen(e.exId)} style={styles.exRow}>
-                      <Text style={styles.exName} numberOfLines={1}>
-                        {getExercise(e.exId).name}
-                      </Text>
-                      <Text style={styles.exSets}>{setsSummary(e)}</Text>
+                    <Pressable key={e.exId} onPress={() => onOpen(e.exId)} style={[styles.exRow, exerciseIndex > 0 && styles.exRowSeparator]}>
+                      <View style={{flex:1,minWidth:0,gap:3}}>
+                        <Text style={styles.exName} numberOfLines={1}>{getExercise(e.exId).name}</Text>
+                        <Text style={styles.exSets}>{setsSummary(e)}</Text>
+                      </View>
                       <View style={styles.delta}>
                         {d ? (
                           <>
@@ -275,7 +309,7 @@ function ProgressHome(props: {
           ))}
           {limit < sessions.length && (
             <Pressable onPress={() => setLimit((l) => l + 8)} style={styles.more}>
-              <Text style={styles.moreText}>Show older workouts</Text>
+              <Text style={styles.moreText}>{logOrder === 'newest' ? 'Show older workouts' : 'Show newer workouts'}</Text>
               <Feather name="chevron-down" size={16} color={colors.text} />
             </Pressable>
           )}
@@ -290,18 +324,21 @@ function ProgressHome(props: {
             {filteredExercises.map((exId) => {
               const hist = exerciseHistory(sessions, exId);
               const last = hist[hist.length - 1];
-              const maxKg = Math.max(0, ...hist.map((session) => session.kg));
-              const maxReps = Math.max(0, ...hist.map((session) => session.reps));
+              const pr = exercisePR(sessions, exId);
+              const heaviest = [...hist].sort((a,b) => b.kg - a.kg || b.reps - a.reps)[0];
               const score = exerciseScore.get(toBackendId(exId));
               return (
                 <Pressable key={exId} onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
                   <ExerciseThumb exId={exId} size={66} width={76} radius={12} />
                   <View style={{ flex: 1, gap: 7 }}>
-                    <Text style={styles.exItemName} numberOfLines={2}>{getExercise(exId).name}</Text>
+                    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+                      <Text style={[styles.exItemName,{flexShrink:1}]} numberOfLines={2}>{getExercise(exId).name}</Text>
+                      <View style={{backgroundColor:colors.lime,borderRadius:radius.pill,paddingHorizontal:9,paddingVertical:5}}><Text style={{fontFamily:font.extrabold,fontSize:12.5,color:colors.ink}}>Score {score ? formatScore(score.score) : '—'}</Text></View>
+                    </View>
                     <Text style={styles.exItemMeta}>{hist.length} sessions · last {last ? shortLabel(last.date) : '—'}</Text>
                     <View style={styles.exerciseStats}>
-                      <View style={styles.scoreChip}><Text style={styles.scoreChipText}>Score {score ? formatScore(score.score) : '—'}</Text></View>
-                      <Text style={styles.prText}>PR {maxKg > 0 ? `${formatKg(maxKg)} kg` : `${maxReps} reps`}</Text>
+                      <View style={styles.scoreChip}><Text style={{fontFamily:font.regular,fontSize:12,color:colors.text2}}>PR <Text style={styles.scoreChipText}>{pr ? `${formatKg(pr.kg)} kg × ${pr.reps}` : '—'}</Text></Text></View>
+                      <View style={styles.scoreChip}><Text style={{fontFamily:font.regular,fontSize:12,color:colors.text2}}>Heaviest <Text style={styles.scoreChipText}>{heaviest ? `${formatKg(heaviest.kg)} kg × ${heaviest.reps}` : '—'}</Text></Text></View>
                     </View>
                   </View>
                   <Feather name="chevron-right" size={18} color={colors.text3} />
@@ -320,28 +357,23 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [infoOpen, setInfoOpen] = useState(false);
+  const [selectedExerciseDate, setSelectedExerciseDate] = useState<string | null>(null);
   const info = getExercise(exId);
   const hist = useMemo(() => exerciseHistory(sessions, exId), [sessions, exId]);
-  const maxKg = Math.max(0, ...hist.map((h) => h.kg));
-  const best1rm = Math.max(0, ...hist.map((h) => h.e1rm));
+  const exerciseSessions = useMemo(() => [...sessions].filter(session => session.exercises.some(e => e.exId === exId && e.sets.length)).sort((a,b) => b.date.localeCompare(a.date)), [sessions, exId]);
+  const pr = exercisePR(sessions, exId);
+  const heaviest = exerciseSessions.flatMap(session => session.exercises.filter(e => e.exId === exId).flatMap(e => e.sets)).filter(set => set.type !== 'warmup').sort((a,b) => b.kg - a.kg || b.reps - a.reps)[0];
   const first = hist[0];
   const last = hist[hist.length - 1];
   const progress = first && last && first.kg > 0 ? Math.round(((last.kg - first.kg) / first.kg) * 100) : null;
   const chart = [...sessions].sort((a,b) => a.date.localeCompare(b.date)).flatMap(session => {
     const score = strength?.sessionScores[session.id]?.[toBackendId(exId)];
-    return score == null ? [] : [{label: shortLabel(session.date), value: score}];
+    return score == null ? [] : [{date: session.date, score}];
   });
+  const selectedExercisePoint = chart.find(point => point.date === selectedExerciseDate);
+  const maxExerciseScore = chart.length ? Math.max(...chart.map(point => point.score)) : null;
   const current = strength?.exercises.find((e) => e.exerciseId === toBackendId(exId)) ?? null;
 
-  const share = async () => {
-    try {
-      await Share.share({
-        message: `${info.name} on GymStreaks: best ${formatKg(maxKg)} kg, est. 1RM ≈ ${Math.round(best1rm)} kg${progress !== null ? `, ${progress >= 0 ? '+' : ''}${progress}% since I started` : ''}.`,
-      });
-    } catch {
-      // sharing not available
-    }
-  };
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -349,11 +381,7 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
         <Pressable onPress={onBack} style={styles.circleBtn} accessibilityLabel={backLabel}>
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable onPress={share} style={styles.circleBtn} accessibilityLabel="Share">
-            <Feather name="share" size={18} color={colors.text} />
-          </Pressable>
-        </View>
+
       </View>
       <View style={styles.detailTitle}>
         <ExerciseThumb exId={exId} size={46} width={64} radius={12} />
@@ -368,21 +396,9 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
         </View>
       </View>
 
-      {current && (
-        <View style={[card, styles.exScore]}>
-          <Text style={styles.exScoreValue}>{formatScore(current.score)}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.exScoreLabel}>Strength score · out of 100</Text>
-            <Text style={styles.exScoreSub}>
-              Median of your last {Math.min(3, current.sessions)} {current.sessions === 1 ? 'session' : 'sessions'}
-              {current.stale ? ' · not trained for 90+ days' : ''}
-            </Text>
-          </View>
-        </View>
-      )}
       <View style={styles.tiles}>
-        <Tile label="Max Weight" value={maxKg > 0 ? formatKg(maxKg) : '—'} unit={maxKg > 0 ? 'kg' : ''} />
-        <Tile label="Est. 1RM" value={best1rm > 0 ? `≈ ${Math.round(best1rm)}` : '—'} unit={best1rm > 0 ? 'kg' : ''} />
+        <Tile label="Best set" value={pr ? `${formatKg(pr.kg)} kg × ${pr.reps}` : '—'} />
+        <Tile label="Heaviest set" value={heaviest ? `${formatKg(heaviest.kg)} kg × ${heaviest.reps}` : '—'} />
         <Tile
           label="Progress"
           value={progress === null ? '—' : `${progress >= 0 ? '+' : ''}${progress}%`}
@@ -391,32 +407,51 @@ export function ExerciseDetail({ exId, sessions, strength, onBack, backLabel = '
         />
       </View>
 
-      {chart.length > 1 && (
-        <View style={[card, { padding: 14 }]}>
-          <Text style={styles.chartLabel}>Strength score (points)</Text>
-          <LineChart data={chart} height={170} />
+      {current && (
+        <View style={[card, {padding:16,gap:8}]}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
+            <Text style={styles.scoreLabel}>Strength Score</Text>
+            {maxExerciseScore !== null && <Text style={styles.exScoreSub}>Max {formatScore(maxExerciseScore)} pts</Text>}
+          </View>
+          <View style={styles.scoreRow} accessibilityLiveRegion="polite">
+            <Text style={styles.score}>{formatScore(selectedExercisePoint?.score ?? current.score)}</Text>
+            <Text style={styles.scoreOf}>/100</Text>
+          </View>
+          <Text style={styles.exScoreSub}>{selectedExercisePoint ? 'Selected session' : 'Latest scored session'}{current.stale ? ' · not trained for 90+ days' : ''}</Text>
+          {chart.length > 0 && <InteractiveStrengthChart data={chart} selectedDate={selectedExerciseDate} onSelectDate={setSelectedExerciseDate} />}
         </View>
       )}
 
       <Text style={styles.section}>Workout History</Text>
-      {!hist.length && <Text style={styles.chartNote}>No completed working sets yet. Your exercise history will appear here after you finish a workout.</Text>}
+      {!exerciseSessions.length && <Text style={styles.chartNote}>Your set history will appear here after you finish a workout.</Text>}
       <View style={{ gap: 8 }}>
-        {[...hist].reverse().map((h) => (
-          <View key={h.date} style={[card, styles.histRow]}>
-            <View style={styles.histIcon}>
-              <Feather name="calendar" size={16} color={colors.text} />
+        {exerciseSessions.map((session, index) => {
+          const sets = session.exercises.filter(e => e.exId === exId).flatMap(e => e.sets);
+          const id = toBackendId(exId);
+          const score = strength?.sessionScores[session.id]?.[id];
+          const previous = exerciseSessions.slice(index + 1).find(s => strength?.sessionScores[s.id]?.[id] != null);
+          const previousScore = previous ? strength?.sessionScores[previous.id]?.[id] : undefined;
+          const delta = score != null && previousScore != null ? Math.round((score - previousScore) * 10) / 10 : null;
+          const color = delta == null || delta === 0 ? colors.text2 : delta > 0 ? colors.limeDark : colors.danger;
+          return <View key={session.id} style={[card, {padding:14,borderRadius:18,gap:10}]}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
+              <View style={{flex:1,flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+                <Text style={styles.histDate}>{longLabel(session.date)}</Text>
+                <View style={{backgroundColor:colors.lime,borderRadius:8,paddingHorizontal:8,paddingVertical:3}}><Text style={{fontFamily:font.semibold,fontSize:12,color:colors.ink}}>{sets.length} {sets.length === 1 ? 'set' : 'sets'}</Text></View>
+              </View>
+              <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
+                {delta != null && <Feather name={delta > 0 ? 'trending-up' : delta < 0 ? 'trending-down' : 'minus'} size={13} color={color} />}
+                <Text style={[styles.deltaText,{color}]}>{delta != null ? `${delta > 0 ? '+' : ''}${formatScore(delta)} pts` : score != null ? `${formatScore(score)} pts · first` : 'Not scored'}</Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.histDate}>{longLabel(h.date)}</Text>
-              <Text style={styles.histMeta}>
-                {h.sets} {h.sets === 1 ? 'set' : 'sets'} × {h.reps} {h.reps === 1 ? 'rep' : 'reps'}
-              </Text>
+            <View style={{borderTopWidth:1,borderTopColor:colors.line,paddingTop:10,flexDirection:'row',flexWrap:'wrap',gap:6}}>
+              {sets.map((set, i) => <View key={i} accessibilityLabel={`Set ${i + 1}: ${set.kg} kilograms, ${set.reps} reps${set.type === 'warmup' ? ', warm-up' : set.type === 'drop' ? ', drop set' : ''}`} style={{backgroundColor:'transparent',borderWidth:1,borderColor:colors.line,borderRadius:8,paddingHorizontal:9,paddingVertical:7}}>
+                <Text style={{fontFamily:font.semibold,fontSize:12,color:colors.text}}>{formatKg(set.kg)} kg × {set.reps} {set.reps === 1 ? 'rep' : 'reps'}{set.type === 'warmup' ? ' · W' : set.type === 'drop' ? ' · D' : ''}</Text>
+              </View>)}
             </View>
-            <Text style={styles.histKg}>{h.kg > 0 ? `${formatKg(h.kg)} kg` : 'BW'}</Text>
-          </View>
-        ))}
+          </View>;
+        })}
       </View>
-      {hist.length > 0 && <Text style={styles.footnote}>Est. 1RM uses the Epley formula: weight × (1 + reps ÷ 30), from your heaviest set (e.g. {formatKg(last?.kg ?? 0)} kg × {last?.reps ?? 0} ≈ {Math.round(e1rm(last?.kg ?? 0, last?.reps ?? 0))} kg).</Text>}
       {infoOpen && <ExerciseInfoSheet exId={exId} onClose={() => setInfoOpen(false)} />}
     </ScrollView>
   );
@@ -430,7 +465,7 @@ function Tile({ label, value, unit, color, icon }: { label: string; value: strin
       <Text style={styles.tileLabel}>{label}</Text>
       <View style={styles.tileRow}>
         {icon && <Feather name="trending-up" size={16} color={color ?? colors.text} />}
-        <Text style={[styles.tileValue, color ? { color } : null]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[styles.tileValue, color ? { color } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
           {value}
         </Text>
         {!!unit && <Text style={styles.tileUnit}>{unit}</Text>}
@@ -468,7 +503,7 @@ const useStyles = makeStyles((colors) => ({
   partialText: { fontFamily: font.extrabold, fontSize: 10, letterSpacing: 0.6, color: colors.text2 },
   lockedGraph: { height: 170, alignItems: 'center', justifyContent: 'center', gap: 10 },
   chartNote: { fontFamily: font.medium, fontSize: 12, color: colors.text3, textAlign: 'center' },
-  scoreChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.limeSoft, marginRight: 6 },
+  scoreChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.line, marginRight: 6 },
   scoreChipText: { fontFamily: font.extrabold, fontSize: 12.5, color: colors.text },
   exScore: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   exScoreValue: { fontFamily: font.black, fontSize: 34, color: colors.text, letterSpacing: -1 },
@@ -497,19 +532,20 @@ const useStyles = makeStyles((colors) => ({
   segText: { fontFamily: font.semibold, fontSize: 14, color: colors.text2 },
   segTextOn: { fontFamily: font.bold, color: colors.ink },
 
-  day: { gap: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+  day: { gap: 8, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dayTitle: { fontFamily: font.extrabold, fontSize: 21, color: colors.text, letterSpacing: -0.4 },
+  dayTitle: { fontFamily: font.extrabold, fontSize: 17, color: colors.text, letterSpacing: -0.2 },
   dayBody: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dayBodyText: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginRight: 6 },
   dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  workoutTag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.lime },
-  workoutTagText: { fontFamily: font.bold, fontSize: 12.5, color: colors.ink },
+  workoutTag: { paddingVertical: 2 },
+  workoutTagText: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text },
   dayMetaText: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2 },
-  exList: { borderLeftWidth: 3, borderLeftColor: colors.lime, paddingLeft: 12, marginLeft: 4, gap: 2 },
-  exRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, gap: 8 },
-  exName: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: colors.text },
-  exSets: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, width: 104 },
+  exList: { gap: 0, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 6 },
+  exRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, gap: 12 },
+  exRowSeparator: { borderTopWidth: 1, borderTopColor: colors.line, borderStyle: 'dashed' },
+  exName: { fontFamily: font.semibold, fontSize: 14, color: colors.text },
+  exSets: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2 },
   delta: { flexDirection: 'row', alignItems: 'center', gap: 3, width: 74, justifyContent: 'flex-end' },
   deltaText: { fontFamily: font.bold, fontSize: 12.5 },
   deltaNone: { fontFamily: font.medium, fontSize: 13, color: colors.text3 },
@@ -520,8 +556,8 @@ const useStyles = makeStyles((colors) => ({
   exportError: { fontFamily: font.medium, fontSize: 12, color: colors.danger, lineHeight: 18 },
   exerciseStats: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   prText: { fontFamily: font.bold, fontSize: 12.5, color: colors.text },
-  section: { fontFamily: font.extrabold, fontSize: 21, color: colors.text, letterSpacing: -0.4, marginTop: 4 },
-  exItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 124, borderRadius: 18 },
+  section: { fontFamily: font.extrabold, fontSize: 17, color: colors.text, letterSpacing: -0.2, marginTop: 4 },
+  exItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18 },
   exItemName: { fontFamily: font.bold, fontSize: 15.5, color: colors.text },
   exItemMeta: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginTop: 1 },
   exItemKg: { fontFamily: font.bold, fontSize: 14, color: colors.text },
@@ -534,7 +570,7 @@ const useStyles = makeStyles((colors) => ({
   tile: { flex: 1, padding: 12, borderRadius: 18 },
   tileLabel: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text2 },
   tileRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3, marginTop: 6 },
-  tileValue: { fontFamily: font.black, fontSize: 24, color: colors.text, letterSpacing: -0.6, flexShrink: 1 },
+  tileValue: { fontFamily: font.black, fontSize: 17, color: colors.text, letterSpacing: -0.6, flexShrink: 1 },
   tileUnit: { fontFamily: font.semibold, fontSize: 13, color: colors.text2 },
   chartLabel: { fontFamily: font.semibold, fontSize: 12.5, color: colors.text2, marginBottom: 6 },
   histRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },

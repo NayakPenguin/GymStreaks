@@ -1,7 +1,8 @@
 // Small hand-drawn style graphics: flame mascot, dumbbell logo, sparklines, doodle strokes.
+import { useState } from 'react';
 import { BRAND_PATH, BRAND_VIEWBOX } from './brandPath';
 import { Image, Text, View } from 'react-native';
-import Svg, { Circle, Ellipse, Line, Path, Polyline, Rect } from 'react-native-svg';
+import Svg, { Line, Path, Polyline, Rect } from 'react-native-svg';
 import { font, makeStyles, useTheme } from '../theme';
 
 // Brand mark for the launcher and wordmark; the mascot remains separate.
@@ -40,28 +41,15 @@ export function DumbbellMark({ size = 26, color: colorProp }: { size?: number; c
   );
 }
 
-// Doodle avatar: friendly face on a lime tile (placeholder until profile photos exist).
-export function Avatar({ size = 96 }: { size?: number }) {
-  const { colors } = useTheme();
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Rect x={0} y={0} width={100} height={100} rx={22} fill={colors.lime} />
-      {/* shirt */}
-      <Path d="M18 100 C20 80 34 72 50 72 C66 72 80 80 82 100 Z" fill={colors.ink} />
-      {/* neck + face */}
-      <Rect x={43} y={60} width={14} height={14} rx={5} fill="#F6D7BE" stroke={colors.ink} strokeWidth={2.5} />
-      <Ellipse cx={50} cy={46} rx={19} ry={21} fill="#F6D7BE" stroke={colors.ink} strokeWidth={3} />
-      {/* hair */}
-      <Path d="M30 44 C28 26 40 18 52 19 C64 19 73 27 70 42 C66 34 58 31 50 34 C43 36 36 37 30 44 Z" fill={colors.ink} />
-      {/* face */}
-      <Circle cx={43} cy={48} r={2.4} fill={colors.ink} />
-      <Circle cx={58} cy={48} r={2.4} fill={colors.ink} />
-      <Path d="M43 56 Q50.5 62 58 56" stroke={colors.ink} strokeWidth={2.8} strokeLinecap="round" fill="none" />
-      {/* sparks */}
-      <Line x1={82} y1={22} x2={88} y2={14} stroke={colors.ink} strokeWidth={3} strokeLinecap="round" />
-      <Line x1={84} y1={32} x2={93} y2={30} stroke={colors.ink} strokeWidth={3} strokeLinecap="round" />
-    </Svg>
-  );
+// Provider photo when available, otherwise the first letter of the user's name.
+export function Avatar({ size = 96, name = '', imageUrl }: {size?:number; name?:string; imageUrl?:string}) {
+  const {colors} = useTheme();
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const initial = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? '?';
+  const validPhoto = imageUrl?.startsWith('https://') && failedUrl !== imageUrl;
+  return <View style={{width:size,height:size,borderRadius:size/2,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.lime}}>
+    {validPhoto ? <Image source={{uri:imageUrl}} onError={() => setFailedUrl(imageUrl!)} accessibilityLabel="Profile photo" style={{width:size,height:size}} /> : <Text style={{fontFamily:font.bold,fontSize:size*0.45,color:colors.ink}}>{initial}</Text>}
+  </View>;
 }
 
 // Logo: flame mark + wordmark.

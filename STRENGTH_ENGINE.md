@@ -108,7 +108,7 @@ Use four fixed body groups, each contributing 250 points at a category score of 
 | Shoulder & Arms | Overhead press, curl, triceps extension |
 | Legs | Squat, deadlift, leg curl, calf raise |
 
-For each eligible exercise ID, keep one current strength score (recommended: median of its last up-to-three valid session scores). For each category, take the arithmetic mean of its distinct eligible exercise scores. The number of workouts or repeated copies of an exercise cannot add points directly. Each exercise belongs to one primary group, including supported weighted isolation exercises. Curls and lateral raises count toward Shoulder & Arms; squat and deadlift both count toward Legs. Core remains accessory and does not contribute to the overall score. Strict-repetition and unrated exercises cannot unlock a group.
+For each eligible exercise ID, keep one current strength score (the latest valid session score). For each category, take the arithmetic mean of its distinct eligible exercise scores. The number of workouts or repeated copies of an exercise cannot add points directly. Each exercise belongs to one primary group, including supported weighted isolation exercises. Curls and lateral raises count toward Shoulder & Arms; squat and deadlift both count toward Legs. Core remains accessory and does not contribute to the overall score. Strict-repetition and unrated exercises cannot unlock a group.
 
 ```text
 Overall = 2.5 * (Chest + Back + ShoulderArms + Legs)
@@ -230,7 +230,7 @@ export function calculateExerciseScore(
     metric, defaultFields };
 }
 
-// Input: one current (e.g. median-smoothed) score per exercise ID.
+// Input: one current (latest-session) score per exercise ID.
 export function calculateOverallScore(
   latestScores: readonly ExerciseScore[],
   benchmarks: Benchmarks,
@@ -323,7 +323,7 @@ const production = calculateOverallScore(currentScores, benchmarks);
 
 - Keep the engine in a shared TypeScript module, with no React hooks or UI dependencies. Suggested location today: `frontend/src/strength/`.
 - Recalculate exercise scores when workouts are completed or edited. Save the raw sets, profile snapshot (including defaults), equipment convention, benchmark version and formula version.
-- For overall history, maintain the latest median-smoothed exercise scores as of each workout date; use no future data. Do not penalize rest days. Flag old observations as stale (a suggested initial threshold is 90 days), rather than inventing strength loss.
+- For overall history, maintain the latest scored exercise values as of each workout date; use no future data. Do not penalize rest days. Flag old observations as stale (a suggested initial threshold is 90 days), rather than inventing strength loss.
 - For individual progression charts, use session scores; for overall progression, use the aggregate. Show the overall graph only after full coverage; omit incomplete historical points. Bodyweight or benchmark changes may change the score independently of lifting performance.
 - Preserve historical body measurements and benchmark versions. If rebuilding a historical series with a newer model, recompute the entire series consistently and label it.
 - Confirm implausible weights, unit mistakes and unusually large jumps before scoring. This sample does not implement equipment-specific plausibility limits or persistence.
@@ -333,3 +333,19 @@ const production = calculateOverallScore(currentScores, benchmarks);
 ## 7. Calibration and limitations
 
 The CSV is the experimental configuration, not an independently validated dataset. Female anchors are heuristic; cable/machine weights vary across equipment; the bodyweight exponent, set multiplier and score interpolation require validation. The 50 anchor is a product reference, not a measured population median. Height and age adjustment remain neutral for V1. Use consistent technique, load conventions and comparable equipment. Do not enable overall eligibility until benchmarks are reviewed. Keep source licensing and benchmark provenance documented when updating the CSV.
+
+## Exercise load controls and starting values
+
+`frontend/src/exerciseLoadMetadata.json` is the per-exercise load-control document, keyed by stable catalog ID. Each entry records `loadConvention` and `weightStepKg`. Current UI defaults are 2.5 kg for barbell/other loads, 2 kg per dumbbell/kettlebell, and 5 kg for cable/machine stacks. These are editable UI increments, not claims about every gym's equipment. Users can type a precise load instead. Newly registered exercises without metadata fall back to 2.5 kg.
+
+Starting a workout prefers the most recently logged set of the same type and position, then the plan target. A newly added exercise uses a previous working load and rep count when available, otherwise a personalized experimental suggestion. Zero external load is valid. Suggestions use sex, bodyweight and experience; height has no validated universal coefficient and is not used to alter the load. These are starting estimates, not a prescription or a tested maximum.
+
+## Temporary production sample-data entry
+
+Entering `admin` in both email and password fields opens the A–D sample-data picker locally. This does not call Supabase sign-in, create an authenticated session, grant backend permissions, or provide access to user records. Sample edits remain separate from signed-in data. Remove the `onDeveloperDemo` entry and `developerDemo` gate in AuthScreen/App when this temporary preview route is no longer needed. It is a publicly discoverable preview shortcut, not an administrator authentication mechanism.
+
+## Daily View styling experiment
+
+Daily workout entries use compact bordered cards, matching the other app pages. Each exercise shows its name and logged set summary on the left, with score change on the right. Session records and score comparisons are unchanged. This is a presentation-only experiment.
+
+Exercise PRs use the single completed working set with the highest weight × reps, excluding warm-ups. Display the actual weight and reps; this is a set-work record, separate from the strength score and estimated 1RM. Current scores use the latest scored session, including decreases.

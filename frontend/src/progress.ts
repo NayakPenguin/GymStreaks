@@ -235,3 +235,10 @@ export function progressExercises(sessions: Session[]) {
   for (const s of sessions) for (const e of s.exercises) if (!seen.includes(e.exId) && topSet(e)) seen.push(e.exId);
   return seen;
 }
+
+// Single-set PR by external load × reps. Warm-ups are excluded; zero-load exercises use reps as a tie-break.
+export function exercisePR(sessions: Session[], exId: string) {
+  const sets = sessions.flatMap(session => session.exercises.filter(e => e.exId === exId).flatMap(e => e.sets))
+    .filter(set => set.type !== 'warmup' && Number.isFinite(set.kg) && set.kg >= 0 && Number.isInteger(set.reps) && set.reps > 0);
+  return sets.reduce<(typeof sets)[number] | null>((best, set) => !best || set.kg * set.reps > best.kg * best.reps || (set.kg * set.reps === best.kg * best.reps && set.reps > best.reps) ? set : best, null);
+}
