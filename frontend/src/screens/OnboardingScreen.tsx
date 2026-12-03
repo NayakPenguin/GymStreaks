@@ -1,12 +1,11 @@
 import { ComponentRef, RefObject, useRef, useState } from 'react';
 import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, FlameMascot } from '../components/Decor';
-import KeyboardAwareScrollView from '../components/KeyboardAwareScrollView';
-import SetStepper from '../components/SetStepper';
-import { formatKg } from '../data';
+import KeyboardAwareScrollView, { useRevealOnFocus } from '../components/KeyboardAwareScrollView';
+import { cleanNumber, formatKg } from '../data';
 import { Gender } from '../progress';
 import { ageFromDob, cmToFtIn, formatHeight, formatWeight, ftInToCm, HeightUnit, kgToLb, lbToKg, toIsoDate, WeightUnit } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -35,7 +34,7 @@ const MAX_AGE = 100;
 
 type Props = { initialName?: string; saving?: boolean; error?: string; onDone: (a: OnboardingAnswers) => void };
 
-// Short first-run setup: name → gender & date of birth → height & weight → experience (+ starter workouts).
+// Short first-run setup: name → gender & date of birth → height & weight → experience. Starter workouts are always included.
 export default function OnboardingScreen({ initialName = '', saving, error, onDone }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -50,7 +49,6 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
   const [heightCm, setHeightCm] = useState(170);
   const [weightKg, setWeightKg] = useState(70);
   const [experience, setExperience] = useState<string | null>(null);
-  const [starter, setStarter] = useState(true);
   const monthRef = useRef<ComponentRef<typeof TextInput>>(null);
   const yearRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -88,7 +86,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
       heightUnit,
       weightUnit,
       experience: experience ?? 'Beginner',
-      starterWorkouts: starter,
+      starterWorkouts: true,
     });
   };
 
@@ -198,14 +196,14 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                   <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />
                 </View>
                 {heightUnit === 'cm' ? (
-                  <SetStepper size="lg" unit="cm" value={String(heightCm)} onChange={(v) => setHeightCm(parseInt(v, 10) || heightCm)} step={1} label="height in centimetres" min={50} max={250} />
+                  <MeasurementInput unit="cm" value={String(heightCm)} onChange={(v) => setHeightCm(parseInt(v, 10) || heightCm)} label="height in centimetres" min={50} max={250} />
                 ) : (
                   <View style={styles.measurePair}>
                     <View style={{ flex: 1 }}>
-                      <SetStepper size="lgCompact" unit="ft" value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(parseInt(v, 10) || ft, inch))} step={1} label="feet" min={2} max={8} />
+                      <MeasurementInput unit="ft" value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(parseInt(v, 10) || ft, inch))} label="feet" min={2} max={8} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <SetStepper size="lgCompact" unit="in" value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, parseInt(v, 10) || 0))} step={1} label="inches" min={0} max={11} />
+                      <MeasurementInput unit="in" value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, parseInt(v, 10) || 0))} label="inches" min={0} max={11} />
                     </View>
                   </View>
                 )}
@@ -220,24 +218,21 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                   <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />
                 </View>
                 {weightUnit === 'kg' ? (
-                  <SetStepper
-                    size="lg"
+                  <MeasurementInput
                     unit="kg"
-                    value={formatKg(Math.round(weightKg * 2) / 2)}
+                    value={formatKg(weightKg)}
                     onChange={(v) => setWeightKg(parseFloat(v) || weightKg)}
-                    step={0.5}
                     decimals
                     label="weight in kilograms"
                     min={20}
                     max={300}
                   />
                 ) : (
-                  <SetStepper
-                    size="lg"
+                  <MeasurementInput
                     unit="lb"
                     value={String(Math.round(kgToLb(weightKg)))}
                     onChange={(v) => setWeightKg(lbToKg(parseInt(v, 10) || kgToLb(weightKg)))}
-                    step={1}
+
                     label="weight in pounds"
                     min={44}
                     max={660}
@@ -250,7 +245,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                 <Text style={styles.bmiText}>
                   BMI <Text style={styles.bmiNum}>{formatKg(Math.round(bmi * 10) / 10)}</Text>
                 </Text>
-                <Text style={styles.bmiNote}>Tap a number to type it</Text>
+                <Text style={styles.bmiNote}>Tap a value to edit</Text>
               </View>
             </>
           )}
@@ -264,19 +259,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                   <BigChoice key={l.label} icon="dumbbell" label={l.label} hint={l.hint} on={experience === l.label} onPress={() => setExperience(l.label)} />
                 ))}
               </View>
-              <View style={styles.starter}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.starterTitle}>Add starter workouts</Text>
-                  <Text style={styles.starterSub}>Push, Pull, Legs, Back & Posterior and Conditioning — edit them any time.</Text>
-                </View>
-                <Switch
-                  value={starter}
-                  onValueChange={setStarter}
-                  trackColor={{ false: colors.line, true: colors.lime }}
-                  thumbColor="#FFFFFF"
-                  {...({ activeThumbColor: '#FFFFFF' } as object)}
-                />
-              </View>
+
             </>
           )}
         </KeyboardAwareScrollView>
@@ -299,6 +282,49 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+
+// A full-width numeric field avoids the intrinsic TextInput sizing used by set steppers.
+function MeasurementInput({ value, unit, label, onChange, min, max, decimals = false }: {
+  value: string; unit: string; label: string; onChange: (value: string) => void;
+  min: number; max: number; decimals?: boolean;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [draft, setDraft] = useState<string | null>(null);
+  const reveal = useRevealOnFocus();
+  const finish = () => {
+    const number = Number(draft);
+    if (draft !== null && draft !== '' && Number.isFinite(number)) {
+      onChange(formatKg(Math.min(max, Math.max(min, number))));
+    }
+    setDraft(null);
+  };
+  return (
+    <View style={[styles.measureField, draft !== null && { borderColor: colors.text }]}>
+      <TextInput
+        accessibilityLabel={label}
+        value={draft ?? value}
+        selectTextOnFocus
+        keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+        returnKeyType="done"
+        maxLength={6}
+        onFocus={() => { setDraft(value); reveal(); }}
+        onChangeText={raw => {
+          const text = decimals ? cleanNumber(raw) : cleanNumber(raw).replace('.', '');
+          setDraft(text);
+          const number = Number(text);
+          if (text !== '' && number >= min && number <= max) onChange(text);
+        }}
+        onBlur={finish}
+        onSubmitEditing={finish}
+        style={styles.measureInput}
+      />
+      <Text style={styles.measureUnit}>{unit}</Text>
+      <Feather name="edit-2" size={16} color={colors.text3} />
+    </View>
   );
 }
 
@@ -417,9 +443,12 @@ const useStyles = makeStyles((colors) => ({
   dobSlash: { fontFamily: font.bold, fontSize: 20, color: colors.text3 },
   fieldError: { fontFamily: font.semibold, fontSize: 13, color: colors.danger, marginTop: 6 },
   measureCard: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14, marginTop: 6 },
-  measureHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  measureHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   measureLabel: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },
   measureHint: { fontFamily: font.medium, fontSize: 12.5, color: colors.text3, marginTop: 2 },
+  measureField: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: 16, minHeight: 72 },
+  measureInput: { flex: 1, minWidth: 40, height: 68, padding: 0, fontFamily: font.bold, fontSize: 32, color: colors.text },
+  measureUnit: { fontFamily: font.semibold, fontSize: 17, color: colors.text2 },
   measurePair: { flexDirection: 'row', gap: 10 },
   bmi: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, paddingHorizontal: 4 },
   bmiText: { fontFamily: font.medium, fontSize: 13.5, color: colors.text2 },
@@ -430,9 +459,6 @@ const useStyles = makeStyles((colors) => ({
   toggleOn: { backgroundColor: colors.lime },
   toggleText: { fontFamily: font.semibold, fontSize: 13, color: colors.text2 },
   toggleTextOn: { fontFamily: font.bold, color: colors.ink },
-  starter: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 14, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  starterTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
-  starterSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 2, lineHeight: 17 },
   footer: { padding: 18, paddingTop: 8 },
   error: { fontFamily: font.semibold, fontSize: 13, color: colors.danger, textAlign: 'center', marginBottom: 8 },
   next: { flexDirection: 'row', gap: 8, height: 56, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

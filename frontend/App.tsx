@@ -266,6 +266,11 @@ function Root() {
     );
   }
 
+  if (__DEV__ && Platform.OS === 'web' && new URLSearchParams(window.location.search).has('onboarding-preview')) {
+    if (!demoProfile) return <OnboardingScreen onDone={a => setDemoProfile(profileFromAnswers(a, seedProfile))} />;
+    return <Main account={null} initialProfile={demoProfile} onSignOut={() => setDemoProfile(null)} />;
+  }
+
   // Not signed in
   if (!demo || holdAuth)
     return (
