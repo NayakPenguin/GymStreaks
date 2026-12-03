@@ -194,6 +194,7 @@ export default function HomeScreen(p: Props) {
               <Text style={styles.liftSub} numberOfLines={1}>× {l.reps} · {shortLabel(l.date)}</Text>
             </View>
           ))}
+          {Array.from({length: 3 - lifts.length}, (_, index) => <View key={`empty-lift-${index}`} style={{flex:1}} accessible={false} />)}
         </View>
       ) : (
         <View style={[card, styles.liftsEmpty]}>
@@ -206,16 +207,35 @@ export default function HomeScreen(p: Props) {
 
       {/* Today */}
       <TodayCard {...p} bodyText={bodyText} onEditBody={() => setBodyOpen(true)} />
-      <Pressable style={[card, styles.homeLink]} onPress={p.onOpenWorkouts} accessibilityRole="button">
-        <Feather name="edit-3" size={22} color={colors.text} />
-        <View style={{ flex: 1 }}><Text style={styles.linkTitle}>Edit your workout plans</Text><Text style={styles.linkSub}>Edit exercises, sets and reps in your plans.</Text></View>
-        <Feather name="chevron-right" size={20} color={colors.text2} />
-      </Pressable>
-      <Pressable style={[styles.homeLink, styles.openSource]} onPress={() => Linking.openURL('https://github.com/NayakPenguin/GymStreaks')} accessibilityRole="link" accessibilityLabel="View GymStreaks on GitHub">
-        <View style={styles.openSourceIcon}><Feather name="github" size={24} color={colors.text} /></View>
-        <View style={{ flex: 1 }}><Text style={styles.linkTitle}>We’re an open source app</Text><Text style={styles.linkSub}>Explore our code or give us a star on GitHub.</Text></View>
-        <Feather name="external-link" size={18} color={colors.text2} />
-      </Pressable>
+
+      <View style={styles.exploreSection}>
+        <Text style={styles.exploreKicker}>MAKE IT YOURS</Text>
+        <View style={styles.exploreGrid}>
+          <Pressable onPress={p.onOpenWorkouts} accessibilityRole="button" accessibilityLabel="Edit your workout plans" style={({pressed}) => [card, styles.exploreCard, pressed && styles.pressed]}>
+            <View style={styles.exploreCardTop}><View style={styles.exploreIcon}><Feather name="sliders" size={20} color={colors.ink} /></View><Feather name="arrow-up-right" size={18} color={colors.text3} /></View>
+            <Text style={styles.exploreTitle}>Your plans</Text>
+            <Text style={styles.exploreSub}>Exercises, sets, reps. Make them yours.</Text>
+            <Text style={styles.exploreAction}>Edit workouts</Text>
+          </Pressable>
+          <Pressable onPress={p.onOpenProgress} accessibilityRole="button" accessibilityLabel="Explore your progress" style={({pressed}) => [card, styles.exploreCard, pressed && styles.pressed]}>
+            <View style={styles.exploreCardTop}><View style={[styles.exploreIcon,{backgroundColor:colors.soft}]}><Feather name="trending-up" size={20} color={colors.text} /></View><Feather name="arrow-up-right" size={18} color={colors.text3} /></View>
+            <Text style={styles.exploreTitle}>Your progress</Text>
+            <Text style={styles.exploreSub}>Every session, every personal best.</Text>
+            <Text style={styles.exploreAction}>View your history</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.communityCard}>
+        <View style={styles.communityHeader}>
+          <View style={styles.openSourceIcon}><Feather name="github" size={24} color={colors.text} /></View>
+          <View style={{flex:1,gap:3}}><Text style={styles.exploreKicker}>BUILT IN THE OPEN</Text><Text style={styles.linkTitle}>A little app. A shared effort.</Text></View>
+        </View>
+        <Text style={styles.communityDescription}>GymStreaks is open source. Explore the code, suggest an idea, or help make the next version better.</Text>
+        <View style={styles.communityLinks}>
+          <Pressable onPress={() => Linking.openURL('https://github.com/NayakPenguin/GymStreaks')} accessibilityRole="link" accessibilityLabel="View GymStreaks on GitHub" style={styles.communityLink}><Text style={styles.communityLinkText}>View source</Text><Feather name="arrow-up-right" size={14} color={colors.text} /></Pressable>
+          <Pressable onPress={() => Linking.openURL('https://github.com/NayakPenguin/GymStreaks/issues')} accessibilityRole="link" accessibilityLabel="View feedback and issues on GitHub" style={styles.communityLink}><Text style={styles.communityLinkText}>Ideas & feedback</Text><Feather name="arrow-up-right" size={14} color={colors.text} /></Pressable>
+        </View>
+      </View>
     </ScrollView>
     {bodyOpen && <BodySheet profile={p.profile} bodyOnly onClose={() => setBodyOpen(false)} onSave={(profile) => { p.onProfileChange(profile); setBodyOpen(false); }} />}
     </>
@@ -421,11 +441,23 @@ const useStyles = makeStyles((colors) => ({
   quickLink: { flex: 1, height: 64, padding: 8, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 17 },
   shortcutLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, maxWidth: '100%' },
   quickText: { fontFamily: font.bold, fontSize: 12, flexShrink: 1, color: colors.text, textAlign: 'center' },
-  openSource: { backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dotted', borderColor: colors.text3, borderRadius: 24 },
-  openSourceIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.06)', alignItems: 'center', justifyContent: 'center' },
-  homeLink: { padding: 18, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  exploreSection: { gap: 10, marginTop: 6 },
+  exploreKicker: { fontFamily: font.bold, fontSize: 10, letterSpacing: 1.4, color: colors.text3 },
+  exploreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  exploreCard: { flex: 1, minWidth: 130, padding: 16, gap: 8 },
+  exploreCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  exploreIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
+  exploreTitle: { fontFamily: font.extrabold, fontSize: 19, color: colors.text, letterSpacing: -0.3 },
+  exploreSub: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: colors.text2 },
+  exploreAction: { fontFamily: font.bold, fontSize: 12, color: colors.text, marginTop: 'auto', paddingTop: 10 },
+  communityCard: { padding: 18, gap: 14, borderWidth: 1.5, borderStyle: 'dotted', borderColor: colors.line, borderRadius: 24 },
+  communityHeader: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  openSourceIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   linkTitle: { fontFamily: font.extrabold, fontSize: 16, color: colors.text },
-  linkSub: { fontFamily: font.regular, fontSize: 12.5, lineHeight: 18, color: colors.text2, marginTop: 4 },
+  communityDescription: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.text2 },
+  communityLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  communityLink: { flexDirection: 'row', gap: 5, alignItems: 'center', paddingVertical: 9, paddingHorizontal: 12, backgroundColor: colors.soft, borderRadius: radius.pill },
+  communityLinkText: { fontFamily: font.semibold, fontSize: 12, color: colors.text },
   today: { padding: 18, gap: 4 },
   todayTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   statusIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },

@@ -189,6 +189,10 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
       setHint('Tick at least one set to save this workout.');
       return;
     }
+    if (doneSets.length === allSets.length) {
+      reallyFinish();
+      return;
+    }
     setConfirmFinish(true);
   };
 

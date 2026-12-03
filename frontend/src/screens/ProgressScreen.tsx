@@ -27,9 +27,9 @@ import { benchmarks, calculateOverallScore, formatScore, GROUP_LABELS, GROUPS, S
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
-type Props = { sessions: Session[]; profile: Profile; strength: StrengthOverview | null; onProfileChange: (p: Profile) => void; onDownload?: () => void; downloading?: boolean };
+type Props = { sessions: Session[]; profile: Profile; strength: StrengthOverview | null; onProfileChange: (p: Profile) => void; onDownload?: () => void; downloading?: boolean; onOpenWorkouts?: () => void };
 
-export default function ProgressScreen({ sessions, profile, strength, onProfileChange, onDownload, downloading }: Props) {
+export default function ProgressScreen({ sessions, profile, strength, onProfileChange, onDownload, downloading, onOpenWorkouts }: Props) {
   const [view, setView] = useState<'daily' | 'exercise'>('daily');
   const [selected, setSelected] = useState<string | null>(null);
   const [bodyOpen, setBodyOpen] = useState(false);
@@ -43,7 +43,7 @@ export default function ProgressScreen({ sessions, profile, strength, onProfileC
 
   return (
     <>
-      <ProgressHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} onDownload={onDownload} downloading={!!downloading} />
+      <ProgressHome sessions={sessions} profile={profile} strength={strength} view={view} setView={setView} onOpen={setSelected} onEditBody={() => setBodyOpen(true)} onDownload={onDownload} downloading={!!downloading} onOpenWorkouts={onOpenWorkouts} />
       {bodyOpen && (
         <BodySheet
           profile={profile}
@@ -72,8 +72,9 @@ function ProgressHome(props: {
   onEditBody: () => void;
   onDownload?: () => void; // runs in the app, so it keeps going if you switch tabs
   downloading: boolean;
+  onOpenWorkouts?: () => void;
 }) {
-  const { sessions, profile, strength, view, setView, onOpen, onEditBody, onDownload, downloading } = props;
+  const { sessions, profile, strength, view, setView, onOpen, onEditBody, onDownload, downloading, onOpenWorkouts } = props;
   const { colors, card, kicker } = useTheme();
   const styles = useStyles();
   const [showInfo, setShowInfo] = useState(false);
@@ -135,6 +136,7 @@ function ProgressHome(props: {
     });
   }, [logOrder, newestSessions, dailyScoreChanges]);
 
+  const workingSets = sessions.reduce((sum, session) => sum + session.exercises.reduce((count, exercise) => count + exercise.sets.filter(set => set.type !== 'warmup').length, 0), 0);
   const filteredExercises = exercises.filter((id) => matchesExerciseSearch(getExercise(id), search, muscle));
   return (
     <>
@@ -147,7 +149,59 @@ function ProgressHome(props: {
         </Pressable>
       </View>
 
+      <Text style={styles.pageIntro}>{sessions.length === 0 ? 'Every story starts with a first session.' : sessions.length === 1 ? 'First session logged. Your baseline starts here.' : 'Your training, turning into progress.'}</Text>
+      {sessions.length > 0 && (
+        <View style={styles.overviewRow}>
+          {[{icon:'calendar' as const,value:sessions.length,label:sessions.length === 1 ? 'session' : 'sessions'}, {icon:'activity' as const,value:exercises.length,label:exercises.length === 1 ? 'exercise' : 'exercises'}, {icon:'layers' as const,value:workingSets,label:'working sets'}].map((stat, index) => (
+            <View key={stat.icon} style={[styles.overviewStat, index > 0 && {borderLeftWidth:1,borderLeftColor:colors.line}]}>
+              <Feather name={stat.icon} size={15} color={colors.text2} />
+              <Text style={styles.overviewValue}>{stat.value}</Text>
+              <Text style={styles.overviewLabel}>{stat.label}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {sessions.length === 0 && (
+        <View style={[card, styles.startCard]}>
+          <View style={styles.startIcon}><Feather name="trending-up" size={26} color={colors.ink} /></View>
+          <Text style={styles.startTitle}>Your first workout.
+Your first milestone.</Text>
+          <Text style={styles.startDescription}>Log the sets you finish. We’ll keep your history, celebrate your best sets, and help you see what changes.</Text>
+          <View style={styles.startSteps}>
+            {['Pick a workout plan', 'Log your weight and reps', 'Come back to see your progress'].map((label,index) => <View key={label} style={styles.startStep}><View style={styles.stepNumber}><Text style={styles.stepNumberText}>{index+1}</Text></View><Text style={styles.startStepText}>{label}</Text></View>)}
+          </View>
+          {onOpenWorkouts && <Pressable onPress={onOpenWorkouts} accessibilityRole="button" style={styles.startAction}><Text style={styles.startActionText}>Choose a workout</Text><Feather name="arrow-right" size={18} color={colors.ink} /></Pressable>}
+        </View>
+      )}
       {/* Strength score (Strength Engine V1, 1,000-point scale) */}
+      {total === null ? (
+        <View style={[card, styles.lockedScoreCard]}>
+          <View style={styles.lockedScoreHeader}>
+            <View style={styles.lockedScoreIcon}><Feather name="lock" size={20} color={colors.text2} /></View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.measureNoticeTitle}>{sessions.length === 0 ? 'Build your full-body score' : 'Your full-body score'}</Text>
+              <Text style={styles.exScoreSub}>{measured} of 4 groups logged</Text>
+            </View>
+          </View>
+          <Text style={styles.lockedScoreDescription}>
+            {sessions.length > 0 ? 'Your workouts are saved. ' : ''}Log a scored exercise in each group to reveal your full-body score.
+          </Text>
+          <View style={styles.lockedScoreGroups}>
+            {GROUPS.map(group => {
+              const logged = !missing.includes(GROUP_LABELS[group]);
+              return (
+                <View key={group} accessibilityLabel={`${GROUP_LABELS[group]}: ${logged ? 'logged' : 'still needed'}`} style={[styles.lockedScoreGroup, logged && { backgroundColor: colors.lime, borderColor: colors.lime }]}>
+                  <Feather name={logged ? 'check-circle' : 'lock'} size={12} color={logged ? colors.ink : colors.text3} />
+                  <Text style={[styles.lockedScoreGroupText, logged && { color: colors.ink }]}>{GROUP_LABELS[group]}</Text>
+                </View>
+              );
+            })}
+          </View>
+          <Pressable onPress={onEditBody} accessibilityRole="button" accessibilityLabel="Edit body measurements" style={styles.baselineRow}>
+            <Feather name="user" size={14} color={colors.text2} /><Text style={styles.baselineText}>{formatWeight(profile.weight, profile.weightUnit)} · {formatHeight(profile.height, profile.heightUnit)}</Text><Feather name="edit-2" size={14} color={colors.text2} />
+          </Pressable>
+        </View>
+      ) : (
       <View style={[card, styles.scoreCard]}>
         <View style={styles.scoreHead}>
           <Text style={styles.scoreLabel}>Strength Score</Text>
@@ -168,19 +222,7 @@ function ProgressHome(props: {
           <Text style={styles.score}>{shown !== null ? Math.round(shown) : '—'}</Text>
           <Text style={styles.scoreOf}>/1000</Text>
           {series.length > 0 && <Text style={{fontFamily:font.medium,fontSize:12,color:colors.text2,marginLeft:'auto',alignSelf:'center'}}>Max {formatScore(Math.max(...series.map(point => point.score)))}</Text>}
-          {total === null && measured > 0 && (
-            <View style={styles.partialChip}>
-              <Text style={styles.partialText}>PARTIAL · {measured} OF 4</Text>
-            </View>
-          )}
         </View>
-        {total === null && (
-          <Text style={styles.unlock}>
-            {measured > 0
-              ? `Train ${missing.join(", ")} and log at least one scored exercise in each missing group to unlock your strength graph.`
-              : 'Train Chest, Back, Arms, and Legs. Log at least one scored exercise in each group to unlock your strength graph.'}
-          </Text>
-        )}
         {total !== null && series.length > 0 ? (
           <InteractiveStrengthChart data={series} selectedDate={selectedScoreDate} onSelectDate={setSelectedScoreDate} />
         ) : (
@@ -227,6 +269,8 @@ function ProgressHome(props: {
         </View>
       </View>
 
+      )}
+
       {/* View switch */}
       <View style={styles.segment}>
         {(['daily', 'exercise'] as const).map((v) => {
@@ -248,11 +292,11 @@ function ProgressHome(props: {
         <>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
             <Text style={styles.section}>Daily logs</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Sort daily logs: ${ORDER_LABEL[logOrder]}`} hitSlop={8} onPress={() => setSortOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:6}}>
+            {sessions.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`Sort daily logs: ${ORDER_LABEL[logOrder]}`} hitSlop={8} onPress={() => setSortOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:6,paddingVertical:6}}>
               <Feather name="filter" size={14} color={colors.text2} />
               <Text style={{fontFamily:font.medium,fontSize:12.5,color:colors.text2}}>{ORDER_LABEL[logOrder]}</Text>
               <Feather name="chevron-down" size={14} color={colors.text2} />
-            </Pressable>
+            </Pressable>}
           </View>
           <OptionSheet visible={sortOpen} kicker="DAILY LOGS" title="Sort by order" selected={logOrder} options={[
             {value:'newest',label:ORDER_LABEL.newest,icon:'arrow-down'},
@@ -281,7 +325,7 @@ function ProgressHome(props: {
                   const change = dailyScoreChanges.get(s.date);
                   const delta = change?.delta;
                   const color = delta == null || delta === 0 ? colors.text2 : delta > 0 ? colors.limeDark : colors.danger;
-                  const label = delta == null ? change?.hasScore ? 'First score' : 'Score locked' : `${delta > 0 ? '+' : ''}${formatScore(delta)} pts`;
+                  const label = delta == null ? change?.hasScore ? 'Baseline' : 'Logged' : `${delta > 0 ? '+' : ''}${formatScore(delta)} pts`;
                   return <View accessibilityLabel={`Overall strength: ${label}`} style={{flexDirection:'row',alignItems:'center',gap:4}}>
                     {delta != null && <Feather name={delta > 0 ? 'trending-up' : delta < 0 ? 'trending-down' : 'minus'} size={13} color={color} />}
                     <Text style={[styles.deltaText,{color}]}>{label}</Text>
@@ -324,13 +368,13 @@ function ProgressHome(props: {
               <Feather name="chevron-down" size={16} color={colors.text} />
             </Pressable>
           )}
-          {sessions.length === 0 && <Text style={styles.empty}>Finish a workout and it will show up here.</Text>}
+          {sessions.length === 0 && <View style={styles.emptyHistory}><Feather name="book-open" size={20} color={colors.text3} /><Text style={styles.emptyHistoryTitle}>A home for every session</Text><Text style={styles.emptyHistoryText}>Your completed workouts will appear here, with sets, reps and score changes. Nothing to catch up on—just a place to begin.</Text></View>}
         </>
       ) : (
         <>
           <Text style={styles.section}>Exercises</Text>
-          <ExerciseSearchControls query={search} onQueryChange={setSearch} muscle={muscle} onMuscleChange={setMuscle} horizontalInset={0} />
-          {!filteredExercises.length && <Text style={styles.empty}>No exercises match. Try another name or muscle group.</Text>}
+          {exercises.length > 0 && <ExerciseSearchControls query={search} onQueryChange={setSearch} muscle={muscle} onMuscleChange={setMuscle} horizontalInset={0} />}
+          {!filteredExercises.length && (exercises.length > 0 ? <Text style={styles.empty}>No exercises match. Try another name or muscle group.</Text> : <View style={styles.emptyHistory}><Feather name="activity" size={20} color={colors.text3} /><Text style={styles.emptyHistoryTitle}>Your lifts, over time</Text><Text style={styles.emptyHistoryText}>Log an exercise to start its history. Your latest score, best set and heaviest set will live here.</Text></View>)}
           <View style={{ gap: 10 }}>
             {filteredExercises.map((exId) => {
               const hist = exerciseHistory(sessions, exId);
@@ -348,15 +392,15 @@ function ProgressHome(props: {
                   }} style={{ flex: 1, gap: 7 }}>
                     <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
                       <Text style={[styles.exItemName,{flexShrink:1}]} numberOfLines={2}>{getExercise(exId).name}</Text>
-                {score && (
-                  <View style={styles.exItemScore} accessibilityLabel={`Strength score ${formatScore(score.score)} out of 100`}>
+
+                    </View>
+                    <Text style={styles.exItemMeta}>{hist.length} {hist.length === 1 ? 'session' : 'sessions'} · last {last ? shortLabel(last.date) : '—'}</Text>
+                    <View style={styles.exerciseStats}>
+                      {score && (
+                  <View style={[styles.scoreChip, styles.exItemScore]} accessibilityLabel={`Strength score ${formatScore(score.score)} out of 100`}>
                     <Text style={styles.exItemScoreText}>{formatScore(score.score)}</Text>
                   </View>
                 )}
-
-                    </View>
-                    <Text style={styles.exItemMeta}>{hist.length} sessions · last {last ? shortLabel(last.date) : '—'}</Text>
-                    <View style={styles.exerciseStats}>
                       <View accessibilityLabel={`Personal record: ${pr ? `${pr.kg} kilograms, ${pr.reps} reps` : 'none'}`} style={styles.scoreChip}><MaterialCommunityIcons name="trophy-outline" size={13} color={colors.text2} /><Text style={styles.scoreChipText}>{pr ? `${formatKg(pr.kg)} kg × ${pr.reps}` : '—'}</Text></View>
                       <View accessibilityLabel={`Heaviest set: ${heaviest ? `${heaviest.kg} kilograms, ${heaviest.reps} reps` : 'none'}`} style={styles.scoreChip}><MaterialCommunityIcons name="weight-kilogram" size={13} color={colors.text2} /><Text style={styles.scoreChipText}>{heaviest ? `${formatKg(heaviest.kg)} kg × ${heaviest.reps}` : '—'}</Text></View>
                     </View>
@@ -369,7 +413,7 @@ function ProgressHome(props: {
           </View>
         </>
       )}
-      <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} {sessions.length === 1 ? 'WORKOUT' : 'WORKOUTS'} LOGGED</Text>
+      {sessions.length > 0 && <Text style={[kicker, { textAlign: 'center', marginTop: 8 }]}>{sessions.length} {sessions.length === 1 ? 'WORKOUT' : 'WORKOUTS'} LOGGED</Text>}
     </ScrollView>
     </>
   );
@@ -500,8 +544,8 @@ const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   infoPlain: { backgroundColor: 'transparent', padding: 0, borderWidth: 0, marginTop: 0 },
-  exItemScore: { flexShrink: 0, minWidth: 44, height: 26, paddingHorizontal: 10, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lime },
-  exItemScoreText: { fontFamily: font.black, fontSize: 13.5, color: colors.ink, fontVariant: ['tabular-nums'] },
+  exItemScore: { flexShrink: 0, minWidth: 44, justifyContent: 'center', backgroundColor: colors.lime, borderColor: '#000000' },
+  exItemScoreText: { fontFamily: font.extrabold, fontSize: 12.5, color: colors.ink, fontVariant: ['tabular-nums'] },
   title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
   circleBtn: {
     width: 42,
@@ -515,6 +559,35 @@ const useStyles = makeStyles((colors) => ({
   },
 
   scoreCard: { padding: 16, gap: 6 },
+  pageIntro: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.text2, marginTop: -6, marginBottom: 2 },
+  overviewRow: { flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.card, paddingVertical: 10 },
+  overviewStat: { flex: 1, alignItems: 'center', gap: 3 },
+  overviewValue: { fontFamily: font.black, fontSize: 22, color: colors.text, letterSpacing: -0.5 },
+  overviewLabel: { fontFamily: font.medium, fontSize: 11, color: colors.text2 },
+  startCard: { padding: 22, gap: 16, backgroundColor: colors.lavenderSoft, borderColor: colors.lavender },
+  startIcon: { width: 50, height: 50, borderRadius: 16, backgroundColor: colors.lavender, alignItems: 'center', justifyContent: 'center' },
+  startTitle: { fontFamily: font.black, fontSize: 29, lineHeight: 33, letterSpacing: -0.7, color: colors.text },
+  startDescription: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.text2 },
+  startSteps: { gap: 11, paddingVertical: 4 },
+  startStep: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  stepNumber: { width: 24, height: 24, borderRadius: 8, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  stepNumberText: { fontFamily: font.bold, fontSize: 12, color: colors.text2 },
+  startStepText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: colors.text },
+  startAction: { backgroundColor: colors.lime, borderRadius: radius.pill, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 14 },
+  startActionText: { fontFamily: font.bold, fontSize: 14, color: colors.ink },
+  baselineRow: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  baselineText: { flex: 1, fontFamily: font.medium, fontSize: 12, color: colors.text2 },
+  emptyHistory: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, borderRadius: 18, padding: 22, gap: 10 },
+  emptyHistoryTitle: { fontFamily: font.bold, fontSize: 16, color: colors.text },
+  emptyHistoryText: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.text2 },
+  lockedScoreCard: { padding: 16, gap: 14 },
+  lockedScoreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  lockedScoreIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  lockedScoreDescription: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.text2 },
+  lockedScoreGroups: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  lockedScoreGroup: { flex: 1, minWidth: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
+  lockedScoreGroupText: { fontFamily: font.semibold, fontSize: 12, color: colors.text2 },
+  measureNoticeTitle: { fontFamily: font.bold, fontSize: 17, color: colors.text },
   previewChip: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.lavenderSoft },
   previewText: { fontFamily: font.extrabold, fontSize: 9.5, letterSpacing: 0.6, color: colors.text },
   unlock: { fontFamily: font.medium, fontSize: 13, color: colors.text2, lineHeight: 18 },

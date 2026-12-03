@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { Brand, DumbbellMark } from '../components/Decor';
 import { useMemo, useState } from 'react';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -40,8 +40,6 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
     }
     return dates;
   }, [sessions]);
-  const today = workouts.find((w) => w.id === todayId);
-  const others = workouts.filter((w) => w.id !== todayId);
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Brand size={15} />
@@ -52,7 +50,25 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
           <Pressable onPress={onNew} style={styles.plus} hitSlop={5} accessibilityRole="button" accessibilityLabel="New workout" disabled={loading}><Feather name="plus" size={18} color={colors.ink} /></Pressable>
         </View>
       </View>
-      <Text style={styles.sub}>Choose a plan to train or edit.</Text>
+      <Text style={styles.sub}>{sessions.length === 0 ? 'Find your starting point. Make it your own.' : 'Choose a plan to train or edit.'}</Text>
+      {!loading && sessions.length === 0 && workouts.length > 0 && (
+        <View style={[card, styles.welcomeCard]}>
+          <View style={styles.welcomeHead}>
+            <View style={styles.welcomeIcon}><DumbbellMark size={25} color={colors.ink} /></View>
+            <View style={{flex:1,gap:3}}><Text style={styles.welcomeKicker}>QUICK START</Text><Text style={styles.welcomeTitle}>Ready when you are.</Text></View>
+          </View>
+          <Text style={styles.welcomeDescription}>Pick a plan below. Use Edit to change the exercises, sets or reps, then start when you’re ready.</Text>
+          <View style={styles.guideRow}>
+            {[{icon:'list' as const,label:'Choose a plan'}, {icon:'sliders' as const,label:'Make it yours'}, {icon:'play' as const,label:'Start & log'}].map((item,index) => (
+              <View key={item.label} style={styles.guideStep}>
+                <View style={styles.guideIcon}><Feather name={item.icon} size={16} color={colors.text2} /></View>
+                <Text style={styles.guideLabel}>{item.label}</Text>
+                {index < 2 && <Feather name="chevron-right" size={13} color={colors.text3} style={styles.guideArrow} />}
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
 
       <OptionSheet visible={transfer === 'export'} kicker="YOUR PLANS" title="Export workouts" options={[
         { value: 'xlsx', label: 'Excel (.xlsx)', hint: 'Overview and every planned set', icon: 'grid' },
@@ -78,7 +94,7 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
           <Text style={styles.emptySub}>Start from our Push / Pull / Legs plan or build your own.</Text>
           {onCreateStarters && (
             <Pressable onPress={onCreateStarters} style={styles.primary}>
-              <Text style={styles.primaryText}>Add starter workouts</Text>
+              <Text style={styles.primaryText}>Restore starter plans</Text>
             </Pressable>
           )}
           <Pressable onPress={onNew} style={styles.secondary}>
@@ -88,21 +104,11 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
         </View>
       )}
 
-      {today && (
+      {workouts.length > 0 && (
         <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <MaterialCommunityIcons name="fire" size={15} color={colors.limeDark} />
-            <Text style={styles.sectionTitle}>{completedToday ? 'Workout done today' : 'Planned for today'}</Text>
-          </View>
-          <WorkoutCard workout={today} isToday completed={completedToday} onStart={() => onStart(today)} lastDone={lastDone.get(today.id)} disabled={loading} onPress={() => onOpen(today)} onDelete={() => setConfirm(today)} />
-        </View>
-      )}
-
-      {others.length > 0 && (
-        <View style={styles.section}>
-          {today && <Text style={styles.sectionTitle}>All workouts</Text>}
-          {others.map((w) => (
-            <WorkoutCard key={w.id} workout={w} onStart={() => onStart(w)} lastDone={lastDone.get(w.id)} disabled={loading} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} />
+          <View style={styles.plansHeading}><Text style={styles.sectionTitle}>{sessions.length === 0 ? 'Your starting lineup' : 'Your plans'}</Text><Text style={styles.planCount}>{workouts.length} {workouts.length === 1 ? 'plan' : 'plans'}</Text></View>
+          {workouts.map((w) => (
+            <WorkoutCard key={w.id} workout={w} completed={completedToday && w.id === todayId} onStart={() => onStart(w)} lastDone={lastDone.get(w.id)} disabled={loading} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} />
           ))}
           <Pressable onPress={onNew} style={styles.newRow}>
             <Feather name="plus" size={16} color={colors.text} />
@@ -134,6 +140,19 @@ const useStyles = makeStyles((colors) => ({
   sub: { fontFamily: font.regular, fontSize: 13.5, color: colors.text2, marginTop: 4, lineHeight: 19 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  welcomeCard: { marginTop: 18, padding: 18, gap: 14, borderRadius: 22, backgroundColor: colors.lavenderSoft, borderColor: colors.lavender },
+  welcomeHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  welcomeIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.lavender, alignItems: 'center', justifyContent: 'center' },
+  welcomeKicker: { fontFamily: font.bold, fontSize: 9.5, letterSpacing: 1.3, color: colors.text3 },
+  welcomeTitle: { fontFamily: font.extrabold, fontSize: 21, letterSpacing: -0.4, color: colors.text },
+  welcomeDescription: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.text2 },
+  guideRow: { flexDirection: 'row', paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.lavender },
+  guideStep: { flex: 1, alignItems: 'center', gap: 7 },
+  guideIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  guideLabel: { fontFamily: font.semibold, fontSize: 10.5, color: colors.text2, textAlign: 'center' },
+  guideArrow: { position: 'absolute', right: -7, top: 9 },
+  plansHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  planCount: { fontFamily: font.medium, fontSize: 12, color: colors.text3 },
   message: { fontFamily: font.medium, fontSize: 12, color: colors.text2, lineHeight: 18 },
   section: { gap: 10, marginTop: 20 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },

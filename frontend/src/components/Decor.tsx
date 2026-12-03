@@ -1,5 +1,4 @@
 // Small hand-drawn style graphics: flame mascot, dumbbell logo, sparklines, doodle strokes.
-import { useState } from 'react';
 import { BRAND_PATH, BRAND_VIEWBOX } from './brandPath';
 import { Image, Text, View } from 'react-native';
 import Svg, { Line, Path, Polyline, Rect } from 'react-native-svg';
@@ -41,14 +40,12 @@ export function DumbbellMark({ size = 26, color: colorProp }: { size?: number; c
   );
 }
 
-// Provider photo when available, otherwise the first letter of the user's name.
-export function Avatar({ size = 96, name = '', imageUrl }: {size?:number; name?:string; imageUrl?:string}) {
+// Always use the person's initial; no third-party profile photos are fetched.
+export function Avatar({ size = 96, name = '' }: {size?:number; name?:string}) {
   const {colors} = useTheme();
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const initial = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? '?';
-  const validPhoto = imageUrl?.startsWith('https://') && failedUrl !== imageUrl;
   return <View style={{width:size,height:size,borderRadius:size/2,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:colors.lime}}>
-    {validPhoto ? <Image source={{uri:imageUrl}} onError={() => setFailedUrl(imageUrl!)} accessibilityLabel="Profile photo" style={{width:size,height:size}} /> : <Text style={{fontFamily:font.bold,fontSize:size*0.45,color:colors.ink}}>{initial}</Text>}
+    <Text style={{fontFamily:font.bold,fontSize:size*0.45,color:colors.ink}}>{initial}</Text>
   </View>;
 }
 

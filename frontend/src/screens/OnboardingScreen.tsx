@@ -3,7 +3,7 @@ import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, FlameMascot } from '../components/Decor';
+import { FlameMascot } from '../components/Decor';
 import KeyboardAwareScrollView, { useRevealOnFocus } from '../components/KeyboardAwareScrollView';
 import { cleanNumber, formatKg } from '../data';
 import { Gender } from '../progress';
@@ -39,6 +39,10 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
   const { colors } = useTheme();
   const styles = useStyles();
   const [step, setStep] = useState(0);
+  const [attempted, setAttempted] = useState(false);
+  const [dobTouched, setDobTouched] = useState(false);
+  const [measurementErrors, setMeasurementErrors] = useState<Record<string,string>>({});
+  const measurementError = (key: string, message: string) => setMeasurementErrors(previous => previous[key] === message ? previous : {...previous,[key]:message});
   const [name, setName] = useState(initialName);
   const [gender, setGender] = useState<Gender | null>(null);
   const [day, setDay] = useState('');
@@ -60,23 +64,34 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
 
   const dob = toIsoDate(day, month, year);
   const age = dob ? ageFromDob(dob) : null;
-  const dobComplete = day.length > 0 && month.length > 0 && year.length === 4;
-  const dobError = !dobComplete
-    ? ''
-    : !dob
-      ? 'That date doesn’t exist — check the day and month.'
-      : age! < MIN_AGE
-        ? `You need to be at least ${MIN_AGE} to use GymStreaks.`
-        : age! > MAX_AGE
-          ? 'Check the year — that’s over 100 years ago.'
-          : '';
+  const dobError = !day || !month || !year
+    ? 'Enter your date of birth as day, month and four-digit year.'
+    : year.length !== 4
+      ? 'Enter a four-digit birth year, for example 1995.'
+      : !dob
+        ? 'Enter a valid date. Check the day, month and year.'
+        : age! < MIN_AGE
+          ? `You need to be at least ${MIN_AGE} to use GymStreaks.`
+          : age! > MAX_AGE
+            ? 'Check your birth year — that date is over 100 years ago.'
+            : '';
   const dobOk = !!dob && !dobError;
-
-  const canNext = [name.trim().length > 0, !!gender && dobOk, heightCm > 0 && weightKg > 0, !!experience][step];
+  const blocker = [
+    name.trim() ? '' : 'Enter your name to continue.',
+    !gender ? 'Choose a gender category to continue.' : dobError,
+    Object.values(measurementErrors).find(Boolean) ?? '',
+    experience ? '' : 'Choose your training experience to continue.',
+  ][step];
+  const canNext = !blocker;
 
   const next = () => {
-    if (!canNext || saving) return;
-    if (step < STEPS - 1) return setStep(step + 1);
+    if (saving) return;
+    setAttempted(true);
+    if (!canNext) return;
+    if (step < STEPS - 1) {
+      setAttempted(false);
+      return setStep(step + 1);
+    }
     onDone({
       name: name.trim(),
       gender: gender ?? 'Other',
@@ -91,7 +106,6 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
   };
 
   const { ft, inch } = cmToFtIn(heightCm);
-  const bmi = weightKg / Math.pow(heightCm / 100, 2);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
@@ -137,9 +151,9 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
 
           {step === 1 && (
             <>
-              <Avatar size={84} />
+              <View style={styles.stepIcon}><Feather name="user" size={28} color={colors.text} /></View>
               <Text style={styles.title}>A bit about you</Text>
-              <Text style={styles.sub}>Used to compare your lifts with others of your age and body type.</Text>
+              <Text style={styles.sub}>Your age and gender category help us interpret your training.</Text>
               <Text style={styles.label}>Gender</Text>
               <View style={styles.row3}>
                 {(['Male', 'Female', 'Other'] as Gender[]).map((g) => (
@@ -171,9 +185,9 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                   label="Month"
                 />
                 <Text style={styles.dobSlash}>/</Text>
-                <DateField inputRef={yearRef} value={year} placeholder="YYYY" maxLength={4} onChange={setYear} label="Year" wide />
+                <DateField inputRef={yearRef} value={year} placeholder="YYYY" maxLength={4} onChange={setYear} onBlur={() => setDobTouched(true)} label="Year" wide />
               </View>
-              {dobError ? (
+              {dobError && (attempted || (dobTouched && year.length > 0)) ? (
                 <Text style={styles.fieldError}>{dobError}</Text>
               ) : dobOk ? (
                 <Text style={styles.note}>You’re {age}.</Text>
@@ -183,9 +197,9 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
 
           {step === 2 && (
             <>
-              <MaterialCommunityIcons name="human-male-height" size={56} color={colors.text} />
+              <View style={styles.stepIcon}><MaterialCommunityIcons name="human-male-height" size={30} color={colors.text} /></View>
               <Text style={styles.title}>Height & weight</Text>
-              <Text style={styles.sub}>Your Strength Score compares your lifts to your bodyweight. You can change these any time.</Text>
+              <Text style={styles.sub}>Tap a value to type it. Choose the units you normally use.</Text>
 
               <View style={styles.measureCard}>
                 <View style={styles.measureHead}>
@@ -193,17 +207,17 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                     <Text style={styles.measureLabel}>Height</Text>
                     <Text style={styles.measureHint}>{formatHeight(heightCm, heightUnit === 'cm' ? 'ft' : 'cm')}</Text>
                   </View>
-                  <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => setHeightUnit(u as HeightUnit)} />
+                  <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => {setHeightUnit(u as HeightUnit);setMeasurementErrors(previous => ({...previous,height:'',feet:'',inches:''}));}} />
                 </View>
                 {heightUnit === 'cm' ? (
-                  <MeasurementInput unit="cm" value={String(heightCm)} onChange={(v) => setHeightCm(parseInt(v, 10) || heightCm)} label="height in centimetres" min={50} max={250} />
+                  <MeasurementInput key="cm" onValidation={message => measurementError('height',message)} unit="cm" value={String(heightCm)} onChange={(v) => setHeightCm(parseInt(v, 10) || heightCm)} label="height in centimetres" min={50} max={250} />
                 ) : (
                   <View style={styles.measurePair}>
                     <View style={{ flex: 1 }}>
-                      <MeasurementInput unit="ft" value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(parseInt(v, 10) || ft, inch))} label="feet" min={2} max={8} />
+                      <MeasurementInput key="ft" onValidation={message => measurementError('feet',message)} unit="ft" value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(parseInt(v, 10) || ft, inch))} label="feet" min={2} max={8} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <MeasurementInput unit="in" value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, parseInt(v, 10) || 0))} label="inches" min={0} max={11} />
+                      <MeasurementInput key="in" onValidation={message => measurementError('inches',message)} unit="in" value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, parseInt(v, 10) || 0))} label="inches" min={0} max={11} />
                     </View>
                   </View>
                 )}
@@ -215,10 +229,12 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                     <Text style={styles.measureLabel}>Weight</Text>
                     <Text style={styles.measureHint}>{formatWeight(weightKg, weightUnit === 'kg' ? 'lb' : 'kg')}</Text>
                   </View>
-                  <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => setWeightUnit(u as WeightUnit)} />
+                  <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => {setWeightUnit(u as WeightUnit);measurementError('weight','');}} />
                 </View>
                 {weightUnit === 'kg' ? (
                   <MeasurementInput
+                    key="kg"
+                    onValidation={message => measurementError('weight',message)}
                     unit="kg"
                     value={formatKg(weightKg)}
                     onChange={(v) => setWeightKg(parseFloat(v) || weightKg)}
@@ -229,6 +245,8 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                   />
                 ) : (
                   <MeasurementInput
+                    key="lb"
+                    onValidation={message => measurementError('weight',message)}
                     unit="lb"
                     value={String(Math.round(kgToLb(weightKg)))}
                     onChange={(v) => setWeightKg(lbToKg(parseInt(v, 10) || kgToLb(weightKg)))}
@@ -240,13 +258,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
                 )}
               </View>
 
-              <View style={styles.bmi}>
-                <Feather name="activity" size={14} color={colors.text2} />
-                <Text style={styles.bmiText}>
-                  BMI <Text style={styles.bmiNum}>{formatKg(Math.round(bmi * 10) / 10)}</Text>
-                </Text>
-                <Text style={styles.bmiNote}>Tap a value to edit</Text>
-              </View>
+              <View style={styles.measureTip}><Feather name="edit-2" size={15} color={colors.text2} /><Text style={styles.measureTipText}>Use your current measurements. You can update them any time in Profile.</Text></View>
             </>
           )}
 
@@ -265,8 +277,8 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
         </KeyboardAwareScrollView>
 
         <View style={styles.footer}>
-          {!!error && <Text style={styles.error}>{error}</Text>}
-          <Pressable onPress={next} disabled={!canNext || saving} style={({ pressed }) => [styles.next, (!canNext || saving) && styles.nextOff, pressed && { opacity: 0.85 }]}>
+          {(error || (attempted && blocker)) ? <View accessibilityLiveRegion="polite" style={styles.validationNotice}><Feather name="alert-circle" size={16} color={colors.danger} /><Text style={styles.validationText}>{error || blocker}</Text></View> : null}
+          <Pressable onPress={next} disabled={saving} accessibilityRole="button" accessibilityLabel={step === STEPS - 1 ? 'Start training' : 'Continue'} style={({ pressed }) => [styles.next, (!canNext || saving) && styles.nextOff, pressed && { opacity: 0.85 }]}>
             {saving ? (
               <>
                 <ActivityIndicator color={colors.onPrimary} />
@@ -286,44 +298,55 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
 }
 
 
-// A full-width numeric field avoids the intrinsic TextInput sizing used by set steppers.
-function MeasurementInput({ value, unit, label, onChange, min, max, decimals = false }: {
+// Keep invalid drafts visible and explain them; never silently replace an entry.
+function MeasurementInput({ value, unit, label, onChange, onValidation, min, max, decimals = false }: {
   value: string; unit: string; label: string; onChange: (value: string) => void;
-  min: number; max: number; decimals?: boolean;
+  onValidation: (message: string) => void; min: number; max: number; decimals?: boolean;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [message, setMessage] = useState('');
   const reveal = useRevealOnFocus();
+  const validate = (text: string) => {
+    const number = Number(text);
+    const error = text === '' ? `Enter your ${label}.` : !Number.isFinite(number) || number < min || number > max ? `Enter a value from ${min} to ${max} ${unit}.` : '';
+    setMessage(error);
+    onValidation(error);
+    return !error;
+  };
   const finish = () => {
-    const number = Number(draft);
-    if (draft !== null && draft !== '' && Number.isFinite(number)) {
-      onChange(formatKg(Math.min(max, Math.max(min, number))));
+    setFocused(false);
+    if (draft !== null && validate(draft)) {
+      onChange(formatKg(Number(draft)));
+      setDraft(null);
     }
-    setDraft(null);
   };
   return (
-    <View style={[styles.measureField, draft !== null && { borderColor: colors.text }]}>
-      <TextInput
-        accessibilityLabel={label}
-        value={draft ?? value}
-        selectTextOnFocus
-        keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
-        returnKeyType="done"
-        maxLength={6}
-        onFocus={() => { setDraft(value); reveal(); }}
-        onChangeText={raw => {
-          const text = decimals ? cleanNumber(raw) : cleanNumber(raw).replace('.', '');
-          setDraft(text);
-          const number = Number(text);
-          if (text !== '' && number >= min && number <= max) onChange(text);
-        }}
-        onBlur={finish}
-        onSubmitEditing={finish}
-        style={styles.measureInput}
-      />
-      <Text style={styles.measureUnit}>{unit}</Text>
-      <Feather name="edit-2" size={16} color={colors.text3} />
+    <View style={{gap:6}}>
+      <View style={[styles.measureField, focused && {borderColor:colors.text}, !!message && {borderColor:colors.danger}]}>
+        <TextInput
+          accessibilityLabel={label}
+          value={draft ?? value}
+          selectTextOnFocus
+          keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+          returnKeyType="done"
+          maxLength={6}
+          onFocus={() => {setFocused(true);setDraft(draft ?? value);reveal();}}
+          onChangeText={raw => {
+            const text = decimals ? cleanNumber(raw) : cleanNumber(raw).replace('.', '');
+            setDraft(text);
+            if (validate(text)) onChange(text);
+          }}
+          onBlur={finish}
+          onSubmitEditing={finish}
+          style={styles.measureInput}
+        />
+        <Text style={styles.measureUnit}>{unit}</Text>
+        <Feather name="edit-2" size={16} color={colors.text3} />
+      </View>
+      {!!message && <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{message}</Text>}
     </View>
   );
 }
@@ -335,6 +358,7 @@ function DateField({ inputRef, ...props }: {
   onChange: (v: string) => void;
   label: string;
   wide?: boolean;
+  onBlur?: () => void;
   inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
 }) {
   const { colors } = useTheme();
@@ -342,6 +366,7 @@ function DateField({ inputRef, ...props }: {
   return (
     <TextInput
       ref={inputRef}
+      onBlur={props.onBlur}
       value={props.value}
       onChangeText={(v) => props.onChange(v.replace(/[^0-9]/g, ''))}
       placeholder={props.placeholder}
@@ -442,6 +467,11 @@ const useStyles = makeStyles((colors) => ({
   },
   dobSlash: { fontFamily: font.bold, fontSize: 20, color: colors.text3 },
   fieldError: { fontFamily: font.semibold, fontSize: 13, color: colors.danger, marginTop: 6 },
+  stepIcon: { width: 60, height: 60, borderRadius: 20, backgroundColor: colors.lavenderSoft, alignItems: 'center', justifyContent: 'center' },
+  measureTip: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: colors.lavenderSoft, marginTop: 4 },
+  measureTipText: { flex: 1, fontFamily: font.medium, fontSize: 12.5, lineHeight: 18, color: colors.text2 },
+  validationNotice: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingBottom: 12 },
+  validationText: { flex: 1, fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: colors.danger },
   measureCard: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14, marginTop: 6 },
   measureHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   measureLabel: { fontFamily: font.extrabold, fontSize: 17, color: colors.text },

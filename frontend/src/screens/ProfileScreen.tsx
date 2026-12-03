@@ -1,6 +1,6 @@
 import { privacy, terms } from '../legal';
 import { useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 // MaterialCommunityIcons is used by the hidden member badge below.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -9,8 +9,7 @@ import { Avatar, Brand, DumbbellMark } from '../components/Decor';
 import ConfirmDialog from '../components/ConfirmDialog';
 import NameSheet from '../components/NameSheet';
 import OptionSheet from '../components/OptionSheet';
-import { getExercise } from '../data';
-import { Profile, Session, Visibility } from '../progress';
+import { Profile, Visibility } from '../progress';
 import { formatHeight, formatWeight } from '../lib/units';
 import { font, makeStyles, radius, ThemeMode, useTheme } from '../theme';
 
@@ -20,9 +19,9 @@ type Props = {
   workoutDays: number;
   since: string;
   planCount: number;
-  sessions: Session[];
+  onExport: () => void;
+  exporting?: boolean;
   onOpenWorkouts: () => void;
-  avatarUrl?: string;
   email?: string; // signed-in account (none in the demo)
   onLogOut: () => void;
   onDeleteAccount?: () => void; // signed-in accounts only
@@ -30,7 +29,7 @@ type Props = {
 
 type Sheet = 'visibility' | 'units' | 'appearance' | null;
 
-export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, sessions, onOpenWorkouts, email, avatarUrl, onLogOut, onDeleteAccount }: Props) {
+export default function ProfileScreen({ profile, onProfileChange, workoutDays, since, planCount, onExport, exporting, onOpenWorkouts, email, onLogOut, onDeleteAccount }: Props) {
   const { colors, card, mode, setMode, scheme } = useTheme();
   const styles = useStyles();
   const [info, setInfo] = useState<'legal' | 'help' | 'feedback' | null>(null);
@@ -44,20 +43,6 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
     setToast(msg);
     setTimeout(() => setToast(''), 2400);
   };
-
-  // Full history as CSV, sent through the share sheet (save to Files, email it, etc.).
-  const exportData = async () => {
-    const rows = ['date,workout,exercise,set,type,kg,reps'];
-    for (const s of [...sessions].reverse())
-      for (const e of s.exercises) e.sets.forEach((x, i) => rows.push([s.date, s.name, getExercise(e.exId).name, i + 1, x.type, x.kg, x.reps].join(',')));
-    try {
-      await Share.share({ message: rows.join('\n'), title: 'GymStreaks workout history (CSV)' });
-    } catch {
-      flash('Export works through the share sheet in the phone app.');
-    }
-  };
-
-
 
   return (
     <View style={{ flex: 1 }}>
@@ -87,13 +72,13 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         {/* Profile card */}
         <View style={[card, styles.hero]}>
           <View style={styles.heroTop}>
-            <Avatar size={92} name={profile.name} imageUrl={avatarUrl} />
+            <Avatar size={48} name={profile.name} />
             <View style={{ flex: 1 }}>
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={1}>
                   {profile.name}
                 </Text>
-                <Pressable onPress={() => setNameOpen(true)} hitSlop={10} accessibilityLabel="Edit name">
+                <Pressable onPress={() => setNameOpen(true)} hitSlop={10} accessibilityRole="button" style={styles.nameEdit} accessibilityLabel="Edit name">
                   <Feather name="edit-2" size={16} color={colors.text2} />
                 </Pressable>
               </View>
@@ -112,15 +97,15 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
           </View>
           <View style={styles.heroStats}>
             <View style={styles.heroStat}>
-              <Feather name="calendar" size={20} color={colors.text} />
+              <Feather name="calendar" size={16} color={colors.text} />
               <View>
-                <Text style={styles.heroStatLabel}>Fitness Start Date</Text>
+                <Text style={styles.heroStatLabel}>Training since</Text>
                 <Text style={styles.heroStatValue}>{since}</Text>
               </View>
             </View>
             <View style={styles.vline} />
             <View style={styles.heroStat}>
-              <Feather name="bar-chart-2" size={20} color={colors.text} />
+              <Feather name="bar-chart-2" size={16} color={colors.text} />
               <View>
                 <Text style={styles.heroStatLabel}>Days Trained</Text>
                 <Text style={styles.heroStatValue}>{workoutDays} {workoutDays === 1 ? 'day' : 'days'}</Text>
@@ -138,13 +123,17 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
           </Pressable>
         </View>
         <View style={[card, styles.body]}>
-          <Measure icon="briefcase" label="Weight" value={formatWeight(profile.weight, profile.weightUnit)} />
-          <View style={styles.vline} />
-          <Measure icon="maximize-2" label="Height" value={formatHeight(profile.height, profile.heightUnit)} />
-          <View style={styles.vline} />
-          <Measure icon="user" label="Gender" value={profile.gender} />
-          <View style={styles.vline} />
-          <Measure icon="gift" label="Age" value={`${profile.age} yrs`} />
+          <View style={styles.measureRow}>
+            <Measure icon="activity" label="Weight" value={formatWeight(profile.weight, profile.weightUnit)} />
+            <View style={styles.vline} />
+            <Measure icon="maximize-2" label="Height" value={formatHeight(profile.height, profile.heightUnit)} />
+          </View>
+          <View style={styles.measureDivider} />
+          <View style={styles.measureRow}>
+            <Measure icon="user" label="Gender" value={profile.gender} />
+            <View style={styles.vline} />
+            <Measure icon="calendar" label="Age" value={`${profile.age} yrs`} />
+          </View>
         </View>
 
         {/* Hidden for now (change request 30 Nov, #6). The setting itself is kept.
@@ -181,7 +170,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
         {/* Data */}
         <Text style={styles.section}>Data</Text>
         <View style={[card, styles.list]}>
-          <Row icon={<Feather name="download" size={18} color={colors.text} />} title="Export Workout Data" sub="Your full history as a CSV file" onPress={exportData} last />
+          <Row icon={<Feather name="download" size={18} color={colors.text} />} title={exporting ? "Preparing PDF…" : "Export Progress PDF"} sub="Strength overview, graphs and workout history" onPress={onExport} disabled={exporting} last />
         </View>
 
         {/* Support & Legal */}
@@ -192,6 +181,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
           <Row icon={<Feather name="shield" size={18} color={colors.text} />} title="Privacy & Terms" sub="Data ownership, privacy policy and terms of use" onPress={() => setInfo('legal')} last />
         </View>
 
+        <Text style={styles.section}>Account</Text>
         <View style={styles.accountRow}>
           <Pressable onPress={() => setConfirm('logout')} style={[styles.accountBtn, styles.logout]}>
             <Feather name="log-out" size={17} color={colors.text} />
@@ -202,6 +192,7 @@ export default function ProfileScreen({ profile, onProfileChange, workoutDays, s
             <Text style={styles.deleteText}>Delete Account</Text>
           </Pressable>
         </View>
+        <Text style={styles.profileFooter}>Your training. Your data. Your pace.</Text>
       </ScrollView>
 
       {nameOpen && (
@@ -321,11 +312,11 @@ function Measure({ icon, label, value }: { icon: keyof typeof Feather.glyphMap; 
   );
 }
 
-function Row({ icon, title, sub, value, onPress, last }: { icon: React.ReactNode; title: string; sub?: string; value?: string; onPress: () => void; last?: boolean }) {
+function Row({ icon, title, sub, value, onPress, last, disabled }: { icon: React.ReactNode; title: string; sub?: string; value?: string; onPress: () => void; last?: boolean; disabled?: boolean }) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{busy:disabled}} onPress={onPress} style={({ pressed }) => [styles.row, disabled && {opacity:0.5}, !last && styles.rowBorder, pressed && { opacity: 0.7 }]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{title}</Text>
@@ -341,10 +332,11 @@ const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
-  hero: { padding: 14, gap: 14, backgroundColor: colors.limeSoft, borderColor: colors.limeBorder },
+  hero: { padding: 18, gap: 18 },
+  nameEdit: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { fontFamily: font.black, fontSize: 26, color: colors.text, letterSpacing: -0.6, flexShrink: 1 },
+  name: { fontFamily: font.black, fontSize: 23, color: colors.text, letterSpacing: -0.5, flexShrink: 1 },
   handle: { fontFamily: font.medium, fontSize: 13, color: colors.text2, marginTop: 2 },
   badge: {
     flexDirection: 'row',
@@ -358,14 +350,14 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.lime,
   },
   badgeText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
-  heroStats: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  heroStatLabel: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
-  heroStatValue: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, marginTop: 2 },
+  heroStats: { flexDirection: 'row', alignItems: 'center', paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.line },
+  heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth:0 },
+  heroStatLabel: { fontFamily: font.medium, fontSize: 11, color: colors.text2 },
+  heroStatValue: { fontFamily: font.extrabold, fontSize: 14, color: colors.text, marginTop: 2 },
   vline: { width: 1, alignSelf: 'stretch', backgroundColor: colors.line, marginHorizontal: 8 },
 
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  section: { fontFamily: font.extrabold, fontSize: 20, color: colors.text, letterSpacing: -0.4, marginTop: 4 },
+  section: { fontFamily: font.bold, fontSize: 16, color: colors.text, letterSpacing: -0.4, marginTop: 4 },
   editBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -379,7 +371,9 @@ const useStyles = makeStyles((colors) => ({
   },
   editText: { fontFamily: font.bold, fontSize: 13.5, color: colors.text },
 
-  body: { flexDirection: 'row', padding: 12 },
+  body: { padding: 18, gap: 15 },
+  measureRow: { flexDirection: 'row' },
+  measureDivider: { height: 1, backgroundColor: colors.line },
   measure: { flex: 1, gap: 4 },
   measureHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   measureLabel: { fontFamily: font.medium, fontSize: 12, color: colors.text2 },
@@ -395,7 +389,8 @@ const useStyles = makeStyles((colors) => ({
   rowIcon: { width: 28, alignItems: 'center' },
   rowTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
   rowSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 1 },
-  rowValue: { fontFamily: font.medium, fontSize: 13, color: colors.text2 },
+  profileFooter: { fontFamily: font.medium, fontSize: 12, color: colors.text3, textAlign: 'center', marginTop: 8 },
+  rowValue: { maxWidth: 110, textAlign: 'right', flexShrink: 1, fontFamily: font.medium, fontSize: 13, color: colors.text2 },
 
   accountRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
   accountBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, borderRadius: radius.pill, borderWidth: 1 },

@@ -84,7 +84,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={onDone} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to home">
+        <Pressable onPress={onDone} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to progress">
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.barTitle}>Share Summary</Text>

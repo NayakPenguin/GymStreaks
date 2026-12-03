@@ -656,7 +656,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       setLive(null);
       setLiveEditing(false);
       setEditingId(null);
-      setTab('home');
+      setTab('progress');
       setShowSummary(true);
     });
 
@@ -873,7 +873,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     return (
       <View style={styles.root}>
         <StatusBar style={barStyle} />
-        <ShareSummaryScreen workoutDays={__DEV__ && demoPerson ? 69 : workoutDays} summary={__DEV__ && demoPerson ? { ...lastSession, volume: 1425, minutes: 82, duration: '1:22:00' } : lastSession} onDone={() => setShowSummary(false)} />
+        <ShareSummaryScreen workoutDays={__DEV__ && demoPerson ? 69 : workoutDays} summary={__DEV__ && demoPerson ? { ...lastSession, volume: 1425, minutes: 82, duration: '1:22:00' } : lastSession} onDone={() => { setShowSummary(false); setTab('progress'); }} />
         {toast.view}
       </View>
     );
@@ -1008,7 +1008,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               exporting={exportJob === 'workouts'}
             />
           )}
-          {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} onDownload={downloadProgress} downloading={exportJob === 'progress'} />}
+          {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} onDownload={downloadProgress} downloading={exportJob === 'progress'} onOpenWorkouts={() => setTab('workouts')} />}
           {tab === 'profile' && (
             <ProfileScreen
               profile={profile}
@@ -1016,10 +1016,10 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               workoutDays={workoutDays}
               since={since}
               planCount={listed.length}
-              sessions={sessions}
+              onExport={downloadProgress}
+              exporting={exportJob === 'progress'}
               onOpenWorkouts={() => setTab('workouts')}
               email={account?.user.email}
-              avatarUrl={account?.user.user_metadata?.avatar_url ?? account?.user.user_metadata?.picture}
               onLogOut={logOut}
               onDeleteAccount={online ? deleteAccount : undefined}
             />
