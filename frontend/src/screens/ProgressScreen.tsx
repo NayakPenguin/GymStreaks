@@ -339,13 +339,7 @@ function ProgressHome(props: {
               const heaviest = [...hist].sort((a,b) => b.kg - a.kg || b.reps - a.reps)[0];
               const score = exerciseScore.get(toBackendId(exId));
               return (
-                <View key={exId} style={score ? styles.exItemWrap : null}>
-                {/* Strength score tab sitting on the card's top-right edge */}
-                {score && (
-                  <View style={styles.exItemScore} accessibilityLabel={`Strength score ${formatScore(score.score)} out of 100`}>
-                    <Text style={styles.exItemScoreText}>{formatScore(score.score)}</Text>
-                  </View>
-                )}
+                <View key={exId}>
                 <Pressable onPress={() => onOpen(exId)} style={({ pressed }) => [card, styles.exItem, pressed && { opacity: 0.8 }]}>
                   <ExerciseThumb exId={exId} size={exerciseTextHeights[exId] ?? 100} width={84} radius={12} />
                   <View onLayout={event => {
@@ -354,6 +348,12 @@ function ProgressHome(props: {
                   }} style={{ flex: 1, gap: 7 }}>
                     <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
                       <Text style={[styles.exItemName,{flexShrink:1}]} numberOfLines={2}>{getExercise(exId).name}</Text>
+                {score && (
+                  <View style={styles.exItemScore} accessibilityLabel={`Strength score ${formatScore(score.score)} out of 100`}>
+                    <Text style={styles.exItemScoreText}>{formatScore(score.score)}</Text>
+                  </View>
+                )}
+
                     </View>
                     <Text style={styles.exItemMeta}>{hist.length} sessions · last {last ? shortLabel(last.date) : '—'}</Text>
                     <View style={styles.exerciseStats}>
@@ -500,8 +500,7 @@ const useStyles = makeStyles((colors) => ({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   infoPlain: { backgroundColor: 'transparent', padding: 0, borderWidth: 0, marginTop: 0 },
-  exItemWrap: { paddingTop: 12 },
-  exItemScore: { position: 'absolute', top: 0, right: 14, zIndex: 2, minWidth: 54, height: 26, paddingHorizontal: 10, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lime, borderWidth: 2, borderColor: colors.bg },
+  exItemScore: { flexShrink: 0, minWidth: 44, height: 26, paddingHorizontal: 10, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lime },
   exItemScoreText: { fontFamily: font.black, fontSize: 13.5, color: colors.ink, fontVariant: ['tabular-nums'] },
   title: { fontFamily: font.black, fontSize: 36, color: colors.text, letterSpacing: -1 },
   circleBtn: {

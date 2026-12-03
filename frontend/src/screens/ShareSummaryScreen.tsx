@@ -7,7 +7,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { SessionSummary } from '../data';
-import { compareWeight } from '../lib/weightCompare';
+// import { compareWeight } from '../lib/weightCompare';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = { summary: SessionSummary; workoutDays: number; onDone: () => void };
@@ -27,7 +27,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
   const weightFontSize = weightWidth > 0 ? Math.max(1, (cardSize.width - 64) * 100 / weightWidth) : 72;
   const durationLabel = summary.minutes >= 60 ? `${Math.floor(summary.minutes / 60)} hr${summary.minutes % 60 ? ` ${summary.minutes % 60} min` : ''}` : `${summary.minutes} min`;
   const [toast, setToast] = useState('');
-  const [fun] = useState(() => compareWeight(summary.volume)); // one "that's like lifting…" line per card
+  // const [fun] = useState(() => compareWeight(summary.volume)); // one "that's like lifting…" line per card
   // The card is laid out at full Story size (what Save/Share capture as 1080×1920); on screen it's shown smaller.
   const { width: screenW, height: screenH } = useWindowDimensions();
   const CARD_W = Math.min(screenW - 40, 360);
@@ -116,6 +116,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
             <Text accessibilityLabel={`${summary.volume.toLocaleString()} kilograms`} numberOfLines={1} adjustsFontSizeToFit style={{fontFamily:font.black,fontSize:weightFontSize,lineHeight:weightFontSize * 0.95,includeFontPadding:false,color:darkCard ? '#deff00' : '#a4b500'}}>{summary.volume.toLocaleString()}<Text style={{color:ink,fontSize:weightFontSize * 0.5}}> kg</Text></Text>
           </View>
           <Text style={{fontFamily:font.medium,color:ink,marginTop:0}}>TOTAL WEIGHT LIFTED</Text>
+          {/* Lifting comparisons are temporarily hidden.
           {fun && (
             <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:12,paddingVertical:8,paddingHorizontal:10,borderRadius:12,backgroundColor:darkCard ? '#ffffff12' : '#10101009'}}>
               <View style={{width:38,height:38,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:darkCard ? '#deff001f' : '#a4b5001a'}}>
@@ -124,6 +125,7 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
               <Text style={{flex:1,fontFamily:font.bold,fontSize:14.5,lineHeight:19,color:ink}}>{fun.text}</Text>
             </View>
           )}
+          */}
           <View style={{borderTopWidth:1,borderColor:ink,marginTop:18,paddingTop:18,flexDirection:'row',gap:12}}>
             <View style={{flex:1,borderWidth:1,borderColor:darkCard ? '#deff0033' : '#a4b50033',backgroundColor:darkCard ? '#deff001a' : '#a4b50014',borderRadius:8,paddingHorizontal:10,paddingVertical:6}}>
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue,{color:ink,textAlign:'center'}]}>{durationLabel}</Text>
