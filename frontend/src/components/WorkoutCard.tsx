@@ -1,6 +1,7 @@
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { countSets, estimateMinutes, Workout } from '../data';
+import { countSets, estimateMinutes, getExercise, PlanExercise, Workout } from '../data';
 import { parseDate } from '../progress';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import ExerciseThumb from './ExerciseThumb';
@@ -35,11 +36,68 @@ type Props = {
   lastDone?: string | null;
   disabled?: boolean;
   onDelete?: () => void; // shows a trash button (Workouts tab)
+  expanded?: boolean; // Workouts tab: the exercise list is open under the card
+  onToggle?: () => void; // Workouts tab: tapping the card opens/closes the list (instead of a new page)
+  live?: boolean; // this plan's workout is running right now
 };
 
-export default function WorkoutCard({ workout, isToday, completed = false, action = 'open', onPress, onDelete, onStart, lastDone, disabled }: Props) {
+// "3 × 8 · 60 kg", "4 × 8–12 · 20–25 kg", "+1 warm-up"
+function setsLine(e: PlanExercise) {
+  const work = e.sets.filter((s) => s.type !== 'warmup');
+  const warm = e.sets.length - work.length;
+  const range = (vals: number[], unit = '') => {
+    const v = vals.filter((x) => Number.isFinite(x) && x > 0);
+    if (!v.length) return '';
+    const lo = Math.min(...v);
+    const hi = Math.max(...v);
+    return lo === hi ? `${lo}${unit}` : `${lo}–${hi}${unit}`;
+  };
+  const reps = range(work.map((s) => parseInt(s.reps, 10)));
+  const kg = range(work.map((s) => parseFloat(s.kg)), ' kg');
+  const parts = [`${work.length} ${work.length === 1 ? 'set' : 'sets'}${reps ? ` × ${reps}` : ''}`];
+  if (kg) parts.push(kg);
+  else if (work.length) parts.push('bodyweight');
+  if (warm) parts.push(`+${warm} warm-up`);
+  return parts.join(' · ');
+}
+
+// The plan's exercises, shown inside the card when it's opened.
+function ExerciseList({ workout }: { workout: Workout }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  if (!workout.exercises.length) return <Text style={styles.listEmpty}>No exercises yet. Tap Edit to add some.</Text>;
+  return (
+    <View style={styles.list}>
+      {workout.exercises.map((e, i) => {
+        const info = getExercise(e.exId);
+        return (
+          <View key={e.id} style={styles.listRow}>
+            <Text style={styles.listNum}>{i + 1}</Text>
+            <ExerciseThumb exId={e.exId} size={38} width={50} radius={10} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.listName} numberOfLines={1}>
+                {info.name}
+              </Text>
+              <Text style={styles.listMeta} numberOfLines={1}>
+                {setsLine(e)}
+              </Text>
+            </View>
+            {!!e.notes && <Feather name="file-text" size={13} color={colors.text3} accessibilityLabel="Has notes" />}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export default function WorkoutCard({ workout, isToday, completed = false, action = 'open', onPress, onDelete, onStart, lastDone, disabled, expanded = false, onToggle, live = false }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  // Open/close: the list fades and slides in, the chevron turns.
+  const [anim] = useState(() => new Animated.Value(expanded ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(anim, { toValue: expanded ? 1 : 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [expanded, anim]);
   const details = <>
       <Collage workout={workout} />
       <View style={styles.info}>
@@ -47,7 +105,11 @@ export default function WorkoutCard({ workout, isToday, completed = false, actio
           <Text style={styles.name} numberOfLines={1}>
             {workout.name}
           </Text>
-          {isToday && (
+          {live ? (
+            <View style={[styles.todayTag, styles.liveTag]}>
+              <Text style={[styles.todayText, { color: colors.lime }]}>LIVE</Text>
+            </View>
+          ) : isToday && (
             <View style={styles.todayTag}>
               <Text style={styles.todayText}>{completed ? 'DONE' : 'TODAY'}</Text>
             </View>
@@ -71,7 +133,17 @@ export default function WorkoutCard({ workout, isToday, completed = false, actio
   return (
     <View style={[styles.card, isToday && styles.cardToday]}>
       <View style={styles.mainRow}>
-      {onStart ? <View style={styles.details}>{details}</View> : (
+      {onStart && onToggle ? (
+        <Pressable
+          onPress={onToggle}
+          style={({ pressed }) => [styles.details, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`${workout.name}. ${expanded ? 'Hide' : 'Show'} exercises`}
+        >
+          {details}
+        </Pressable>
+      ) : onStart ? <View style={styles.details}>{details}</View> : (
         <Pressable onPress={onPress} style={({ pressed }) => [styles.details, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`Choose ${workout.name}`}>
           {details}
         </Pressable>
@@ -90,6 +162,19 @@ export default function WorkoutCard({ workout, isToday, completed = false, actio
         </>
       )}
       </View>
+      {onToggle && (
+        <Pressable onPress={onToggle} style={styles.toggle} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${expanded ? 'Hide' : 'Show'} exercises in ${workout.name}`}>
+          <Text style={styles.toggleText}>{expanded ? 'Hide exercises' : `Show ${workout.exercises.length} ${workout.exercises.length === 1 ? 'exercise' : 'exercises'}`}</Text>
+          <Animated.View style={{ transform: [{ rotate: anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
+            <Feather name="chevron-down" size={16} color={colors.text2} />
+          </Animated.View>
+        </Pressable>
+      )}
+      {onToggle && expanded && (
+        <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) }] }}>
+          <ExerciseList workout={workout} />
+        </Animated.View>
+      )}
       {onStart && <View style={styles.footer}>
         <View style={styles.lastRow}>
           <Feather name="clock" size={12} color={colors.text2} />
@@ -99,8 +184,8 @@ export default function WorkoutCard({ workout, isToday, completed = false, actio
           <Pressable onPress={onPress} style={styles.edit} accessibilityRole="button" accessibilityLabel={`Edit ${workout.name}`}>
             <Feather name="edit-2" size={15} color={colors.text} /><Text style={styles.editText}>Edit</Text>
           </Pressable>
-          <Pressable onPress={onStart} disabled={completed || disabled || !workout.exercises.length} style={[styles.start, (disabled || !workout.exercises.length) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={completed ? `Completed ${workout.name}` : `Start ${workout.name}`}>
-            <Feather name={completed ? "check" : "play"} size={15} color={colors.ink} /><Text style={styles.startText}>{completed ? 'Completed today' : 'Start workout'}</Text>
+          <Pressable onPress={onStart} disabled={(completed && !live) || disabled || !workout.exercises.length} style={[styles.start, (disabled || !workout.exercises.length) && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={completed ? `Completed ${workout.name}` : `Start ${workout.name}`}>
+            <Feather name={live ? 'play-circle' : completed ? 'check' : 'play'} size={15} color={colors.ink} /><Text style={styles.startText}>{live ? 'Back to workout' : completed ? 'Completed today' : 'Start workout'}</Text>
           </Pressable>
         </View>
       </View>}
@@ -121,6 +206,15 @@ const useStyles = makeStyles((colors, { card }) => ({
   start: { flex: 1.5, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.lime, borderRadius: 13 },
   startText: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
   cardToday: { borderColor: colors.text, borderWidth: 1.5 },
+  liveTag: { backgroundColor: colors.ink },
+  toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.soft },
+  toggleText: { fontFamily: font.bold, fontSize: 12.5, color: colors.text2 },
+  list: { marginTop: 10, gap: 2 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  listNum: { width: 16, fontFamily: font.bold, fontSize: 12, color: colors.text3, textAlign: 'center' },
+  listName: { fontFamily: font.bold, fontSize: 14, color: colors.text, letterSpacing: -0.2 },
+  listMeta: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginTop: 1 },
+  listEmpty: { marginTop: 10, fontFamily: font.medium, fontSize: 12.5, color: colors.text3, textAlign: 'center' },
   pressed: { opacity: 0.85 },
   collage: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: 14, overflow: 'hidden' },
   info: { flex: 1, gap: 3 },

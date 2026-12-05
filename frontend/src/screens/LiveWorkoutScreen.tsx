@@ -45,9 +45,10 @@ type Props = {
   history: History;
   sessions: Session[];
   strength: StrengthOverview | null;
-  startedAt?: number; // when the workout began (kept when resuming)
+  startedAt?: number; // when the workout began, moved forward by pauses (kept when resuming)
   initialExercises?: LiveExercise[]; // progress to resume from
   onProgress?: (exercises: LiveExercise[]) => void; // called after every change, to save a draft
+  onMinimize?: () => void; // back: keep the workout running in the bar above the tabs and browse the app
   onDiscard: () => void;
   onEdit: () => void; // opens Edit plan; the timer keeps running
   onNotesChange?: (planExerciseId: string, notes: string) => void; // saves to the plan
@@ -67,7 +68,7 @@ const formatTime = (secs: number) => {
   return h > 0 ? `${h}:${mmss}` : mmss;
 };
 
-export default function LiveWorkoutScreen({ workout, history, sessions, strength, startedAt: startedAtProp, initialExercises, onProgress, onDiscard, onEdit, onNotesChange, onFinish, restSecs, onRestChange }: Props) {
+export default function LiveWorkoutScreen({ workout, history, sessions, strength, startedAt: startedAtProp, initialExercises, onProgress, onMinimize, onDiscard, onEdit, onNotesChange, onFinish, restSecs, onRestChange }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   // Measure the available table width so both inputs expand equally, with an 8 px gap before Done.
@@ -86,7 +87,9 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
     setSyncedPlan(workout);
     setExercises(syncSession(exercises, syncedPlan, workout, history, archive));
   }
-  const [startedAt] = useState(() => startedAtProp ?? Date.now());
+  // Follows the prop: the app moves the start forward when the workout was paused (15 minutes after leaving).
+  const [fallbackStart] = useState(() => Date.now());
+  const startedAt = startedAtProp ?? fallbackStart;
   const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - startedAt) / 1000));
 
   // Report every change so the app can save a draft (skips the first render).
@@ -206,9 +209,16 @@ export default function LiveWorkoutScreen({ workout, history, sessions, strength
       {/* Dark header — the live mode */}
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
+          <View style={styles.headerLeft}>
+          {onMinimize && (
+            <Pressable onPress={onMinimize} style={styles.backBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back. The workout keeps running">
+              <Feather name="chevron-left" size={20} color="#fff" />
+            </Pressable>
+          )}
           <View style={styles.livePill}>
             <View style={styles.liveDot} />
             <Text style={styles.liveText}>LIVE</Text>
+          </View>
           </View>
           <View style={styles.headerBtns}>
             <Pressable onPress={onEdit} style={styles.editBtn} accessibilityLabel="Edit plan">
@@ -477,6 +487,8 @@ const useStyles = makeStyles((colors, { card }) => ({
   hsValue: { fontFamily: font.black, fontSize: 21, color: '#fff', letterSpacing: -0.5 },
   hsLabel: { fontFamily: font.medium, fontSize: 11.5, color: colors.inkText, marginTop: 1 },
   headerBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  backBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.ink3, alignItems: 'center', justifyContent: 'center' },
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.lime },
   editBtnText: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
   discardBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.ink3 },

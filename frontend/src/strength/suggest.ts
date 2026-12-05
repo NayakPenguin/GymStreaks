@@ -1,16 +1,19 @@
 import loadMetadata from '../exerciseLoadMetadata.json';
 // Personalized starting weights (change request 30 Nov 2026, #3), worked backwards from the Strength Engine
-// benchmarks: pick a target score for the user's experience, invert the score curve for their sex, scale to their
-// bodyweight, adjust for the exercise's reps and round to the equipment's plate step. Height does not change the
-// suggestion (V1 has no validated height curve). Previously logged weights always win over suggestions.
+// benchmarks (gymstreaks_benchmarks.csv, tuned in the scoring lab): pick a target score for the user's experience
+// level, invert the score curve for their sex (with the exercise's difficulty, exactly as scoring does), scale to
+// their bodyweight, adjust for the exercise's reps and round to the equipment's plate step. Height does not change
+// the suggestion (V1 has no validated height curve). Previously logged weights always win over suggestions.
 import { getExercise, Workout } from '../data';
 import { toBackendId } from '../lib/catalog';
-import { benchmarks, Sex } from './index';
+import { benchmarks, difficultyOf, Sex } from './index';
 
 export type SuggestionProfile = { sex?: Sex; bodyweightKg?: number; experience?: string };
 
-// Target exercise score (≈50 = typical trained lifter) for each experience level.
-const TARGET: Record<string, number> = { Beginner: 25, Intermediate: 45, Advanced: 65 };
+// Target exercise score for each experience level (onboarding: Beginner < 6 months, Intermediate 6 months–2 years,
+// Advanced 2+ years). 50 ≈ a typical trained lifter; the targets sit a little under each level's usual scores so
+// the first sessions feel manageable and the weights go up from there.
+export const TARGET: Record<string, number> = { Beginner: 25, Intermediate: 50, Advanced: 70 };
 const DEFAULT_TARGET = 35;
 
 // Inverse of the engine's three-anchor curve: score → reference-profile 8-rep working weight.
@@ -31,9 +34,11 @@ export function suggestedKg(exId: string, profile: SuggestionProfile, reps = get
   const row = benchmarks.get(toBackendId(exId));
   if (!row || (row.metric !== 'kg_8rep_equivalent' && row.metric !== 'system_kg_8rep_equivalent')) return null;
   const sex: Sex = profile.sex ?? 'male';
-  const l = Number(row[`${sex}_15`]);
-  const m = Number(row[`${sex}_50`]);
-  const u = Number(row[`${sex}_85`]);
+  // Anchors divided by difficulty, as in scoring: a "harder" exercise needs less weight for the same score.
+  const d = difficultyOf(row);
+  const l = Number(row[`${sex}_15`]) / d;
+  const m = Number(row[`${sex}_50`]) / d;
+  const u = Number(row[`${sex}_85`]) / d;
   const refBw = Number(row[`reference_${sex}_kg`]);
   const p = Number(row.bodyweight_exponent);
   if (![l, m, u, refBw].every((n) => Number.isFinite(n) && n > 0) || !(l < m && m < u) || !Number.isFinite(p)) return null;

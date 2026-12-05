@@ -14,6 +14,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 type Props = {
   workouts: Workout[];
   todayId: string | null;
+  liveId?: string | null; // plan of the workout running right now
   completedToday?: boolean;
   sessions: Session[];
   onStart: (w: Workout) => void;
@@ -28,10 +29,11 @@ type Props = {
 };
 
 // The Workouts section: every saved workout. Tap one to edit it or start it.
-export default function WorkoutsTab({ workouts, todayId, completedToday = false, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport, onExport, exporting }: Props) {
+export default function WorkoutsTab({ workouts, todayId, liveId = null, completedToday = false, sessions, onStart, onOpen, onNew, onDelete, onCreateStarters, loading, onImport, onExport, exporting }: Props) {
   const { colors, card } = useTheme();
   const styles = useStyles();
   const [confirm, setConfirm] = useState<Workout | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null); // one plan's exercise list open at a time
   const [transfer, setTransfer] = useState<'export' | 'import' | null>(null);
   const lastDone = useMemo(() => {
     const dates = new Map<string, string>();
@@ -50,7 +52,7 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
           <Pressable onPress={onNew} style={styles.plus} hitSlop={5} accessibilityRole="button" accessibilityLabel="New workout" disabled={loading}><Feather name="plus" size={18} color={colors.ink} /></Pressable>
         </View>
       </View>
-      <Text style={styles.sub}>{sessions.length === 0 ? 'Find your starting point. Make it your own.' : 'Choose a plan to train or edit.'}</Text>
+      <Text style={styles.sub}>{sessions.length === 0 ? 'Find your starting point. Make it your own.' : 'Tap a plan to see its exercises, then train or edit it.'}</Text>
       {!loading && sessions.length === 0 && workouts.length > 0 && (
         <View style={[card, styles.welcomeCard]}>
           <View style={styles.welcomeHead}>
@@ -108,7 +110,7 @@ export default function WorkoutsTab({ workouts, todayId, completedToday = false,
         <View style={styles.section}>
           <View style={styles.plansHeading}><Text style={styles.sectionTitle}>{sessions.length === 0 ? 'Your starting lineup' : 'Your plans'}</Text><Text style={styles.planCount}>{workouts.length} {workouts.length === 1 ? 'plan' : 'plans'}</Text></View>
           {workouts.map((w) => (
-            <WorkoutCard key={w.id} workout={w} completed={completedToday && w.id === todayId} onStart={() => onStart(w)} lastDone={lastDone.get(w.id)} disabled={loading} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} />
+            <WorkoutCard key={w.id} workout={w} completed={completedToday && w.id === todayId} live={w.id === liveId} onStart={() => onStart(w)} lastDone={lastDone.get(w.id)} disabled={loading} onPress={() => onOpen(w)} onDelete={() => setConfirm(w)} expanded={openId === w.id} onToggle={() => setOpenId((cur) => (cur === w.id ? null : w.id))} />
           ))}
           <Pressable onPress={onNew} style={styles.newRow}>
             <Feather name="plus" size={16} color={colors.text} />

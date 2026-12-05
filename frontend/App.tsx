@@ -1,6 +1,6 @@
 import { todayWorkoutId } from './src/lib/todayWorkout';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +17,8 @@ import { exportProgress, exportWorkouts } from './src/exports/exportActions';
 import type { SaveResult } from './src/exports/files';
 import { DEFAULT_WORKOUT_NAME, dedupeNames, uniqueName } from './src/lib/workoutNames';
 import UpdateBanner from './src/components/UpdateBanner';
+import LiveMiniBar from './src/components/LiveMiniBar';
+import { activeSeconds, awayText, clearClock, readClock, resume, writeClock } from './src/lib/liveClock';
 import ConfirmDialog from './src/components/ConfirmDialog';
 import HomeScreen from './src/screens/HomeScreen';
 import DemoPeopleScreen from './src/screens/DemoPeopleScreen';
@@ -31,6 +33,7 @@ import AuthScreen from './src/screens/AuthScreen';
 import OnboardingScreen, { OnboardingAnswers } from './src/screens/OnboardingScreen';
 import {
   baseStats,
+  buildSummary,
   currentWeek,
   DEFAULT_REST,
   DayStatus,
@@ -166,7 +169,7 @@ function Root() {
       const fresh = await api.loadEverything(s.user, isoDate(new Date()), calendarStart());
       hasData.current = true;
       setBoot({ ...fresh, fresh: true });
-      const { draft, ...snapshot } = fresh;
+      const { draft, staleDrafts, ...snapshot } = fresh;
       void writeSnapshot(s.user.id, { ...snapshot, liveSessionId: draft?.id ?? null });
     } catch (e) {
       if (!hasData.current) setAccountError(errorText(e)); // with a cached copy on screen, stay quiet and keep it
@@ -183,7 +186,7 @@ function Root() {
       if (!alive || !snap || hasData.current) return;
       registerCatalog(snap.catalog);
       hasData.current = true;
-      setBoot({ ...snap, draft: null, fresh: false });
+      setBoot({ ...snap, draft: null, staleDrafts: [], fresh: false });
     });
     loadAccount(session);
     return () => {
@@ -309,8 +312,13 @@ type MainProps = {
   onSignOut: () => void | Promise<void>;
 };
 
-// The live workout that's on screen: the plan it came from, its backend draft, and where to resume from.
-type LiveState = { routineId: string; sessionId: string | null; startedAt: number; initial?: LiveExercise[] };
+// The live workout: the plan it came from, its backend draft, the day it counts for, and where to resume from.
+// startedAt moves forward by every pause (the clock stops 15 minutes after the app is left), so now − startedAt
+// is always the active time.
+type LiveState = { routineId: string; sessionId: string | null; startedAt: number; localDate: string; initial?: LiveExercise[] };
+// A message shown in the app (not a phone notification): the workout was paused, or saved for an earlier day.
+type Notice = { icon: 'pause-circle' | 'check-circle' | 'info'; title: string; body: string };
+const prettyDate = (iso: string) => parseDate(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 
 // The app itself. With an account, data comes from Supabase; in the demo it's sample data in memory.
 function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignOut }: MainProps) {
@@ -342,6 +350,9 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newWorkoutId, setNewWorkoutId] = useState<string | null>(null); // created this visit (asks for a name on leaving)
   const [live, setLive] = useState<LiveState | null>(null);
+  const [liveMin, setLiveMin] = useState(false); // minimized: browsing the app with the workout in the bar above the tabs
+  const [liveBlocked, setLiveBlocked] = useState(false); // tried to start another workout (or a rest day) mid-workout
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [liveEditing, setLiveEditing] = useState(false); // "Edit workout" opened from the live workout
   const [liveLogged, setLiveLogged] = useState<LiveExercise[]>([]); // latest sets in the live workout (for Edit plan warnings)
   const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null);
@@ -356,6 +367,11 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
 
 
   const showError = useCallback((e: unknown) => toast.show(errorText(e), { icon: 'alert-circle' }), [toast]);
+  const pausedNotice = (awayMs: number): Notice => ({
+    icon: 'pause-circle',
+    title: 'Workout paused',
+    body: `You were away for ${awayText(awayMs)}, so we paused your workout 15 minutes after you left. The time away doesn’t count. Resuming now.`,
+  });
 
   // Runs one blocking action at a time behind a loading overlay, so nothing can be tapped twice.
   const withBusy = async <T,>(message: string, fn: () => Promise<T>): Promise<T | undefined> => {
@@ -432,9 +448,51 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     // Re-link the saved sets to the plan so later edits in "Edit plan" keep them.
     const initial = linkToPlan(draft.exercises, data!.workouts.find((r) => r.id === draft.routineId)!);
     setLiveLogged(initial);
-    setLive((cur) => cur ?? { routineId: draft.routineId!, sessionId: draft.id, startedAt: draft.startedAt, initial });
-    toast.show('Picked up your workout where you left off', { icon: 'play-circle' });
+    setLiveMin(false);
+    setLive((cur) => cur ?? { routineId: draft.routineId!, sessionId: draft.id, startedAt: draft.startedAt, localDate: draft.localDate, initial });
+    // The phone remembers when the app was last open during this workout: time away beyond 15 minutes is a pause.
+    readClock(draft.id).then((clock) => {
+      const r = clock ? resume(clock, Date.now()) : null;
+      if (r && r.paused > 0) {
+        setLive((cur) => (cur && cur.sessionId === draft.id ? { ...cur, startedAt: r.startedAt } : cur));
+        void writeClock(draft.id, { startedAt: r.startedAt, seenAt: r.seenAt });
+        setNotice(pausedNotice(r.paused + 15 * 60 * 1000));
+      } else {
+        if (clock) setLive((cur) => (cur && cur.sessionId === draft.id ? { ...cur, startedAt: clock.startedAt } : cur));
+        toast.show('Picked up your workout where you left off', { icon: 'play-circle' });
+      }
+    });
   }, [data, toast]);
+
+  // Unfinished workouts from earlier days (the app was left with a workout running): save them with the sets
+  // that were done, for the day they were started.
+  const closedStale = useRef(false);
+  useEffect(() => {
+    const stale = data?.fresh ? data.staleDrafts : [];
+    if (closedStale.current || !online || !stale.length) return;
+    closedStale.current = true;
+    (async () => {
+      const saved: string[] = [];
+      for (const d of stale) {
+        try {
+          const clock = await readClock(d.id);
+          const result = await api.closeStaleWorkout(d.id, clock ? activeSeconds(clock, Date.now()) : undefined);
+          await clearClock(d.id);
+          if (result === 'saved') saved.push(`${d.name} on ${prettyDate(d.localDate)} (${d.doneSets} ${d.doneSets === 1 ? 'set' : 'sets'})`);
+        } catch {
+          // try again next launch
+        }
+      }
+      if (!saved.length) return;
+      await Promise.all([refreshHistory(), refreshCalendar(), refreshStrength()]).catch(() => {});
+      setNotice({
+        icon: 'check-circle',
+        title: 'Unfinished workout saved',
+        body: `You left a workout running and didn’t come back that day, so we saved the sets you completed: ${saved.join(', ')}. Sets you hadn’t ticked aren’t included.`,
+      });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, online]);
 
   // Keep the cached copy current so the next launch opens instantly.
   useEffect(() => {
@@ -581,9 +639,10 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       setShowSummary(false);
       return true;
     }
-    if (live) {
+    if (live && !liveMin) {
+      // Back from the live workout minimizes it: it keeps running in the bar above the tabs.
       if (liveEditing) setLiveEditing(false);
-      else toast.show('Finish or discard the workout to leave', { icon: 'info' });
+      else setLiveMin(true);
       return true;
     }
     if (editingId) {
@@ -605,29 +664,47 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   });
 
   // ---------- Actions ----------
+  // The plan of the running workout opens inside the live workout ("Edit plan"), so logged sets stay safe.
   const openWorkout = (id: string) => {
+    if (live?.routineId === id) {
+      setLiveMin(false);
+      setLiveEditing(true);
+      return;
+    }
     setTab('workouts');
     setEditingId(id);
   };
 
-  // One workout per day: if today already has a workout or a rest day, undo it first.
+  // One workout per day: if today already has a workout or a rest day, undo it first. And one live workout at a
+  // time: while one is running (even minimized) it has to be finished or discarded first.
   const startWorkout = (id: string) => {
+    if (live) return setLiveBlocked(true);
     if (todayStatus !== 'none') return setDayDialog('blocked');
     setLiveLogged([]);
-    if (!online) return setLive({ routineId: id, sessionId: null, startedAt: Date.now() });
+    setLiveMin(false);
+    const localDate = isoDate(new Date());
+    if (!online) return setLive({ routineId: id, sessionId: null, startedAt: Date.now(), localDate });
     return withBusy('Starting your workout…', async () => {
       await flushSave(id);
       const sessionId = api.uuid();
       await api.startWorkoutDraft(id, today, sessionId);
-      setLive({ routineId: id, sessionId, startedAt: Date.now() });
+      const startedAt = Date.now();
+      void writeClock(sessionId, { startedAt, seenAt: startedAt });
+      setLive({ routineId: id, sessionId, startedAt, localDate: today });
     });
+  };
+
+  const endLive = () => {
+    if (live?.sessionId) void clearClock(live.sessionId);
+    setLive(null);
+    setLiveMin(false);
+    setLiveEditing(false);
   };
 
   const discardWorkout = () => {
     stopDraftTimer();
     const sid = live?.sessionId;
-    setLive(null);
-    setLiveEditing(false);
+    endLive();
     if (online && sid) api.discardWorkoutDraft(sid).catch(showError);
   };
 
@@ -636,7 +713,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       if (!liveWorkout || !live) return;
       stopDraftTimer();
       if (online && live.sessionId) {
-        await api.saveWorkoutDraft(live.sessionId, logged, true);
+        await api.saveWorkoutDraft(live.sessionId, logged, true, (Date.now() - live.startedAt) / 1000);
         await Promise.all([refreshHistory(), refreshCalendar(), refreshStrength()]);
       } else {
         const session = sessionFromLive(liveWorkout, logged, summary, profile);
@@ -653,14 +730,85 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
         });
       }
       setLastSession(summary);
-      setLive(null);
-      setLiveEditing(false);
+      endLive();
       setEditingId(null);
       setTab('progress');
       setShowSummary(true);
     });
 
+  // Coming back to the app on a later day, after more than 15 minutes away: the workout counts for the day it was
+  // started, with the sets that were done. Nothing done: it's removed.
+  const closeLiveForEarlierDay = (cur: LiveState, activeSecs: number) => {
+    const w = workouts.find((x) => x.id === cur.routineId);
+    const logged = liveLogged;
+    const done = logged.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
+    stopDraftTimer();
+    endLive();
+    if (!done) {
+      if (online && cur.sessionId) api.discardWorkoutDraft(cur.sessionId).catch(() => {});
+      setNotice({ icon: 'info', title: 'Workout closed', body: `Your ${w?.name ?? 'workout'} from ${prettyDate(cur.localDate)} was left running with no sets ticked, so it wasn’t saved.` });
+      return;
+    }
+    const body = `You left your ${w?.name ?? 'workout'} running on ${prettyDate(cur.localDate)}, so we saved it for that day with the ${done} ${done === 1 ? 'set' : 'sets'} you completed. Sets you hadn’t ticked aren’t included.`;
+    if (online && cur.sessionId) {
+      void withBusy('Saving your workout…', async () => {
+        await api.saveWorkoutDraft(cur.sessionId!, logged, true, activeSecs);
+        await Promise.all([refreshHistory(), refreshCalendar(), refreshStrength()]);
+        setNotice({ icon: 'check-circle', title: 'Unfinished workout saved', body });
+      });
+      return;
+    }
+    if (!w) return;
+    const summary = buildSummary(w.name, logged, history, activeSecs, parseDate(cur.localDate));
+    const session = { ...sessionFromLive(w, logged, summary, profile), date: cur.localDate };
+    setSessions((prev) => [session, ...prev]);
+    setNotice({ icon: 'check-circle', title: 'Unfinished workout saved', body });
+  };
+
+  // Leaving the app during a workout: 15 minutes later the clock pauses. Back in the app, the time away beyond
+  // those 15 minutes comes off the clock and a message says so. The phone keeps the last-seen time too, so the
+  // same happens if the app was closed completely (see the resume above).
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const closeRef = useRef(closeLiveForEarlierDay);
+  closeRef.current = closeLiveForEarlierDay;
+  const liveKey = live ? `${live.routineId}:${live.sessionId}` : null;
+  useEffect(() => {
+    if (!liveKey) return;
+    let leftAt: number | null = null;
+    const remember = (seenAt: number) => {
+      const cur = liveRef.current;
+      if (cur?.sessionId) void writeClock(cur.sessionId, { startedAt: cur.startedAt, seenAt });
+    };
+    const beat = setInterval(() => AppState.currentState === 'active' && remember(Date.now()), 30000);
+    const sub = AppState.addEventListener('change', (state) => {
+      const now = Date.now();
+      if (state === 'background') {
+        leftAt = now;
+        remember(now);
+        return;
+      }
+      if (state !== 'active' || leftAt == null) return;
+      const cur = liveRef.current;
+      const seenAt = leftAt;
+      leftAt = null;
+      if (!cur) return;
+      const r = resume({ startedAt: cur.startedAt, seenAt }, now);
+      if (r.paused <= 0) return remember(now);
+      if (cur.localDate < isoDate(new Date(now))) return closeRef.current(cur, activeSeconds({ startedAt: cur.startedAt, seenAt }, now));
+      setLive((l) => (l ? { ...l, startedAt: r.startedAt } : l));
+      if (cur.sessionId) void writeClock(cur.sessionId, { startedAt: r.startedAt, seenAt: now });
+      setNotice(pausedNotice(now - seenAt));
+    });
+    return () => {
+      clearInterval(beat);
+      sub.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveKey]);
+
   const markRest = () => {
+    if (live) return setLiveBlocked(true);
     if (!online) return setDemoToday('rest');
     return withBusy('Logging your rest day…', async () => {
       await api.markRestDay(today);
@@ -692,6 +840,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   };
 
   const deleteWorkout = (w: Workout) => {
+    if (live?.routineId === w.id) return toast.show('Finish or discard this workout before deleting its plan', { icon: 'info' });
     const p = pendingSaves.current[w.id];
     if (p) clearTimeout(p.timer);
     delete pendingSaves.current[w.id];
@@ -879,12 +1028,12 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     );
   }
 
-  if (live && liveWorkout) {
-    return (
-      <HistoryProvider sessions={sessions} strength={strength}>
-      <View style={styles.root}>
-        <StatusBar style={liveEditing ? barStyle : 'light'} />
-        {/* Kept mounted (just hidden) while editing, so the duration, set timer and rest keep running. */}
+  // The live workout stays mounted (just hidden) while it's minimized or while "Edit plan" is open, so the
+  // duration, set timer and rest keep running.
+  const liveOpen = !!(live && liveWorkout) && !liveMin;
+  const liveView =
+    live && liveWorkout ? (
+      <View style={[styles.cover, !liveOpen && styles.hidden]}>
         <View style={[styles.body, liveEditing && styles.hidden]}>
           <LiveWorkoutScreen
             sessions={sessions}
@@ -897,6 +1046,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
               setLiveLogged(logged);
               saveProgress(logged);
             }}
+            onMinimize={() => setLiveMin(true)}
             onDiscard={discardWorkout}
             onEdit={() => setLiveEditing(true)}
             onNotesChange={(planId, notes) =>
@@ -921,126 +1071,160 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             />
           </View>
         )}
-        <LoadingOverlay message={busy} />
-        {toast.view}
       </View>
-      </HistoryProvider>
-    );
-  }
+    ) : null;
+  const liveDone = liveLogged.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
+  const liveTotal = liveLogged.length ? liveLogged.reduce((n, e) => n + e.sets.length, 0) : (liveWorkout?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0);
 
-  if (editing) {
-    return (
-      <HistoryProvider sessions={sessions} strength={strength}>
-      <View style={styles.root}>
-        <StatusBar style={barStyle} />
-        <EditWorkoutScreen
-          workout={editing}
-          isToday={editing.id === effectiveTodayId}
-          onChange={changeWorkout}
-          onBack={closeEditor}
-          onStart={() => startWorkout(editing.id)}
-          isNew={editing.id === newWorkoutId}
-          otherNames={workouts.filter((w) => w.id !== editing.id).map((w) => w.name)}
-          onDelete={() => deleteWorkout(editing)}
-          restSecs={restSecs}
-          onRestChange={changeRest}
-        />
-        {dayDialogView}
-        <LoadingOverlay message={busy} />
-        {toast.view}
+  const liveBlockedView = (
+    <ConfirmDialog
+      visible={liveBlocked}
+      tone="primary"
+      icon="play-circle"
+      title="A workout is in progress"
+      body={`Finish or discard ${liveWorkout?.name ?? 'your current workout'} before starting another workout or logging a rest day.`}
+      cancelLabel="Not now"
+      confirmLabel="Open workout"
+      onCancel={() => setLiveBlocked(false)}
+      onConfirm={() => {
+        setLiveBlocked(false);
+        setEditingId(null);
+        setLiveMin(false);
+      }}
+    />
+  );
+  const noticeView = notice && (
+    <ConfirmDialog
+      visible
+      tone="primary"
+      icon={notice.icon}
+      title={notice.title}
+      body={notice.body}
+      cancelLabel={live && notice.icon === 'pause-circle' ? 'Resume workout' : 'OK'}
+      onCancel={() => setNotice(null)}
+      onConfirm={() => setNotice(null)}
+    />
+  );
+
+  const editorView = editing ? (
+    <EditWorkoutScreen
+      workout={editing}
+      isToday={editing.id === effectiveTodayId}
+      onChange={changeWorkout}
+      onBack={closeEditor}
+      onStart={() => startWorkout(editing.id)}
+      isNew={editing.id === newWorkoutId}
+      otherNames={workouts.filter((w) => w.id !== editing.id).map((w) => w.name)}
+      onDelete={() => deleteWorkout(editing)}
+      restSecs={restSecs}
+      onRestChange={changeRest}
+    />
+  ) : null;
+
+  const tabsView = (
+    <SafeAreaView edges={['top']} style={styles.safe}>
+      {__DEV__ && !online && demoPerson && (
+        <View style={styles.demoBar}>
+          <Text style={styles.demoLabel}>LOCAL DEMO · {demoPerson.name}</Text>
+          <Pressable onPress={onSwitchDemo} accessibilityRole="button" accessibilityLabel="Switch demo person" hitSlop={8}>
+            <Text style={styles.demoSwitch}>Switch person</Text>
+          </Pressable>
+        </View>
+      )}
+      <View style={styles.body}>
+        {tab === 'home' && (
+          <HomeScreen
+            profile={profile}
+            onProfileChange={changeProfile}
+            sessions={sessions}
+            workoutDays={workoutDays}
+            restDays={restDays}
+            since={since}
+            today={today}
+            firstDate={startIso}
+            statusForDate={(date) => online ? (date < today && stats?.first_local_date && date >= stats.first_local_date && api.dayStatusOf(calByDate.get(date)) !== 'workout' ? 'rest' : api.dayStatusOf(calByDate.get(date))) : date === today ? demoToday : demoDates.has(date) ? 'workout' : demoPerson && date >= demoStart && date < today ? 'rest' : 'none'}
+            loadCalendarRange={online ? loadCalendarRange : undefined}
+            todayLabel={week.todayLabel}
+            todayStatus={todayStatus}
+            plannedWorkout={planned}
+            lastSession={lastSession}
+            onChooseWorkout={() => setSheetOpen(true)}
+            onOpenWorkout={() => planned && openWorkout(planned.id)}
+            onMarkRest={markRest}
+            onShare={() => setShowSummary(true)}
+            onUndoToday={() => setDayDialog('undo')}
+            onOpenWorkouts={() => setTab('workouts')}
+            onOpenProgress={() => setTab('progress')}
+          />
+        )}
+        {tab === 'workouts' && (
+          <WorkoutsTab
+            sessions={sessions}
+            onStart={(workout) => (live?.routineId === workout.id ? setLiveMin(false) : startWorkout(workout.id))}
+            workouts={listed}
+            todayId={effectiveTodayId}
+            liveId={live?.routineId ?? null}
+            completedToday={todayStatus === 'workout'}
+            onOpen={(w) => openWorkout(w.id)}
+            onNew={newWorkout}
+            onDelete={deleteWorkout}
+            onCreateStarters={online ? createStarters : undefined}
+            loading={!!busy}
+            onImport={importWorkouts}
+            onExport={downloadWorkouts}
+            exporting={exportJob === 'workouts'}
+          />
+        )}
+        {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} onDownload={downloadProgress} downloading={exportJob === 'progress'} onOpenWorkouts={() => setTab('workouts')} />}
+        {tab === 'profile' && (
+          <ProfileScreen
+            profile={profile}
+            onProfileChange={changeProfile}
+            workoutDays={workoutDays}
+            since={since}
+            planCount={listed.length}
+            onExport={downloadProgress}
+            exporting={exportJob === 'progress'}
+            onOpenWorkouts={() => setTab('workouts')}
+            email={account?.user.email}
+            onLogOut={logOut}
+            onDeleteAccount={online ? deleteAccount : undefined}
+          />
+        )}
       </View>
-      </HistoryProvider>
-    );
-  }
+      {live && liveWorkout && liveMin && (
+        <LiveMiniBar name={liveWorkout.name} startedAt={live.startedAt} done={liveDone} total={liveTotal} onOpen={() => setLiveMin(false)} />
+      )}
+      <TabBar active={tab} onChange={setTab} />
+    </SafeAreaView>
+  );
 
   return (
-    <View style={styles.root}>
-      <StatusBar style={barStyle} />
-      <SafeAreaView edges={['top']} style={styles.safe}>
-        {__DEV__ && !online && demoPerson && (
-          <View style={styles.demoBar}>
-            <Text style={styles.demoLabel}>LOCAL DEMO · {demoPerson.name}</Text>
-            <Pressable onPress={onSwitchDemo} accessibilityRole="button" accessibilityLabel="Switch demo person" hitSlop={8}>
-              <Text style={styles.demoSwitch}>Switch person</Text>
-            </Pressable>
-          </View>
+    <HistoryProvider sessions={sessions} strength={strength}>
+      <View style={styles.root}>
+        <StatusBar style={liveOpen && !liveEditing ? 'light' : barStyle} />
+        {/* Underneath a running (open) workout nothing else is drawn; minimized, the app is fully usable. */}
+        {!liveOpen && (editorView ?? tabsView)}
+        {liveView}
+        {!liveOpen && !editing && (
+          <SelectWorkoutSheet
+            visible={sheetOpen}
+            workouts={listed}
+            selectedId={effectiveTodayId}
+            onClose={() => setSheetOpen(false)}
+            onChoose={(w) => {
+              setTodayPlanId(w.id);
+              setSheetOpen(false);
+            }}
+          />
         )}
-        <View style={styles.body}>
-          {tab === 'home' && (
-            <HomeScreen
-              profile={profile}
-              onProfileChange={changeProfile}
-              sessions={sessions}
-              workoutDays={workoutDays}
-              restDays={restDays}
-              since={since}
-              today={today}
-              firstDate={startIso}
-              statusForDate={(date) => online ? (date < today && stats?.first_local_date && date >= stats.first_local_date && api.dayStatusOf(calByDate.get(date)) !== 'workout' ? 'rest' : api.dayStatusOf(calByDate.get(date))) : date === today ? demoToday : demoDates.has(date) ? 'workout' : demoPerson && date >= demoStart && date < today ? 'rest' : 'none'}
-              loadCalendarRange={online ? loadCalendarRange : undefined}
-              todayLabel={week.todayLabel}
-              todayStatus={todayStatus}
-              plannedWorkout={planned}
-              lastSession={lastSession}
-              onChooseWorkout={() => setSheetOpen(true)}
-              onOpenWorkout={() => planned && openWorkout(planned.id)}
-              onMarkRest={markRest}
-              onShare={() => setShowSummary(true)}
-              onUndoToday={() => setDayDialog('undo')}
-              onOpenWorkouts={() => setTab('workouts')}
-              onOpenProgress={() => setTab('progress')}
-            />
-          )}
-          {tab === 'workouts' && (
-            <WorkoutsTab
-              sessions={sessions}
-              onStart={(workout) => startWorkout(workout.id)}
-              workouts={listed}
-              todayId={effectiveTodayId}
-              completedToday={todayStatus === 'workout'}
-              onOpen={(w) => setEditingId(w.id)}
-              onNew={newWorkout}
-              onDelete={deleteWorkout}
-              onCreateStarters={online ? createStarters : undefined}
-              loading={!!busy}
-              onImport={importWorkouts}
-              onExport={downloadWorkouts}
-              exporting={exportJob === 'workouts'}
-            />
-          )}
-          {tab === 'progress' && <ProgressScreen sessions={sessions} profile={profile} strength={strength} onProfileChange={changeProfile} onDownload={downloadProgress} downloading={exportJob === 'progress'} onOpenWorkouts={() => setTab('workouts')} />}
-          {tab === 'profile' && (
-            <ProfileScreen
-              profile={profile}
-              onProfileChange={changeProfile}
-              workoutDays={workoutDays}
-              since={since}
-              planCount={listed.length}
-              onExport={downloadProgress}
-              exporting={exportJob === 'progress'}
-              onOpenWorkouts={() => setTab('workouts')}
-              email={account?.user.email}
-              onLogOut={logOut}
-              onDeleteAccount={online ? deleteAccount : undefined}
-            />
-          )}
-        </View>
-        <TabBar active={tab} onChange={setTab} />
-      </SafeAreaView>
-      <SelectWorkoutSheet
-        visible={sheetOpen}
-        workouts={listed}
-        selectedId={effectiveTodayId}
-        onClose={() => setSheetOpen(false)}
-        onChoose={(w) => {
-          setTodayPlanId(w.id);
-          setSheetOpen(false);
-        }}
-      />
-      {dayDialogView}
-      <LoadingOverlay message={busy} />
-      {toast.view}
-    </View>
+        {dayDialogView}
+        {liveBlockedView}
+        {noticeView}
+        <LoadingOverlay message={busy} />
+        {toast.view}
+      </View>
+    </HistoryProvider>
   );
 }
 
@@ -1052,4 +1236,5 @@ const useStyles = makeStyles((colors) => ({
   demoLabel: { fontFamily: font.bold, fontSize: 11, color: colors.text2 },
   demoSwitch: { fontFamily: font.bold, fontSize: 12, color: colors.text },
   hidden: { display: 'none' },
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.bg },
 }));

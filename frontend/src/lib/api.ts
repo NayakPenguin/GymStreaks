@@ -340,8 +340,10 @@ const draftJson = (logged: LiveExercise[]) =>
       }),
   }));
 
-export async function saveWorkoutDraft(sessionId: string, logged: LiveExercise[], complete = false) {
-  const { error } = await db().rpc('save_workout_draft', { target_session_id: sessionId, draft: draftJson(logged), complete });
+// activeSeconds (when finishing): the workout's active time, so pauses after leaving the app don't count.
+export async function saveWorkoutDraft(sessionId: string, logged: LiveExercise[], complete = false, activeSeconds?: number) {
+  const args = { target_session_id: sessionId, draft: draftJson(logged), complete, ...(complete && activeSeconds != null ? { active_seconds: Math.round(activeSeconds) } : {}) };
+  const { error } = await db().rpc('save_workout_draft', args);
   if (error) {
     if (/one workout per day/.test(error.message)) throw new Error('You already finished a workout today.');
     fail(error, complete ? 'Could not finish the workout' : 'Could not save your progress');
@@ -354,12 +356,22 @@ export async function discardWorkoutDraft(sessionId: string) {
 }
 
 export type OpenDraft = { id: string; routineId: string | null; startedAt: number; localDate: string; exercises: LiveExercise[] };
+// An unfinished workout from an earlier day: saved with its done sets (or removed) when the app opens.
+export type StaleDraft = { id: string; name: string; localDate: string; doneSets: number };
+
+// Saves a workout left open past its day with the sets that were done, or removes it if none were.
+export async function closeStaleWorkout(sessionId: string, activeSeconds?: number): Promise<'saved' | 'discarded' | 'gone'> {
+  const { data, error } = await db().rpc('close_stale_workout', { target_session_id: sessionId, ...(activeSeconds != null ? { active_seconds: Math.round(activeSeconds) } : {}) });
+  fail(error, 'Could not save an unfinished workout');
+  return data as 'saved' | 'discarded' | 'gone';
+}
 
 type DraftRow = {
   id: string;
   routine_id: string | null;
   started_at: string;
   local_date: string;
+  workout_name: string | null;
   workout_session_exercises: {
     exercise_id: string;
     position: number;
@@ -370,23 +382,32 @@ type DraftRow = {
 export async function fetchDraftRows(): Promise<DraftRow[]> {
   const { data, error } = await db()
     .from('workout_sessions')
-    .select('id, routine_id, started_at, local_date, workout_session_exercises(exercise_id, position, workout_sets(position, reps, weight_kg, set_type, is_completed, duration_seconds))')
+    .select('id, routine_id, started_at, local_date, workout_name, workout_session_exercises(exercise_id, position, workout_sets(position, reps, weight_kg, set_type, is_completed, duration_seconds))')
     .is('finished_at', null)
     .order('started_at', { ascending: false });
   fail(error, 'Could not check for an unfinished workout');
   return (data ?? []) as DraftRow[];
 }
 
-// The newest unfinished workout, if it was started in the last 12 hours. Older drafts are discarded.
-export async function fetchOpenDraft(history: History): Promise<OpenDraft | null> {
-  return pickOpenDraft(await fetchDraftRows(), history);
+// Unfinished workouts from earlier days. They're kept for the app to save (see closeStaleWorkout).
+export function staleDrafts(rows: DraftRow[], today: string): StaleDraft[] {
+  return rows
+    .filter((r) => r.local_date < today)
+    .map((r) => ({
+      id: r.id,
+      name: r.workout_name || 'Workout',
+      localDate: r.local_date,
+      doneSets: r.workout_session_exercises.reduce((n, e) => n + e.workout_sets.filter((s) => s.is_completed && s.reps > 0).length, 0),
+    }));
 }
 
-export function pickOpenDraft(rows: DraftRow[], history: History): OpenDraft | null {
-  const cutoff = Date.now() - 12 * 3600 * 1000;
-  const fresh = rows.find((r) => new Date(r.started_at).getTime() > cutoff && r.routine_id);
-  const stale = rows.filter((r) => r !== fresh);
-  if (stale.length) void db().from('workout_sessions').delete().in('id', stale.map((r) => r.id)).is('finished_at', null);
+// Today's newest unfinished workout, resumed when the app opens. Other unfinished workouts from today (left
+// behind by an earlier start) are removed; ones from earlier days are handled by staleDrafts.
+export function pickOpenDraft(rows: DraftRow[], history: History, today: string): OpenDraft | null {
+  const todays = rows.filter((r) => r.local_date >= today);
+  const fresh = todays.find((r) => r.routine_id);
+  const extra = todays.filter((r) => r !== fresh);
+  if (extra.length) void db().from('workout_sessions').delete().in('id', extra.map((r) => r.id)).is('finished_at', null);
   if (!fresh) return null;
   return {
     id: fresh.id,
@@ -530,6 +551,7 @@ export type Bootstrap = {
   stats: ProfileStats;
   strength: StrengthOverview | null;
   draft: OpenDraft | null;
+  staleDrafts: StaleDraft[];
 };
 
 const buildLastSets = (list: Session[]): History => {
@@ -552,7 +574,7 @@ export async function loadEverything(user: User, today: string, calendarStart: s
   ]);
   registerCatalog(catalog);
   const sessions = mapSessions(historyRows, profile, weights);
-  return { profile, catalog, workouts, sessions, calendar, stats, strength, draft: pickOpenDraft(draftRows, buildLastSets(sessions)) };
+  return { profile, catalog, workouts, sessions, calendar, stats, strength, draft: pickOpenDraft(draftRows, buildLastSets(sessions), today), staleDrafts: staleDrafts(draftRows, today) };
 }
 
 export const dayStatusOf = (d: CalendarDay | undefined): DayStatus =>
