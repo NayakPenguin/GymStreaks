@@ -1,4 +1,4 @@
-import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { ComponentRef, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
 import {
   Animated,
@@ -8,13 +8,15 @@ import {
   Pressable,
   ScrollView,
   Switch,
+  StyleProp,
   StyleSheet,
   Text,
   TextInput,
   Vibration,
   View,
+  ViewStyle,
 } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExerciseInfoSheet from '../components/ExerciseInfoSheet';
@@ -48,7 +50,7 @@ type Props = {
 
 // While dragging, every exercise folds into a compact row of this height.
 const ROW = 72;
-const GAP = 12;
+const GAP = 10;
 const STEP = ROW + GAP;
 
 export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, onStart, onDelete, mode = 'plan', restSecs, onRestChange, liveDone, isNew, otherNames = [] }: Props) {
@@ -217,19 +219,21 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
             </View>
 
 
-            {/* Auto rest timer — optional for this workout */}
+            {/* Auto rest timer — optional for this workout. Tap the time to change it. */}
             <View style={[card, styles.restRow]}>
-              <View style={styles.restIcon}>
-                <Feather name="clock" size={18} color={colors.text} />
-              </View>
+              <Feather name="clock" size={18} color={colors.text} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.restTitle}>Auto rest timer</Text>
-                <Pressable onPress={() => setRestOpen(true)} hitSlop={6}>
-                  <Text style={styles.restSub}>
-                    {workout.autoRest ? 'Starts after every set · ' : 'Off — start rest yourself with the timer button · '}
+                <View style={styles.restHead}>
+                  <Text style={styles.restTitle}>Auto rest timer</Text>
+                  <Pressable onPress={() => setRestOpen(true)} hitSlop={8} style={styles.restTime} accessibilityLabel={`Rest time ${formatClock(restSecs)}. Change`}>
                     <Text style={styles.restLink}>{formatClock(restSecs)}</Text>
-                  </Text>
-                </Pressable>
+                    <Feather name="edit-2" size={11} color={colors.text2} />
+                  </Pressable>
+                </View>
+                {/* Same text on or off, so the row never changes size when toggled */}
+                <Text style={styles.restSub} numberOfLines={1}>
+                  Starts a rest countdown after every set
+                </Text>
               </View>
               <Switch
                 value={!!workout.autoRest}
@@ -242,24 +246,28 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
             </View>
 
 
+            {count > 1 && (
+              <Text style={styles.reorderHint}>{drag ? 'Drag to a new spot, then let go' : 'Hold an exercise to reorder'}</Text>
+            )}
+
             <View onLayout={(e) => (geo.current.listY = e.nativeEvent.layout.y)} style={{ gap: GAP }}>
               {workout.exercises.map((ex, i) => {
                 const info = getExercise(ex.exId);
                 const isDragged = drag?.from === i;
                 const compact = !!drag;
                 return (
-                  <Animated.View
+                  <HoldToReorder
                     key={ex.id}
-                    style={[
-                      card,
-                      styles.exCard,
-                      compact && styles.exCompact,
-                      isDragged && styles.exDragged,
-                      { transform: [{ translateY: isDragged ? dragY : shiftFor(i) }] },
-                    ]}
+                    index={i}
+                    enabled={count > 1}
+                    onStart={startDrag}
+                    onMove={moveDrag}
+                    onEnd={endDrag}
+                    translateY={isDragged ? dragY : shiftFor(i)}
+                    style={[card, styles.exCard, compact && styles.exCompact, isDragged && styles.exDragged]}
                   >
                     <View style={[styles.exHead, compact && { marginBottom: 0 }]}>
-                      <ExerciseThumb exId={ex.exId} size={compact ? 42 : 48} width={compact ? 58 : 66} radius={12} />
+                      <ExerciseThumb exId={ex.exId} size={42} width={56} radius={10} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.exName} numberOfLines={compact ? 1 : 2}>
                           {info.name}
@@ -274,16 +282,6 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                             <Feather name="trash-2" size={16} color={colors.danger} />
                           </Pressable>
                         </>
-                      )}
-                      {count > 1 && (
-                        <DragHandle
-                          index={i}
-                          onStart={startDrag}
-                          onMove={moveDrag}
-                          onEnd={endDrag}
-                          active={isDragged}
-                          onShortPress={() => toast.show('Hold the handle for a moment, then drag to reorder', { icon: 'move' })}
-                        />
                       )}
                     </View>
 
@@ -307,7 +305,7 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
                         onRemoveDone={(setId) => setConfirmRemove({ planId: ex.id, setId })}
                       />
                     )}
-                  </Animated.View>
+                  </HoldToReorder>
                 );
               })}
             </View>
@@ -436,18 +434,24 @@ export default function EditWorkoutScreen({ workout, isToday, onChange, onBack, 
   );
 }
 
-// Grip handle. Touching it starts the drag right away (no long-press needed).
-// Reordering starts only after holding the handle for HOLD_MS (the handle fills up meanwhile, then buzzes),
-// so a quick touch or a scroll that starts on the handle never moves an exercise by accident.
-const HOLD_MS = 200;
-function DragHandle(props: { index: number; active: boolean; onStart: (i: number) => void; onMove: (y: number) => void; onEnd: () => void; onShortPress?: () => void }) {
-  const { colors } = useTheme();
-  const styles = useStyles();
+// An exercise card you can reorder: hold it anywhere (not on a button) for HOLD_MS — it presses in, then buzzes —
+// and drag. Moving before the hold finishes is a normal scroll, so scrolling the list never moves an exercise.
+const HOLD_MS = 250;
+function HoldToReorder(props: {
+  index: number;
+  enabled: boolean;
+  onStart: (i: number) => void;
+  onMove: (y: number) => void;
+  onEnd: () => void;
+  translateY: Animated.Value | number;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
   });
-  const [fill] = useState(() => new Animated.Value(0));
+  const [press] = useState(() => new Animated.Value(0));
   const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; armed: boolean }>({ timer: null, armed: false });
   // The ref is only read inside the gesture callbacks (never during render), so it always sees the latest props.
   /* eslint-disable react-hooks/refs */
@@ -455,17 +459,24 @@ function DragHandle(props: { index: number; active: boolean; onStart: (i: number
     const cancel = () => {
       if (hold.current.timer) clearTimeout(hold.current.timer);
       hold.current.timer = null;
-      fill.stopAnimation();
-      fill.setValue(0);
+      press.stopAnimation();
+      Animated.timing(press, { toValue: 0, duration: 120, useNativeDriver: false }).start();
+    };
+    const finish = () => {
+      const wasArmed = hold.current.armed;
+      cancel();
+      hold.current.armed = false;
+      if (wasArmed) latest.current.onEnd();
     };
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
+      // Buttons inside the card take their own touches first, so holding one never starts a reorder.
+      onStartShouldSetPanResponder: () => latest.current.enabled,
+      onMoveShouldSetPanResponder: () => false,
       onPanResponderTerminationRequest: () => !hold.current.armed,
-      onShouldBlockNativeResponder: () => true,
+      onShouldBlockNativeResponder: () => false,
       onPanResponderGrant: () => {
         hold.current.armed = false;
-        Animated.timing(fill, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: false }).start();
+        Animated.timing(press, { toValue: 1, duration: HOLD_MS, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
         hold.current.timer = setTimeout(() => {
           hold.current.timer = null;
           hold.current.armed = true;
@@ -475,33 +486,18 @@ function DragHandle(props: { index: number; active: boolean; onStart: (i: number
       },
       onPanResponderMove: (_e, g) => {
         if (hold.current.armed) return latest.current.onMove(g.moveY);
-        if (Math.abs(g.dy) > 12 || Math.abs(g.dx) > 12) cancel(); // moved before the hold finished: not a reorder
+        if (Math.abs(g.dy) > 10 || Math.abs(g.dx) > 10) cancel(); // moved before the hold finished: a scroll
       },
-      onPanResponderRelease: () => {
-        const wasArmed = hold.current.armed;
-        const early = !!hold.current.timer;
-        cancel();
-        hold.current.armed = false;
-        if (wasArmed) latest.current.onEnd();
-        else if (early) latest.current.onShortPress?.();
-      },
-      onPanResponderTerminate: () => {
-        const wasArmed = hold.current.armed;
-        cancel();
-        hold.current.armed = false;
-        if (wasArmed) latest.current.onEnd();
-      },
+      onPanResponderRelease: finish,
+      onPanResponderTerminate: finish,
     });
-  }, [fill]);
+  }, [press]);
   /* eslint-enable react-hooks/refs */
+  const scale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] });
   return (
-    <View {...responder.panHandlers} style={[styles.handle, props.active && styles.handleActive]} accessibilityLabel="Hold, then drag to reorder" hitSlop={8}>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.handleFill, { transform: [{ scale: fill }], opacity: fill.interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 0.6, 1] }) }]}
-      />
-      <MaterialCommunityIcons name="drag" size={22} color={props.active ? colors.ink : colors.text2} />
-    </View>
+    <Animated.View {...responder.panHandlers} style={[props.style, { transform: [{ translateY: props.translateY }, { scale }] }]}>
+      {props.children}
+    </Animated.View>
   );
 }
 
@@ -567,33 +563,25 @@ const useStyles = makeStyles((colors, { kicker }) => ({
   autosave: { fontFamily: font.medium, fontSize: 12, color: colors.text3 },
 
 
-  exCard: { padding: 14 },
+  exCard: { padding: 12 },
   exCompact: { height: ROW, paddingVertical: 0, justifyContent: 'center' },
   exDragged: { zIndex: 10, borderColor: colors.text, borderWidth: 1.5, shadowOpacity: 0.18, shadowRadius: 18, elevation: 8 },
-  exHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  exName: { fontFamily: font.extrabold, fontSize: 16, color: colors.text, letterSpacing: -0.3 },
+  exHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  exName: { fontFamily: font.extrabold, fontSize: 15.5, color: colors.text, letterSpacing: -0.3 },
   exMeta: { fontFamily: font.medium, fontSize: 12.5, color: colors.text2, marginTop: 2 },
-  restRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  restIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
-  restTitle: { fontFamily: font.bold, fontSize: 15, color: colors.text },
-  restSub: { fontFamily: font.regular, fontSize: 12.5, color: colors.text2, marginTop: 2 },
-  restLink: { fontFamily: font.bold, color: colors.text, textDecorationLine: 'underline' },
-  pillRow: { flexDirection: 'row', gap: 6, marginBottom: 10 },
-  pillWide: { flex: 1, justifyContent: 'center', alignSelf: 'stretch', paddingVertical: 7, paddingHorizontal: 6 },
+  restRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
+  restHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  restSub: { fontFamily: font.regular, fontSize: 12, color: colors.text2, marginTop: 2 },
+  restTitle: { fontFamily: font.bold, fontSize: 14, color: colors.text },
+  restTime: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.soft },
+  restLink: { fontFamily: font.bold, fontSize: 13, color: colors.text, fontVariant: ['tabular-nums'] },
+  pillRow: { flexDirection: 'row', gap: 6, marginBottom: 8 },
+  pillWide: { flex: 1, justifyContent: 'center', alignSelf: 'stretch', paddingVertical: 5, paddingHorizontal: 6 },
   howTo: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.lime },
   howToText: { fontFamily: font.bold, fontSize: 12, color: colors.ink },
   info: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
-  trash: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
-  handle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.soft,
-  },
-  handleActive: { backgroundColor: colors.lime },
-  handleFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12, backgroundColor: colors.lime },
+  trash: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
+  reorderHint: { fontFamily: font.medium, fontSize: 12, color: colors.text3, marginTop: -4, marginLeft: 2 },
 
 
   footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },

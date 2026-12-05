@@ -356,7 +356,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const [liveEditing, setLiveEditing] = useState(false); // "Edit workout" opened from the live workout
   const [liveLogged, setLiveLogged] = useState<LiveExercise[]>([]); // latest sets in the live workout (for Edit plan warnings)
   const [dayDialog, setDayDialog] = useState<'undo' | 'blocked' | null>(null);
-  const [showSummary, setShowSummary] = useState(false);
+  // 'finish': right after finishing (Done goes to Progress); 'share': opened from Home (back only).
+  const [showSummary, setShowSummary] = useState<false | 'finish' | 'share'>(false);
   const [restSecs, setRestSecs] = useState(initialProfile.restSeconds ?? DEFAULT_REST);
   const [demoSessionId, setDemoSessionId] = useState<string | null>(demoPerson?.id === 'c' ? 'demo-c-today' : null);
   const [profile, setProfile] = useState<Profile>(initialProfile);
@@ -636,6 +637,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       return true;
     }
     if (showSummary) {
+      if (showSummary === 'finish') setTab('progress');
       setShowSummary(false);
       return true;
     }
@@ -733,7 +735,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       endLive();
       setEditingId(null);
       setTab('progress');
-      setShowSummary(true);
+      setShowSummary('finish');
     });
 
   // Coming back to the app on a later day, after more than 15 minutes away: the workout counts for the day it was
@@ -1022,7 +1024,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
     return (
       <View style={styles.root}>
         <StatusBar style={barStyle} />
-        <ShareSummaryScreen workoutDays={__DEV__ && demoPerson ? 69 : workoutDays} summary={__DEV__ && demoPerson ? { ...lastSession, volume: 1425, minutes: 82, duration: '1:22:00' } : lastSession} onDone={() => { setShowSummary(false); setTab('progress'); }} />
+        <ShareSummaryScreen workoutDays={__DEV__ && demoPerson ? 69 : workoutDays} summary={__DEV__ && demoPerson ? { ...lastSession, volume: 1425, minutes: 82, duration: '1:22:00' } : lastSession} showDone={showSummary === 'finish'} onDone={() => { if (showSummary === 'finish') setTab('progress'); setShowSummary(false); }} />
         {toast.view}
       </View>
     );
@@ -1151,7 +1153,7 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             onChooseWorkout={() => setSheetOpen(true)}
             onOpenWorkout={() => planned && openWorkout(planned.id)}
             onMarkRest={markRest}
-            onShare={() => setShowSummary(true)}
+            onShare={() => setShowSummary('share')}
             onUndoToday={() => setDayDialog('undo')}
             onOpenWorkouts={() => setTab('workouts')}
             onOpenProgress={() => setTab('progress')}

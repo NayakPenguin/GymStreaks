@@ -152,7 +152,7 @@ export default function ExerciseModal({ mode, existingIds, onClose, onSave, onRe
                   </Text>
                 </View>
                 <PlanSetsTable exId={exId} sets={sets} onChange={setSets} />
-                <Text style={styles.help}>Pick how many sets of each type. Tap a set to switch it between Normal, Warm-up (W) and Drop (D). Weights and reps are entered during the workout.</Text>
+                <Text style={styles.help}>Weights and reps are entered during the workout.</Text>
               </View>
 
               {isEdit && onRemove && (

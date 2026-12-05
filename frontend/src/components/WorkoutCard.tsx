@@ -73,7 +73,6 @@ function ExerciseList({ workout }: { workout: Workout }) {
         return (
           <View key={e.id} style={styles.listRow}>
             <Text style={styles.listNum}>{i + 1}</Text>
-            <ExerciseThumb exId={e.exId} size={38} width={50} radius={10} />
             <View style={{ flex: 1 }}>
               <Text style={styles.listName} numberOfLines={1}>
                 {info.name}
@@ -93,7 +92,7 @@ function ExerciseList({ workout }: { workout: Workout }) {
 export default function WorkoutCard({ workout, isToday, completed = false, action = 'open', onPress, onDelete, onStart, lastDone, disabled, expanded = false, onToggle, live = false }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
-  // Open/close: the list fades and slides in, the chevron turns.
+  // Open/close (tap the card): the list fades and slides in.
   const [anim] = useState(() => new Animated.Value(expanded ? 1 : 0));
   useEffect(() => {
     Animated.timing(anim, { toValue: expanded ? 1 : 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -162,14 +161,6 @@ export default function WorkoutCard({ workout, isToday, completed = false, actio
         </>
       )}
       </View>
-      {onToggle && (
-        <Pressable onPress={onToggle} style={styles.toggle} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={`${expanded ? 'Hide' : 'Show'} exercises in ${workout.name}`}>
-          <Text style={styles.toggleText}>{expanded ? 'Hide exercises' : `Show ${workout.exercises.length} ${workout.exercises.length === 1 ? 'exercise' : 'exercises'}`}</Text>
-          <Animated.View style={{ transform: [{ rotate: anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
-            <Feather name="chevron-down" size={16} color={colors.text2} />
-          </Animated.View>
-        </Pressable>
-      )}
       {onToggle && expanded && (
         <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) }] }}>
           <ExerciseList workout={workout} />
@@ -207,10 +198,8 @@ const useStyles = makeStyles((colors, { card }) => ({
   startText: { fontFamily: font.bold, fontSize: 13, color: colors.ink },
   cardToday: { borderColor: colors.text, borderWidth: 1.5 },
   liveTag: { backgroundColor: colors.ink },
-  toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.soft },
-  toggleText: { fontFamily: font.bold, fontSize: 12.5, color: colors.text2 },
   list: { marginTop: 10, gap: 2 },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
   listNum: { width: 16, fontFamily: font.bold, fontSize: 12, color: colors.text3, textAlign: 'center' },
   listName: { fontFamily: font.bold, fontSize: 14, color: colors.text, letterSpacing: -0.2 },
   listMeta: { fontFamily: font.medium, fontSize: 12, color: colors.text2, marginTop: 1 },

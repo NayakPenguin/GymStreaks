@@ -10,13 +10,14 @@ import { SessionSummary } from '../data';
 // import { compareWeight } from '../lib/weightCompare';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
-type Props = { summary: SessionSummary; workoutDays: number; onDone: () => void };
+// showDone: after finishing a workout. Opened from Home to share, there's only the back button.
+type Props = { summary: SessionSummary; workoutDays: number; onDone: () => void; showDone?: boolean };
 
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Shareable workout card (shown after Finish). Save/Share turn the card into an image on the phone.
-export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Props) {
+export default function ShareSummaryScreen({ summary, workoutDays, onDone, showDone = true }: Props) {
   const { colors, scheme } = useTheme();
   const styles = useStyles();
   const cardRef = useRef<ComponentRef<typeof View>>(null);
@@ -84,13 +85,17 @@ export default function ShareSummaryScreen({ summary, workoutDays, onDone }: Pro
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={onDone} style={styles.iconBtn} hitSlop={8} accessibilityLabel="Back to progress">
+        <Pressable onPress={onDone} style={styles.iconBtn} hitSlop={8} accessibilityLabel={showDone ? 'Back to progress' : 'Back'}>
           <Feather name="chevron-left" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.barTitle}>Share Summary</Text>
-        <Pressable onPress={onDone} hitSlop={8} style={styles.doneBtn}>
-          <Text style={styles.doneText}>Done</Text>
-        </Pressable>
+        {showDone ? (
+          <Pressable onPress={onDone} hitSlop={8} style={styles.doneBtn}>
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.iconBtn} />
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
