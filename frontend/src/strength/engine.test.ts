@@ -72,6 +72,22 @@ const ov = computeOverview(
 near('current = latest (20/30/40 kg → 40 kg score)', ov.exercises[0].score, calculateExerciseScore('barbell-curl', male72, sets(40), benchmarks)!.score);
 near('history points', ov.history.length, 4);
 
+// Priority and difficulty (scoring lab columns). Defaults (3, 1) leave scores as they were.
+const tuned = new Map(benchmarks);
+const tweak = (id: string, patch: Record<string, number>) => tuned.set(id, { ...benchmarks.get(id)!, ...patch });
+near('difficulty 1 = unchanged', calculateExerciseScore('barbell-curl', male72, sets(20), tuned)?.score, 50);
+tweak('barbell-curl', { difficulty: 2 }); // anchors 10/40/80 kg: 20 kg is now between the 15 and 50 anchors
+near('difficulty 2 halves the effective lift', calculateExerciseScore('barbell-curl', male72, sets(20), tuned)?.score, 15 + (35 * (20 - 10)) / (40 - 10));
+tweak('barbell-curl', { difficulty: 99 }); // out of range → treated as 1
+near('invalid difficulty ignored', calculateExerciseScore('barbell-curl', male72, sets(20), tuned)?.score, 50);
+const chestA = calculateExerciseScore('barbell-bench-press', male72, sets(45), benchmarks)!; // 50
+const chestB = calculateExerciseScore('dumbbell-fly', male72, sets(30), benchmarks)!;
+const equal = calculateOverallScore([chestA, chestB], benchmarks, { allowExperimental: true }).categoryScores.chest!;
+near('equal priorities = plain average', equal, (chestA.score + chestB.score) / 2);
+tweak('barbell-bench-press', { priority: 5 });
+tweak('dumbbell-fly', { priority: 1 });
+near('priority 5 vs 1 = 5:1 weighted average', calculateOverallScore([chestA, chestB], tuned, { allowExperimental: true }).categoryScores.chest, (chestA.score * 5 + chestB.score) / 6);
+
 if (failed) {
   console.log(`\n${failed} failed`);
   process.exit(1);

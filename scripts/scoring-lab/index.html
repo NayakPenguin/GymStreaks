@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GymStreaks · Scoring lab</title>
+<style>
+  :root { --bg:#F2EFE8; --card:#FBFAF6; --ink:#141412; --text2:#5C5B55; --text3:#8E8C84; --line:#E2DED3; --soft:#ECE8DE; --lime:#C8F135; --limeSoft:#EEF9C9; --lav:#D9D2FF; --warn:#FFE8C2; --danger:#C7372F; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:14px 22px 12px; }
+  h1 { margin:0; font-size:22px; letter-spacing:-.4px; }
+  .sub { color:var(--text2); margin:2px 0 10px; font-size:13px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  input, select { font:inherit; border:1.5px solid var(--line); background:var(--card); border-radius:10px; padding:6px 9px; color:var(--ink); }
+  input:focus, select:focus { outline:none; border-color:var(--ink); }
+  .chip { border:1.5px solid var(--line); background:var(--card); border-radius:999px; padding:5px 11px; cursor:pointer; font-weight:600; font-size:13px; }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .spacer { flex:1; }
+  button.primary { font:inherit; font-weight:700; border:0; border-radius:999px; padding:9px 18px; background:var(--ink); color:#fff; cursor:pointer; }
+  button.primary:disabled { opacity:.35; cursor:default; }
+  button.ghost { font:inherit; font-weight:600; border:1.5px solid var(--line); border-radius:999px; padding:7px 14px; background:var(--card); cursor:pointer; }
+  main { padding:16px 22px 60px; }
+  .summary { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:10px 14px; min-width:110px; }
+  .tile b { display:block; font-size:22px; letter-spacing:-.5px; }
+  .tile span { color:var(--text2); font-size:12px; }
+  .tile.big { background:var(--limeSoft); border-color:#DCEFA0; }
+  .help { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:10px 14px; color:var(--text2); font-size:12.5px; flex:1; min-width:280px; }
+  table { width:100%; border-collapse:separate; border-spacing:0; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  th { text-align:left; font-size:11px; letter-spacing:.6px; text-transform:uppercase; color:var(--text3); padding:9px 10px; border-bottom:1px solid var(--line); background:#F7F5EF; }
+  td { padding:8px 10px; border-bottom:1px solid var(--soft); vertical-align:middle; }
+  tr.changed td { background:#FFFBEA; }
+  tr.off td.ex .name { color:var(--text3); }
+  .name { font-weight:700; }
+  .id { color:var(--text3); font-size:11.5px; }
+  .pri { display:inline-flex; gap:3px; }
+  .pri button { width:26px; height:26px; border-radius:8px; border:1.5px solid var(--line); background:var(--card); font-weight:700; cursor:pointer; color:var(--text2); }
+  .pri button.on { background:var(--lime); border-color:var(--lime); color:var(--ink); }
+  .diff { display:inline-flex; align-items:center; gap:4px; }
+  .diff input { width:64px; text-align:center; }
+  .diff button { width:24px; height:26px; border-radius:7px; border:1.5px solid var(--line); background:var(--card); cursor:pointer; font-weight:700; }
+  .anch { font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .anch small { color:var(--text3); }
+  .tag { font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; background:var(--soft); color:var(--text2); }
+  .tag.exp { background:var(--warn); }
+  .test input { width:150px; }
+  .score { font-weight:800; font-size:15px; font-variant-numeric: tabular-nums; min-width:44px; display:inline-block; text-align:right; }
+  .muted { color:var(--text3); }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:11px 16px; border-radius:14px; font-weight:600; display:none; max-width:90vw; }
+  .err { color:var(--danger); }
+</style>
+</head>
+<body>
+<header id="head">
+  <h1>Scoring lab</h1>
+  <div class="sub">Tune each exercise's tag, priority and difficulty. Lifts are scored live with the app's real engine. Save writes <code>gymstreaks_benchmarks.csv</code> and regenerates the app data and the database sync file.</div>
+  <div class="bar">
+    <input id="q" placeholder="Search exercises…" style="width:200px" />
+    <span id="cats"></span>
+    <label><input type="checkbox" id="scoredOnly" checked /> Scored only</label>
+    <span class="spacer"></span>
+    <label>Test profile
+      <select id="sex"><option value="male">Male</option><option value="female">Female</option></select>
+      <input id="bw" type="number" min="30" max="250" step="0.5" value="72" style="width:72px" /> kg
+    </label>
+    <button class="ghost" id="reset">Undo changes</button>
+    <button class="primary" id="save" disabled>Save to CSV</button>
+  </div>
+</header>
+<main>
+  <div class="summary" id="summary"></div>
+  <table>
+    <thead><tr>
+      <th>Exercise</th><th>Tag</th><th>Priority</th><th>Difficulty</th>
+      <th title="8-rep weight that earns 15 / 50 / 85 points for the test profile, after difficulty">Lift for 15 · 50 · 85 pts</th>
+      <th>Test lift (e.g. 60x8, 60x6)</th><th style="text-align:right">Score</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { calculateExerciseScore, calculateOverallScore, priorityOf, difficultyOf } from '/engine.js';
+
+const CATS = ['chest', 'back', 'arms', 'legs', 'core', 'cardio'];
+const LABEL = { chest: 'Chest', back: 'Back', arms: 'Arms', legs: 'Legs', core: 'Core', cardio: 'Cardio' };
+const GROUP_OF = { chest: 'chest', back: 'back', arms: 'shoulder_arms', legs: 'legs', core: 'accessory', cardio: 'accessory' };
+const $ = (id) => document.getElementById(id);
+let rows = [], original = {}, filter = 'all';
+const tests = JSON.parse(localStorage.getItem('scoringLab.tests') || '{}');
+
+const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
+const parseSets = (text) => (text || '').split(/[,;]+/).map((s) => s.trim().match(/^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)$/i)).filter(Boolean).map((m) => ({ weightKg: Number(m[1]), reps: Number(m[2]) }));
+const profile = () => ({ sex: $('sex').value, bodyweightKg: Number($('bw').value) || undefined, age: 23, heightCm: 173 });
+const benchMap = () => new Map(rows.map((r) => [r.exercise_id, r]));
+const changedIds = () => rows.filter((r) => { const o = original[r.exercise_id]; return o.category !== r.category || String(o.priority) !== String(r.priority) || Number(o.difficulty) !== Number(r.difficulty); }).map((r) => r.exercise_id);
+
+// What 8-rep weight earns 15 / 50 / 85 points for the test profile (inverse of the engine's bodyweight adjustment).
+function anchors(r) {
+  if (r.metric === 'unrated') return '<span class="muted">not scored</span>';
+  const sex = $('sex').value;
+  const vals = [15, 50, 85].map((n) => Number(r[`${sex}_${n}`]));
+  if (r.metric === 'strict_reps') return `<span class="anch">${vals.join(' · ')} <small>reps</small></span>`;
+  const d = difficultyOf(r), refBw = Number(r[`reference_${sex}_kg`]), bw = Number($('bw').value) || refBw, p = Number(r.bodyweight_exponent) || 0;
+  const k = (v) => v * d * Math.pow(bw / refBw, p) - (r.metric === 'system_kg_8rep_equivalent' ? bw : 0);
+  const out = vals.map((v) => { const x = k(v); return x <= 0 ? 'BW' : fmt(x); });
+  return `<span class="anch">${out.join(' · ')} <small>kg${r.metric === 'system_kg_8rep_equivalent' ? ' added' : ''}</small></span>`;
+}
+
+function scoreOf(r) {
+  const sets = parseSets(tests[r.exercise_id]);
+  if (!sets.length) return null;
+  return calculateExerciseScore(r.exercise_id, profile(), sets, benchMap());
+}
+
+function renderSummary() {
+  const scores = rows.map(scoreOf).filter(Boolean);
+  const o = calculateOverallScore(scores, benchMap(), { allowExperimental: true });
+  const g = o.categoryScores;
+  const count = (c) => rows.filter((r) => r.category === c).length;
+  $('summary').innerHTML = `
+    <div class="tile big"><b>${o.score == null ? '—' : fmt(o.score)}</b><span>${o.score == null ? `Overall needs all 4 groups · partial ${fmt(o.knownContribution)}` : 'Overall / 1000 (test lifts)'}</span></div>
+    ${['chest', 'back', 'shoulder_arms', 'legs'].map((k, i) => `<div class="tile"><b>${g[k] == null ? '—' : fmt(g[k])}</b><span>${['Chest', 'Back', 'Arms', 'Legs'][i]} · ${count(['chest','back','arms','legs'][i])} exercises</span></div>`).join('')}
+    <div class="help"><b>Priority</b> 1–5 weights an exercise inside its group (5 counts five times as much as 1; all 3 = plain average).
+      <b>Difficulty</b> multiplies the anchor weights (1.10 = 10% harder to score on). <b>Tags</b>: Chest/Back/Arms/Legs make the overall; Core and Cardio are tags only.
+      Overall = 2.5 × (Chest + Back + Arms + Legs). Test lifts stay in this browser only.</div>`;
+}
+
+function rowHtml(r) {
+  const s = scoreOf(r);
+  const unscored = r.metric === 'unrated';
+  const pri = Number(r.priority);
+  return `<tr data-id="${r.exercise_id}" class="${changedIds().includes(r.exercise_id) ? 'changed' : ''} ${unscored ? 'off' : ''}">
+    <td class="ex"><div class="name">${r.exercise_name}</div><div class="id">${r.exercise_id} · ${r.equipment} ${r.status.includes('experimental') ? '<span class="tag exp">experimental</span>' : `<span class="tag">${r.status}</span>`}</div></td>
+    <td><select data-k="category">${CATS.map((c) => `<option value="${c}" ${c === r.category ? 'selected' : ''}>${LABEL[c]}</option>`).join('')}</select></td>
+    <td><span class="pri">${[1, 2, 3, 4, 5].map((n) => `<button data-p="${n}" class="${n === pri ? 'on' : ''}" title="Priority ${n}">${n}</button>`).join('')}</span></td>
+    <td><span class="diff"><button data-d="-0.05">−</button><input data-k="difficulty" type="number" min="0.5" max="2" step="0.05" value="${Number(r.difficulty).toFixed(2)}"><button data-d="0.05">+</button></span></td>
+    <td>${anchors(r)}</td>
+    <td class="test">${unscored ? '<span class="muted">—</span>' : `<input data-k="test" placeholder="e.g. 60x8, 60x6" value="${tests[r.exercise_id] ?? ''}">`}</td>
+    <td style="text-align:right"><span class="score">${s ? fmt(s.score) : '<span class="muted">—</span>'}</span>${s ? `<div class="id">×${s.setMultiplier} · ${s.qualifyingSets} set${s.qualifyingSets === 1 ? '' : 's'}</div>` : ''}</td>
+  </tr>`;
+}
+
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const list = rows.filter((r) => (filter === 'all' || r.category === filter) && (!$('scoredOnly').checked || r.metric !== 'unrated') && (!q || (r.exercise_name + ' ' + r.exercise_id).toLowerCase().includes(q)));
+  $('rows').innerHTML = list.map(rowHtml).join('') || '<tr><td colspan="7" class="muted">No exercises match.</td></tr>';
+  $('cats').innerHTML = ['all', ...CATS].map((c) => `<span class="chip ${filter === c ? 'on' : ''}" data-c="${c}">${c === 'all' ? 'All' : LABEL[c]} ${c === 'all' ? rows.length : rows.filter((r) => r.category === c).length}</span>`).join(' ');
+  const n = changedIds().length;
+  $('save').disabled = !n;
+  $('save').textContent = n ? `Save ${n} change${n === 1 ? '' : 's'} to CSV` : 'Save to CSV';
+  renderSummary();
+  document.documentElement.style.setProperty('--head', `${$('head').offsetHeight}px`);
+}
+
+// Re-render one row (keeps focus in the test input while typing).
+function refreshRow(id) {
+  const tr = document.querySelector(`tr[data-id="${id}"]`);
+  const r = rows.find((x) => x.exercise_id === id);
+  const s = scoreOf(r);
+  tr.querySelector('.score').parentElement.innerHTML = `<span class="score">${s ? fmt(s.score) : '<span class="muted">—</span>'}</span>${s ? `<div class="id">×${s.setMultiplier} · ${s.qualifyingSets} set${s.qualifyingSets === 1 ? '' : 's'}</div>` : ''}`;
+  tr.children[4].innerHTML = anchors(r);
+  tr.classList.toggle('changed', changedIds().includes(id));
+  const n = changedIds().length;
+  $('save').disabled = !n;
+  $('save').textContent = n ? `Save ${n} change${n === 1 ? '' : 's'} to CSV` : 'Save to CSV';
+  renderSummary();
+}
+
+const toast = (msg, isErr) => { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3500); };
+
+$('rows').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const r = rows.find((x) => x.exercise_id === tr.dataset.id);
+  if (e.target.dataset.p) { r.priority = e.target.dataset.p; tr.querySelectorAll('.pri button').forEach((b) => b.classList.toggle('on', b.dataset.p === r.priority)); refreshRow(r.exercise_id); }
+  if (e.target.dataset.d) { const v = Math.min(2, Math.max(0.5, Math.round((Number(r.difficulty) + Number(e.target.dataset.d)) * 100) / 100)); r.difficulty = String(v); tr.querySelector('input[data-k="difficulty"]').value = v.toFixed(2); refreshRow(r.exercise_id); }
+});
+$('rows').addEventListener('input', (e) => {
+  const tr = e.target.closest('tr'); const k = e.target.dataset.k; if (!tr || !k) return;
+  const r = rows.find((x) => x.exercise_id === tr.dataset.id);
+  if (k === 'test') { tests[r.exercise_id] = e.target.value; localStorage.setItem('scoringLab.tests', JSON.stringify(tests)); }
+  if (k === 'difficulty') { const v = Number(e.target.value); if (v >= 0.5 && v <= 2) r.difficulty = String(v); }
+  if (k === 'category') { r.category = e.target.value; r.movement_candidate = GROUP_OF[r.category]; }
+  refreshRow(r.exercise_id);
+});
+$('cats').addEventListener('click', (e) => { if (e.target.dataset.c) { filter = e.target.dataset.c; render(); } });
+['q', 'scoredOnly', 'sex', 'bw'].forEach((id) => $(id).addEventListener('input', render));
+$('reset').addEventListener('click', () => { rows.forEach((r) => Object.assign(r, original[r.exercise_id])); render(); });
+$('save').addEventListener('click', async () => {
+  const edits = Object.fromEntries(changedIds().map((id) => { const r = rows.find((x) => x.exercise_id === id); return [id, { category: r.category, priority: Number(r.priority), difficulty: Number(r.difficulty) }]; }));
+  $('save').disabled = true; $('save').textContent = 'Saving…';
+  const res = await fetch('/save', { method: 'POST', body: JSON.stringify(edits) });
+  const out = await res.json();
+  if (!res.ok) { toast(out.error, true); render(); return; }
+  rows.forEach((r) => (original[r.exercise_id] = { category: r.category, movement_candidate: r.movement_candidate, priority: r.priority, difficulty: r.difficulty }));
+  toast(`Saved ${out.changed} exercise${out.changed === 1 ? '' : 's'} · ${out.generator}. Commit and push to ship it.`);
+  render();
+});
+
+rows = await (await fetch('/data')).json();
+rows.forEach((r) => (original[r.exercise_id] = { category: r.category, movement_candidate: r.movement_candidate, priority: r.priority, difficulty: r.difficulty }));
+render();
+</script>
+</body>
+</html>

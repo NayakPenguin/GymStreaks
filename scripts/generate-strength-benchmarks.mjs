@@ -45,6 +45,11 @@ function parseCsv(text) {
 }
 
 const num = (v) => (v === '' || v == null ? null : Number(v));
+
+// Tags (one per exercise). The four body groups make up the overall score; core and cardio are tags only.
+// movement_candidate (the scoring group the database and app read) is derived from the tag, so there's one source.
+export const CATEGORIES = ['chest', 'back', 'arms', 'legs', 'core', 'cardio'];
+export const GROUP_OF = { chest: 'chest', back: 'back', arms: 'shoulder_arms', legs: 'legs', core: 'accessory', cardio: 'accessory' };
 const rows = parseCsv(readFileSync(join(root, 'gymstreaks_benchmarks.csv'), 'utf8')).map((r) => ({
   exercise_id: r.exercise_id,
   metric: r.metric,
@@ -62,7 +67,12 @@ const rows = parseCsv(readFileSync(join(root, 'gymstreaks_benchmarks.csv'), 'utf
   reference_sets: num(r.reference_sets),
   bodyweight_exponent: num(r.bodyweight_exponent),
   height_exponent: num(r.height_exponent),
-  movement_candidate: r.movement_candidate,
+  movement_candidate: GROUP_OF[r.category] ?? r.movement_candidate,
+  category: r.category,
+  // 1–5: how much this exercise counts inside its group (weighted average). Default 3.
+  priority: num(r.priority) ?? 3,
+  // Multiplies the 15/50/85 anchor weights: 1.1 = 10% harder to score on, 0.9 = 10% easier. Default 1.
+  difficulty: num(r.difficulty) ?? 1,
   status: r.status,
   overall_eligible_now: r.overall_eligible_now.toLowerCase() === 'true',
 }));
@@ -71,6 +81,9 @@ const metrics = new Set(['kg_8rep_equivalent', 'system_kg_8rep_equivalent', 'str
 for (const r of rows) {
   if (!r.exercise_id) throw new Error('Row without exercise_id');
   if (!metrics.has(r.metric)) throw new Error(`Unknown metric ${r.metric} for ${r.exercise_id}`);
+  if (!CATEGORIES.includes(r.category)) throw new Error(`Unknown category "${r.category}" for ${r.exercise_id} (use ${CATEGORIES.join(', ')})`);
+  if (!Number.isInteger(r.priority) || r.priority < 1 || r.priority > 5) throw new Error(`Priority must be 1–5 for ${r.exercise_id}`);
+  if (!(r.difficulty >= 0.5 && r.difficulty <= 2)) throw new Error(`Difficulty must be between 0.5 and 2 for ${r.exercise_id}`);
 }
 
 mkdirSync(join(root, 'frontend/src/strength'), { recursive: true });
@@ -86,6 +99,8 @@ writeFileSync(
     `insert into public.strength_benchmarks (benchmark_version, ${cols.join(', ')}) values\n${values}\n` +
     `on conflict (benchmark_version, exercise_id) do update set\n` +
     cols.filter((c) => c !== 'exercise_id').map((c) => `    ${c} = excluded.${c}`).join(',\n') +
-    ';\n',
+    ';\n\n' +
+    `-- Difficulty changes past scores too, so every finished workout is scored again with the new benchmarks.\n` +
+    `select public.recompute_all_strength_scores();\n`,
 );
 console.log(`Wrote ${rows.length} benchmark rows (version ${version}).`);

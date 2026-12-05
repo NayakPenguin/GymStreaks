@@ -52,6 +52,17 @@ function numeric(v: Cell): number {
 function positive(n: number): boolean {
   return Number.isFinite(n) && n > 0;
 }
+// Per-exercise tuning from the benchmark sheet (see scripts/scoring-lab): priority 1–5 weights an exercise inside
+// its group; difficulty multiplies its anchor weights. Missing or invalid values fall back to 3 and 1.
+export function priorityOf(row: BenchmarkRow | undefined): number {
+  const p = numeric(row?.priority);
+  return Number.isInteger(p) && p >= 1 && p <= 5 ? p : 3;
+}
+export function difficultyOf(row: BenchmarkRow | undefined): number {
+  const d = numeric(row?.difficulty);
+  return d >= 0.5 && d <= 2 ? d : 1;
+}
+
 function interpolate(x: number, l: number, m: number, u: number): number {
   if (x < l) return (15 * x) / l;
   if (x < m) return 15 + (35 * (x - l)) / (m - l);
@@ -79,7 +90,9 @@ export function calculateExerciseScore(
   if (!positive(refBw) || !positive(bw) || !positive(height) || !Number.isFinite(age) || age < 18) return null;
   const defaultFields = (['sex', 'bodyweightKg', 'age', 'heightCm'] as const).filter((k) => profile[k] == null);
 
-  const [l, m, u] = [15, 50, 85].map((n) => numeric(row[`${sex}_${n}`]));
+  // Difficulty scales this exercise's anchor weights (1 = as benchmarked, 1.1 = 10% harder to score on).
+  const difficulty = difficultyOf(row);
+  const [l, m, u] = [15, 50, 85].map((n) => numeric(row[`${sex}_${n}`]) * difficulty);
   if (![l, m, u].every(positive) || !(l < m && m < u)) return null;
   const eligible = sets.filter(
     (s) => s.completed !== false && !s.warmup && Number.isInteger(s.reps) && s.reps >= 1 && Number.isFinite(s.weightKg) && s.weightKg >= 0,
@@ -135,7 +148,8 @@ export function calculateOverallScore(
   benchmarks: Benchmarks,
   options: { allowExperimental?: boolean } = {},
 ): OverallScore {
-  const groups: Record<Group, number[]> = { chest: [], back: [], shoulder_arms: [], legs: [] };
+  // Each group is a priority-weighted average: an exercise with priority 5 counts five times as much as one with 1.
+  const groups: Record<Group, { score: number; weight: number }[]> = { chest: [], back: [], shoulder_arms: [], legs: [] };
   const unique = new Map(latestScores.map((s) => [s.exerciseId, s]));
   let usedExperimental = false;
   let usedDefaults = false;
@@ -150,13 +164,14 @@ export function calculateOverallScore(
     if (!approved && !options.allowExperimental) continue;
     if (!approved) usedExperimental = true;
     if (s.defaultFields.length) usedDefaults = true;
-    groups[group].push(s.score);
+    groups[group].push({ score: s.score, weight: priorityOf(row) });
   }
   const keys: Group[] = ['chest', 'back', 'shoulder_arms', 'legs'];
   const categoryScores = {} as Record<Group, number | null>;
   for (const g of keys) {
     const a = groups[g];
-    categoryScores[g] = a.length ? a.reduce((sum, v) => sum + v, 0) / a.length : null;
+    const weight = a.reduce((sum, v) => sum + v.weight, 0);
+    categoryScores[g] = a.length ? a.reduce((sum, v) => sum + v.score * v.weight, 0) / weight : null;
   }
   const measured = keys.filter((g) => categoryScores[g] !== null);
   const knownContribution = 2.5 * measured.reduce((sum, g) => sum + categoryScores[g]!, 0);
