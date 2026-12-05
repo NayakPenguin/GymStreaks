@@ -20,7 +20,7 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -44,8 +44,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.91,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -68,7 +68,7 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -92,7 +92,7 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -116,7 +116,7 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 4,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -140,7 +140,7 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -164,7 +164,7 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -188,7 +188,7 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 4,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -236,7 +236,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -260,7 +260,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 4,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -284,8 +284,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.25,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -308,7 +308,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -380,8 +380,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.05,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -404,8 +404,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -429,7 +429,7 @@
    "movement_candidate": "chest",
    "category": "chest",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.1,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -452,8 +452,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -477,7 +477,7 @@
    "movement_candidate": "chest",
    "category": "chest",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -501,7 +501,7 @@
    "movement_candidate": "chest",
    "category": "chest",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.05,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -525,7 +525,7 @@
    "movement_candidate": "chest",
    "category": "chest",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.05,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -549,7 +549,7 @@
    "movement_candidate": "chest",
    "category": "chest",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -572,8 +572,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.75,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -596,7 +596,7 @@
    "height_exponent": null,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -620,8 +620,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.75,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -644,8 +644,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.75,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -668,7 +668,7 @@
    "height_exponent": null,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -692,8 +692,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.15,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -716,8 +716,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.2,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -740,8 +740,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.3,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -764,7 +764,7 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -788,8 +788,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.1,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -813,7 +813,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.1,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -837,7 +837,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.2,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -860,8 +860,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.1,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -885,7 +885,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.1,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -908,8 +908,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.3,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -932,7 +932,7 @@
    "height_exponent": null,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -957,7 +957,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.8,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -980,8 +980,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1004,8 +1004,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 1,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1029,7 +1029,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.2,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1053,7 +1053,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.2,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1077,7 +1077,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.3,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1101,7 +1101,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.3,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1125,7 +1125,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1148,8 +1148,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 1,
+   "difficulty": 1.25,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1172,7 +1172,7 @@
    "height_exponent": null,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1197,7 +1197,7 @@
    "movement_candidate": "chest",
    "category": "chest",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.85,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -1220,8 +1220,8 @@
    "height_exponent": 0,
    "movement_candidate": "chest",
    "category": "chest",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.15,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1244,8 +1244,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.3,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -1268,8 +1268,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.3,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -1292,8 +1292,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.3,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -1316,7 +1316,7 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -1340,7 +1340,7 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 5,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -1365,7 +1365,7 @@
    "movement_candidate": "back",
    "category": "back",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.05,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1388,8 +1388,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.95,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1412,8 +1412,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.15,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1436,7 +1436,7 @@
    "height_exponent": null,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1461,7 +1461,7 @@
    "movement_candidate": "back",
    "category": "back",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1484,8 +1484,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1508,8 +1508,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.05,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1533,7 +1533,7 @@
    "movement_candidate": "back",
    "category": "back",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.15,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1557,7 +1557,7 @@
    "movement_candidate": "back",
    "category": "back",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.3,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1580,8 +1580,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 1.1,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1604,7 +1604,7 @@
    "height_exponent": null,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1628,7 +1628,7 @@
    "height_exponent": null,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1652,7 +1652,7 @@
    "height_exponent": null,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1676,7 +1676,7 @@
    "height_exponent": null,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1700,8 +1700,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.95,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -1724,8 +1724,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1748,7 +1748,7 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -1772,7 +1772,7 @@
    "height_exponent": null,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -1796,8 +1796,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1820,8 +1820,8 @@
    "height_exponent": 0,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1845,7 +1845,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.8,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1868,8 +1868,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.15,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1892,8 +1892,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.15,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1916,8 +1916,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.15,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1940,8 +1940,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1965,7 +1965,7 @@
    "movement_candidate": "shoulder_arms",
    "category": "arms",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -1988,8 +1988,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2012,7 +2012,7 @@
    "height_exponent": null,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2036,7 +2036,7 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -2060,8 +2060,8 @@
    "height_exponent": 0,
    "movement_candidate": "shoulder_arms",
    "category": "arms",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 1,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2084,8 +2084,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2108,8 +2108,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2132,8 +2132,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2156,7 +2156,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -2180,7 +2180,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2205,7 +2205,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2229,7 +2229,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.9,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2253,7 +2253,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2277,7 +2277,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.9,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2300,8 +2300,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.9,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2325,7 +2325,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2349,7 +2349,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.05,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2372,7 +2372,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2397,7 +2397,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2420,8 +2420,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2444,7 +2444,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2468,8 +2468,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.05,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2492,7 +2492,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2516,8 +2516,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.3,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -2540,7 +2540,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 4,
    "difficulty": 1,
    "status": "experimental seed",
    "overall_eligible_now": false
@@ -2564,8 +2564,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 4,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2589,7 +2589,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.95,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2612,8 +2612,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2636,8 +2636,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.2,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2660,8 +2660,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.05,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2684,7 +2684,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "cardio",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2708,8 +2708,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.25,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2732,7 +2732,7 @@
    "height_exponent": null,
    "movement_candidate": "back",
    "category": "back",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2757,7 +2757,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.9,
    "status": "experimental seed",
    "overall_eligible_now": false
   },
@@ -2780,8 +2780,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 0.9,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2804,7 +2804,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2828,7 +2828,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -2852,8 +2852,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 1,
+   "difficulty": 1.05,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2901,7 +2901,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.8,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2925,7 +2925,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 0.8,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -2949,7 +2949,7 @@
    "movement_candidate": "legs",
    "category": "legs",
    "priority": 3,
-   "difficulty": 1,
+   "difficulty": 1.3,
    "status": "performance-only seed",
    "overall_eligible_now": false
   },
@@ -2972,7 +2972,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -2996,7 +2996,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3020,8 +3020,8 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.15,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -3044,7 +3044,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -3068,7 +3068,7 @@
    "height_exponent": 0,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -3092,7 +3092,7 @@
    "height_exponent": null,
    "movement_candidate": "legs",
    "category": "legs",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3116,7 +3116,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3140,7 +3140,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3164,7 +3164,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3188,7 +3188,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3212,7 +3212,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3236,7 +3236,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3260,7 +3260,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3284,7 +3284,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false
@@ -3308,7 +3308,7 @@
    "height_exponent": 0,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 2,
    "difficulty": 1,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
@@ -3332,8 +3332,8 @@
    "height_exponent": 0,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 2,
+   "difficulty": 1.05,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -3380,8 +3380,8 @@
    "height_exponent": 0,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 1,
+   "difficulty": 1.2,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -3404,8 +3404,8 @@
    "height_exponent": 0,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
-   "difficulty": 1,
+   "priority": 1,
+   "difficulty": 1.2,
    "status": "equipment-dependent seed",
    "overall_eligible_now": false
   },
@@ -3428,7 +3428,7 @@
    "height_exponent": null,
    "movement_candidate": "accessory",
    "category": "core",
-   "priority": 3,
+   "priority": 1,
    "difficulty": 1,
    "status": "needs protocol",
    "overall_eligible_now": false

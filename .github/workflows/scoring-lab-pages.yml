@@ -1,0 +1,51 @@
+# Publishes the scoring lab (every exercise's tag, priority and difficulty, with live test-lift scores)
+# to GitHub Pages whenever the benchmarks or the scoring engine change.
+# One-time setup: repository Settings → Pages → Source: GitHub Actions.
+name: Scoring lab (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'gymstreaks_benchmarks.csv'
+      - 'frontend/src/strength/engine.ts'
+      - 'scripts/scoring-lab/**'
+      - 'scripts/build-scoring-lab.mjs'
+      - '.github/workflows/scoring-lab-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scoring-lab-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Only TypeScript is needed (to compile the engine for the browser), not the whole app.
+      - name: Install TypeScript
+        run: npm install --no-save --no-package-lock typescript@6.0.3
+
+      - name: Build the scoring lab
+        run: node scripts/build-scoring-lab.mjs dist/scoring-lab
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/scoring-lab
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

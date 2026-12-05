@@ -9,3 +9,7 @@ screenshots/
 
 # macOS
 .DS_Store
+
+# Scoring lab test lifts (personal numbers)
+scripts/scoring-lab/.lab-state.json
+/dist/

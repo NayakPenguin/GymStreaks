@@ -223,9 +223,13 @@ Formula and benchmarks: `/STRENGTH_ENGINE.md` and `/gymstreaks_benchmarks.csv`. 
 
 - **Tag** (`category`): chest, back, arms, legs, core or cardio. Chest/Back/Arms/Legs make up the overall score; core and cardio are tags only. The scoring group (`movement_candidate`) is derived from the tag.
 - **Priority** (1–5, default 3): each group score is a priority-weighted average, so a priority-5 exercise counts five times as much as a priority-1 one.
-- **Difficulty** (0.5–2, default 1): multiplies the exercise's 15/50/85 anchor weights; 1.10 makes it 10% harder to score on.
+- **Difficulty** (0.5–2, default 1): how hard the exercise is. The 15/50/85 anchor weights are divided by it, so a higher value gives more points for the same lift (1.10 ≈ 10% less weight needed; 0.90 needs more).
 
 The page shows the lift that earns 15/50/85 points for a test profile and scores test lifts live with the app's own engine. **Save** writes the CSV and regenerates `frontend/src/strength/benchmarks.json` and `supabase/seed-data/strength_benchmarks.sql`. To ship a change: commit and push (the app picks it up as an over-the-air update), then run `supabase/seed-data/strength_benchmarks.sql` on the hosted database. It upserts the benchmarks and calls `recompute_all_strength_scores()` (service role only), which re-scores every finished workout.
+
+Test lifts and the test profile are kept in `scripts/scoring-lab/.lab-state.json`, which is git-ignored so personal numbers stay out of the repo.
+
+**Hosted copy:** the lab is also published to GitHub Pages (https://nayakpenguin.github.io/GymStreaks/) by `.github/workflows/scoring-lab-pages.yml` whenever the CSV, the engine or the lab changes. It works the same way, except that edits and test lifts stay in that browser, and **Download CSV** gives the updated `gymstreaks_benchmarks.csv`. To ship it, replace the CSV in the repo root, run `node scripts/generate-strength-benchmarks.mjs v1`, and follow the steps above. To build it locally, run `node scripts/build-scoring-lab.mjs` (output in `dist/scoring-lab`).
 
 ## How the data is organized
 

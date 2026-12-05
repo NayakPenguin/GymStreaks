@@ -1,7 +1,8 @@
 -- Scoring lab columns (gymstreaks_benchmarks.csv → scripts/generate-strength-benchmarks.mjs):
 --   category   one tag per exercise: chest, back, arms, legs, core, cardio (core and cardio don't count in the overall)
 --   priority   1–5, how much an exercise counts inside its group (weighted average; default 3 = as before)
---   difficulty multiplies the 15/50/85 anchor weights (default 1 = as before; 1.1 = 10% harder to score on)
+--   difficulty = how hard the exercise is; the 15/50/85 anchor weights are divided by it
+--   (default 1 = as before; 1.1 = more points for the same lift, 0.9 = fewer)
 -- With the defaults every score stays exactly the same.
 alter table public.strength_benchmarks
     add column category text,
@@ -15,7 +16,7 @@ alter table public.strength_benchmarks
     alter column category set not null,
     add constraint strength_benchmarks_category_check check (category in ('chest', 'back', 'arms', 'legs', 'core', 'cardio'));
 
--- Same as before, with the anchors scaled by difficulty.
+-- Same as before, with the anchors divided by difficulty.
 create or replace function public.score_session(target_session_id uuid)
 returns void
 language plpgsql
@@ -93,8 +94,8 @@ begin
         else
             l := bench.female_15; m := bench.female_50; u := bench.female_85; ref_bw := bench.reference_female_kg;
         end if;
-        -- Difficulty (scoring lab) scales the anchor weights: 1.1 = 10% harder to score on.
-        l := l * bench.difficulty; m := m * bench.difficulty; u := u * bench.difficulty;
+        -- Difficulty (scoring lab) = how hard the exercise is: 1.1 = more points for the same lift.
+        l := l / bench.difficulty; m := m / bench.difficulty; u := u / bench.difficulty;
         if l is null or m is null or u is null or not (0 < l and l < m and m < u) or coalesce(ref_bw, 0) <= 0 then
             continue;
         end if;

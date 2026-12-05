@@ -54,7 +54,7 @@
 <body>
 <header id="head">
   <h1>Scoring lab</h1>
-  <div class="sub">Tune each exercise's tag, priority and difficulty. Lifts are scored live with the app's real engine. Save writes <code>gymstreaks_benchmarks.csv</code> and regenerates the app data and the database sync file.</div>
+  <div class="sub" id="sub">Tune each exercise's tag, priority and difficulty. Lifts are scored live with the app's real engine.</div>
   <div class="bar">
     <input id="q" placeholder="Search exercises…" style="width:200px" />
     <span id="cats"></span>
@@ -81,14 +81,30 @@
 </main>
 <div class="toast" id="toast"></div>
 <script type="module">
-import { calculateExerciseScore, calculateOverallScore, priorityOf, difficultyOf } from '/engine.js';
+import { calculateExerciseScore, calculateOverallScore, difficultyOf } from './engine.js';
 
 const CATS = ['chest', 'back', 'arms', 'legs', 'core', 'cardio'];
 const LABEL = { chest: 'Chest', back: 'Back', arms: 'Arms', legs: 'Legs', core: 'Core', cardio: 'Cardio' };
 const GROUP_OF = { chest: 'chest', back: 'back', arms: 'shoulder_arms', legs: 'legs', core: 'accessory', cardio: 'accessory' };
 const $ = (id) => document.getElementById(id);
 let rows = [], original = {}, filter = 'all';
-const tests = JSON.parse(localStorage.getItem('scoringLab.tests') || '{}');
+// Two modes. Local (node scripts/scoring-lab.mjs): test lifts and the profile live in the git-ignored
+// scripts/scoring-lab/.lab-state.json and "Save" writes the CSV. Hosted (GitHub Pages): everything stays in this
+// browser (localStorage) and "Download CSV" gives the updated gymstreaks_benchmarks.csv.
+const hosted = !(await fetch('lab-state', { cache: 'no-store' }).then((r) => r.ok).catch(() => false));
+const KEY = 'scoringLab.v1';
+let tests = {};
+let saveTimer;
+const profileState = () => ({ sex: $('sex').value, bw: Number($('bw').value) || null });
+const editsOf = () => Object.fromEntries(changedIds().map((id) => { const r = rows.find((x) => x.exercise_id === id); return [id, { category: r.category, priority: Number(r.priority), difficulty: Math.round(Number(r.difficulty) * 100) / 100 }]; }));
+const saveState = () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (hosted) localStorage.setItem(KEY, JSON.stringify({ tests, profile: profileState(), edits: editsOf() }));
+    else fetch('lab-state', { method: 'POST', body: JSON.stringify({ tests, profile: profileState() }) });
+  }, 300);
+};
+const saveLabel = (n) => (hosted ? (n ? `Download CSV (${n} change${n === 1 ? '' : 's'})` : 'Download CSV') : n ? `Save ${n} change${n === 1 ? '' : 's'} to CSV` : 'Save to CSV');
 
 const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '');
 const parseSets = (text) => (text || '').split(/[,;]+/).map((s) => s.trim().match(/^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)$/i)).filter(Boolean).map((m) => ({ weightKg: Number(m[1]), reps: Number(m[2]) }));
@@ -103,7 +119,7 @@ function anchors(r) {
   const vals = [15, 50, 85].map((n) => Number(r[`${sex}_${n}`]));
   if (r.metric === 'strict_reps') return `<span class="anch">${vals.join(' · ')} <small>reps</small></span>`;
   const d = difficultyOf(r), refBw = Number(r[`reference_${sex}_kg`]), bw = Number($('bw').value) || refBw, p = Number(r.bodyweight_exponent) || 0;
-  const k = (v) => v * d * Math.pow(bw / refBw, p) - (r.metric === 'system_kg_8rep_equivalent' ? bw : 0);
+  const k = (v) => (v / d) * Math.pow(bw / refBw, p) - (r.metric === 'system_kg_8rep_equivalent' ? bw : 0);
   const out = vals.map((v) => { const x = k(v); return x <= 0 ? 'BW' : fmt(x); });
   return `<span class="anch">${out.join(' · ')} <small>kg${r.metric === 'system_kg_8rep_equivalent' ? ' added' : ''}</small></span>`;
 }
@@ -123,8 +139,8 @@ function renderSummary() {
     <div class="tile big"><b>${o.score == null ? '—' : fmt(o.score)}</b><span>${o.score == null ? `Overall needs all 4 groups · partial ${fmt(o.knownContribution)}` : 'Overall / 1000 (test lifts)'}</span></div>
     ${['chest', 'back', 'shoulder_arms', 'legs'].map((k, i) => `<div class="tile"><b>${g[k] == null ? '—' : fmt(g[k])}</b><span>${['Chest', 'Back', 'Arms', 'Legs'][i]} · ${count(['chest','back','arms','legs'][i])} exercises</span></div>`).join('')}
     <div class="help"><b>Priority</b> 1–5 weights an exercise inside its group (5 counts five times as much as 1; all 3 = plain average).
-      <b>Difficulty</b> multiplies the anchor weights (1.10 = 10% harder to score on). <b>Tags</b>: Chest/Back/Arms/Legs make the overall; Core and Cardio are tags only.
-      Overall = 2.5 × (Chest + Back + Arms + Legs). Test lifts stay in this browser only.</div>`;
+      <b>Difficulty</b> = how hard the exercise is: higher gives more points for the same lift (1.10 ≈ 10% less weight needed; 0.90 = more weight needed). <b>Tags</b>: Chest/Back/Arms/Legs make the overall; Core and Cardio are tags only.
+      Overall = 2.5 × (Chest + Back + Arms + Legs). ${hosted ? 'Your test lifts and edits stay in this browser.' : 'Test lifts are kept in scripts/scoring-lab/.lab-state.json (not committed).'}</div>`;
 }
 
 function rowHtml(r) {
@@ -148,8 +164,8 @@ function render() {
   $('rows').innerHTML = list.map(rowHtml).join('') || '<tr><td colspan="7" class="muted">No exercises match.</td></tr>';
   $('cats').innerHTML = ['all', ...CATS].map((c) => `<span class="chip ${filter === c ? 'on' : ''}" data-c="${c}">${c === 'all' ? 'All' : LABEL[c]} ${c === 'all' ? rows.length : rows.filter((r) => r.category === c).length}</span>`).join(' ');
   const n = changedIds().length;
-  $('save').disabled = !n;
-  $('save').textContent = n ? `Save ${n} change${n === 1 ? '' : 's'} to CSV` : 'Save to CSV';
+  $('save').disabled = !hosted && !n;
+  $('save').textContent = saveLabel(n);
   renderSummary();
   document.documentElement.style.setProperty('--head', `${$('head').offsetHeight}px`);
 }
@@ -163,9 +179,10 @@ function refreshRow(id) {
   tr.children[4].innerHTML = anchors(r);
   tr.classList.toggle('changed', changedIds().includes(id));
   const n = changedIds().length;
-  $('save').disabled = !n;
-  $('save').textContent = n ? `Save ${n} change${n === 1 ? '' : 's'} to CSV` : 'Save to CSV';
+  $('save').disabled = !hosted && !n;
+  $('save').textContent = saveLabel(n);
   renderSummary();
+  if (hosted) saveState();
 }
 
 const toast = (msg, isErr) => { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3500); };
@@ -179,16 +196,30 @@ $('rows').addEventListener('click', (e) => {
 $('rows').addEventListener('input', (e) => {
   const tr = e.target.closest('tr'); const k = e.target.dataset.k; if (!tr || !k) return;
   const r = rows.find((x) => x.exercise_id === tr.dataset.id);
-  if (k === 'test') { tests[r.exercise_id] = e.target.value; localStorage.setItem('scoringLab.tests', JSON.stringify(tests)); }
+  if (k === 'test') { tests[r.exercise_id] = e.target.value; saveState(); }
   if (k === 'difficulty') { const v = Number(e.target.value); if (v >= 0.5 && v <= 2) r.difficulty = String(v); }
   if (k === 'category') { r.category = e.target.value; r.movement_candidate = GROUP_OF[r.category]; }
   refreshRow(r.exercise_id);
 });
 $('cats').addEventListener('click', (e) => { if (e.target.dataset.c) { filter = e.target.dataset.c; render(); } });
 ['q', 'scoredOnly', 'sex', 'bw'].forEach((id) => $(id).addEventListener('input', render));
-$('reset').addEventListener('click', () => { rows.forEach((r) => Object.assign(r, original[r.exercise_id])); render(); });
+['sex', 'bw'].forEach((id) => $(id).addEventListener('input', saveState));
+$('reset').addEventListener('click', () => { rows.forEach((r) => Object.assign(r, original[r.exercise_id])); render(); if (hosted) saveState(); });
+const csvField = (v) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+function downloadCsv() {
+  const header = Object.keys(rows[0]);
+  const text = [header, ...rows.map((r) => header.map((h) => (h === 'difficulty' ? String(Math.round(Number(r[h]) * 100) / 100) : String(r[h] ?? ''))))].map((r) => r.map(csvField).join(',')).join('\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.download = 'gymstreaks_benchmarks.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  const n = changedIds().length;
+  toast(`Downloaded with ${n} change${n === 1 ? '' : 's'}. Put it in the repo root and run the generator (backend/README.md).`);
+}
 $('save').addEventListener('click', async () => {
-  const edits = Object.fromEntries(changedIds().map((id) => { const r = rows.find((x) => x.exercise_id === id); return [id, { category: r.category, priority: Number(r.priority), difficulty: Number(r.difficulty) }]; }));
+  if (hosted) return downloadCsv();
+  const edits = editsOf();
   $('save').disabled = true; $('save').textContent = 'Saving…';
   const res = await fetch('/save', { method: 'POST', body: JSON.stringify(edits) });
   const out = await res.json();
@@ -198,8 +229,20 @@ $('save').addEventListener('click', async () => {
   render();
 });
 
-rows = await (await fetch('/data')).json();
+const state = hosted ? JSON.parse(localStorage.getItem(KEY) || '{}') : await (await fetch('lab-state')).json();
+tests = state.tests ?? {};
+if (state.profile?.sex) $('sex').value = state.profile.sex;
+if (state.profile?.bw) $('bw').value = state.profile.bw;
+rows = await (await fetch('data.json', { cache: 'no-store' })).json();
 rows.forEach((r) => (original[r.exercise_id] = { category: r.category, movement_candidate: r.movement_candidate, priority: r.priority, difficulty: r.difficulty }));
+// Hosted: re-apply edits made earlier in this browser.
+for (const [id, e] of Object.entries(hosted ? state.edits ?? {} : {})) {
+  const r = rows.find((x) => x.exercise_id === id);
+  if (r && GROUP_OF[e.category]) Object.assign(r, { category: e.category, movement_candidate: GROUP_OF[e.category], priority: String(e.priority), difficulty: String(e.difficulty) });
+}
+$('sub').innerHTML = hosted
+  ? 'Tune each exercise\'s tag, priority and difficulty and score test lifts with the app\'s real engine. Edits stay in this browser; <b>Download CSV</b> gives the updated <code>gymstreaks_benchmarks.csv</code>.'
+  : 'Tune each exercise\'s tag, priority and difficulty. Lifts are scored live with the app\'s real engine. Save writes <code>gymstreaks_benchmarks.csv</code> and regenerates the app data and the database sync file.';
 render();
 </script>
 </body>

@@ -53,7 +53,7 @@ function positive(n: number): boolean {
   return Number.isFinite(n) && n > 0;
 }
 // Per-exercise tuning from the benchmark sheet (see scripts/scoring-lab): priority 1–5 weights an exercise inside
-// its group; difficulty multiplies its anchor weights. Missing or invalid values fall back to 3 and 1.
+// its group; difficulty divides its anchor weights (harder exercise = more points per kg). Missing or invalid values fall back to 3 and 1.
 export function priorityOf(row: BenchmarkRow | undefined): number {
   const p = numeric(row?.priority);
   return Number.isInteger(p) && p >= 1 && p <= 5 ? p : 3;
@@ -90,9 +90,10 @@ export function calculateExerciseScore(
   if (!positive(refBw) || !positive(bw) || !positive(height) || !Number.isFinite(age) || age < 18) return null;
   const defaultFields = (['sex', 'bodyweightKg', 'age', 'heightCm'] as const).filter((k) => profile[k] == null);
 
-  // Difficulty scales this exercise's anchor weights (1 = as benchmarked, 1.1 = 10% harder to score on).
+  // Difficulty = how hard the exercise is. The anchors are divided by it, so 1.1 means ~10% less weight earns the
+  // same points (more points for the same lift); 0.9 means more weight is needed. 1 = as benchmarked.
   const difficulty = difficultyOf(row);
-  const [l, m, u] = [15, 50, 85].map((n) => numeric(row[`${sex}_${n}`]) * difficulty);
+  const [l, m, u] = [15, 50, 85].map((n) => numeric(row[`${sex}_${n}`]) / difficulty);
   if (![l, m, u].every(positive) || !(l < m && m < u)) return null;
   const eligible = sets.filter(
     (s) => s.completed !== false && !s.warmup && Number.isInteger(s.reps) && s.reps >= 1 && Number.isFinite(s.weightKg) && s.weightKg >= 0,
