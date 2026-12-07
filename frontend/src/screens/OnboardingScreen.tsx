@@ -1,4 +1,4 @@
-import { ComponentRef, RefObject, useRef, useState } from 'react';
+import { ComponentRef, RefObject, useEffect, useRef, useState } from 'react';
 import { KEYBOARD_BEHAVIOR, useBackHandler } from '../lib/useBackHandler';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -7,7 +7,7 @@ import { FlameMascot } from '../components/Decor';
 import KeyboardAwareScrollView, { useRevealOnFocus } from '../components/KeyboardAwareScrollView';
 import { cleanNumber, formatKg } from '../data';
 import { Gender } from '../progress';
-import { ageFromDob, cmToFtIn, formatHeight, formatWeight, ftInToCm, HeightUnit, kgToLb, lbToKg, toIsoDate, WeightUnit } from '../lib/units';
+import { ageFromDob, cmToFtIn, ftInToCm, HeightUnit, kgToLb, lbToKg, toIsoDate, WeightUnit } from '../lib/units';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 export type OnboardingAnswers = {
@@ -28,13 +28,13 @@ const LEVELS: { label: string; hint: string }[] = [
   { label: 'Advanced', hint: 'More than 2 years' },
 ];
 
-const STEPS = 4;
+const STEPS = 3;
 const MIN_AGE = 13;
 const MAX_AGE = 100;
 
 type Props = { initialName?: string; saving?: boolean; error?: string; onDone: (a: OnboardingAnswers) => void };
 
-// Short first-run setup: name → gender & date of birth → height & weight → experience. Starter workouts are always included.
+// Short first-run setup: name → gender & date of birth → height, weight & experience. Starter workouts are always included.
 export default function OnboardingScreen({ initialName = '', saving, error, onDone }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -79,8 +79,7 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
   const blocker = [
     name.trim() ? '' : 'Enter your name to continue.',
     !gender ? 'Choose a gender category to continue.' : dobError,
-    Object.values(measurementErrors).find(Boolean) ?? '',
-    experience ? '' : 'Choose your training experience to continue.',
+    Object.values(measurementErrors).find(Boolean) || (experience ? '' : 'Choose your training experience to continue.'),
   ][step];
   const canNext = !blocker;
 
@@ -197,76 +196,76 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
 
           {step === 2 && (
             <>
-              <View style={styles.stepIcon}><MaterialCommunityIcons name="human-male-height" size={30} color={colors.text} /></View>
-              <Text style={styles.title}>Height & weight</Text>
-              <Text style={styles.sub}>Tap a value to type it. Choose the units you normally use.</Text>
-
-              <View style={styles.measureCard}>
-                <View style={styles.measureHead}>
-                  <View>
-                    <Text style={styles.measureLabel}>Height</Text>
-                    <Text style={styles.measureHint}>{formatHeight(heightCm, heightUnit === 'cm' ? 'ft' : 'cm')}</Text>
-                  </View>
-                  <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => {setHeightUnit(u as HeightUnit);setMeasurementErrors(previous => ({...previous,height:'',feet:'',inches:''}));}} />
+              <Text style={styles.title}>Your body & training</Text>
+              <Text style={styles.sub}>We use these to suggest sensible starting weights.</Text>
+              <Text style={styles.label}>Height & weight</Text>
+              <View style={styles.bodyCard}>
+                <View style={styles.bodyHead}>
+                  <Text style={styles.measureLabel}>Height</Text>
+                  <UnitToggle options={['cm', 'ft']} labels={['cm', 'ft / in']} value={heightUnit} onChange={(u) => { setHeightUnit(u as HeightUnit); measurementError('height', ''); }} />
                 </View>
                 {heightUnit === 'cm' ? (
-                  <MeasurementInput key="cm" onValidation={message => measurementError('height',message)} unit="cm" value={String(heightCm)} onChange={(v) => setHeightCm(parseInt(v, 10) || heightCm)} label="height in centimetres" min={50} max={250} />
+                  <Stepper
+                    key="cm"
+                    label="height in centimetres"
+                    unit="cm"
+                    value={heightCm}
+                    min={120}
+                    max={230}
+                    step={1}
+                    onSet={setHeightCm}
+                    onValidation={(m) => measurementError('height', m)}
+                  />
                 ) : (
-                  <View style={styles.measurePair}>
-                    <View style={{ flex: 1 }}>
-                      <MeasurementInput key="ft" onValidation={message => measurementError('feet',message)} unit="ft" value={String(ft)} onChange={(v) => setHeightCm(ftInToCm(parseInt(v, 10) || ft, inch))} label="feet" min={2} max={8} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <MeasurementInput key="in" onValidation={message => measurementError('inches',message)} unit="in" value={String(inch)} onChange={(v) => setHeightCm(ftInToCm(ft, parseInt(v, 10) || 0))} label="inches" min={0} max={11} />
-                    </View>
-                  </View>
+                  <Stepper
+                    key="ft"
+                    label="height in feet and inches"
+                    value={heightCm}
+                    display={`${ft}′ ${inch}″`}
+                    min={120}
+                    max={230}
+                    onStep={(dir) => setHeightCm((cm) => { const f = cmToFtIn(cm); return Math.min(230, Math.max(120, ftInToCm(f.ft, f.inch + dir))); })}
+                    onSet={setHeightCm}
+                    onValidation={(m) => measurementError('height', m)}
+                  />
                 )}
-              </View>
 
-              <View style={styles.measureCard}>
-                <View style={styles.measureHead}>
-                  <View>
-                    <Text style={styles.measureLabel}>Weight</Text>
-                    <Text style={styles.measureHint}>{formatWeight(weightKg, weightUnit === 'kg' ? 'lb' : 'kg')}</Text>
-                  </View>
-                  <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => {setWeightUnit(u as WeightUnit);measurementError('weight','');}} />
+                <View style={styles.bodyDivider} />
+
+                <View style={styles.bodyHead}>
+                  <Text style={styles.measureLabel}>Weight</Text>
+                  <UnitToggle options={['kg', 'lb']} labels={['kg', 'lb']} value={weightUnit} onChange={(u) => { setWeightUnit(u as WeightUnit); measurementError('weight', ''); }} />
                 </View>
                 {weightUnit === 'kg' ? (
-                  <MeasurementInput
+                  <Stepper
                     key="kg"
-                    onValidation={message => measurementError('weight',message)}
-                    unit="kg"
-                    value={formatKg(weightKg)}
-                    onChange={(v) => setWeightKg(parseFloat(v) || weightKg)}
-                    decimals
                     label="weight in kilograms"
-                    min={20}
-                    max={300}
+                    unit="kg"
+                    value={weightKg}
+                    min={30}
+                    max={250}
+                    step={0.5}
+                    decimals
+                    onSet={setWeightKg}
+                    onValidation={(m) => measurementError('weight', m)}
                   />
                 ) : (
-                  <MeasurementInput
+                  <Stepper
                     key="lb"
-                    onValidation={message => measurementError('weight',message)}
-                    unit="lb"
-                    value={String(Math.round(kgToLb(weightKg)))}
-                    onChange={(v) => setWeightKg(lbToKg(parseInt(v, 10) || kgToLb(weightKg)))}
-
                     label="weight in pounds"
-                    min={44}
-                    max={660}
+                    unit="lb"
+                    value={Math.round(kgToLb(weightKg))}
+                    min={66}
+                    max={550}
+                    step={1}
+                    onSet={(lb) => setWeightKg(lbToKg(lb))}
+                    onValidation={(m) => measurementError('weight', m)}
                   />
                 )}
               </View>
-
-              <View style={styles.measureTip}><Feather name="edit-2" size={15} color={colors.text2} /><Text style={styles.measureTipText}>Use your current measurements. You can update them any time in Profile.</Text></View>
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              <Text style={styles.title}>How long have you been training?</Text>
-              <Text style={styles.sub}>Helps us suggest sensible starting weights.</Text>
-              <View style={{ gap: 10, marginTop: 8 }}>
+              <Text style={styles.note}>Tap a number to type it. You can change these any time in Profile.</Text>
+              <Text style={[styles.label, { marginTop: 18 }]}>How long have you been training?</Text>
+              <View style={{ gap: 8, marginTop: 4 }}>
                 {LEVELS.map((l) => (
                   <BigChoice key={l.label} icon="dumbbell" label={l.label} hint={l.hint} on={experience === l.label} onPress={() => setExperience(l.label)} />
                 ))}
@@ -298,53 +297,106 @@ export default function OnboardingScreen({ initialName = '', saving, error, onDo
 }
 
 
-// Keep invalid drafts visible and explain them; never silently replace an entry.
-function MeasurementInput({ value, unit, label, onChange, onValidation, min, max, decimals = false }: {
-  value: string; unit: string; label: string; onChange: (value: string) => void;
-  onValidation: (message: string) => void; min: number; max: number; decimals?: boolean;
+// A value you can nudge with − / + (hold to keep going) or tap to type. A typed value outside the range stays
+// visible with an explanation, and Continue waits until it's fixed; it's never silently replaced.
+function Stepper({ value, unit, label, min, max, step = 1, decimals = false, display, onSet, onStep, onValidation }: {
+  value: number;
+  unit?: string;
+  label: string;
+  min: number;
+  max: number;
+  step?: number;
+  decimals?: boolean;
+  display?: string; // shown instead of a typeable number (feet and inches)
+  onSet: (v: number) => void;
+  onStep?: (dir: 1 | -1) => void; // custom step (feet and inches); otherwise ± step, kept in range
+  onValidation: (message: string) => void;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
-  const [focused, setFocused] = useState(false);
   const [message, setMessage] = useState('');
   const reveal = useRevealOnFocus();
-  const validate = (text: string) => {
-    const number = Number(text);
-    const error = text === '' ? `Enter your ${label}.` : !Number.isFinite(number) || number < min || number > max ? `Enter a value from ${min} to ${max} ${unit}.` : '';
-    setMessage(error);
-    onValidation(error);
-    return !error;
+  const latest = useRef({ value, onSet, onStep });
+  useEffect(() => {
+    latest.current = { value, onSet, onStep };
+  });
+  const repeat = useRef<{ wait?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval>; held?: boolean }>({});
+
+  const fmt = (n: number) => (decimals ? formatKg(n) : String(Math.round(n)));
+  const setError = (m: string) => {
+    setMessage(m);
+    onValidation(m);
   };
-  const finish = () => {
-    setFocused(false);
-    if (draft !== null && validate(draft)) {
-      onChange(formatKg(Number(draft)));
+  const nudge = (dir: 1 | -1) => {
+    const cur = latest.current;
+    if (cur.onStep) cur.onStep(dir);
+    else cur.onSet(Math.min(max, Math.max(min, Math.round((cur.value + dir * step) / step) * step)));
+    latest.current.value = Math.min(max, Math.max(min, cur.value + dir * step));
+  };
+  // A tap steps once (onPress); holding repeats until released.
+  const hold = (dir: 1 | -1) => {
+    repeat.current.held = false;
+    repeat.current.wait = setTimeout(() => {
+      repeat.current.held = true;
       setDraft(null);
-    }
+      setError('');
+      nudge(dir);
+      repeat.current.tick = setInterval(() => nudge(dir), 70);
+    }, 400);
   };
+  const tap = (dir: 1 | -1) => {
+    if (repeat.current.held) return;
+    setDraft(null);
+    setError('');
+    nudge(dir);
+  };
+  const release = () => {
+    clearTimeout(repeat.current.wait);
+    clearInterval(repeat.current.tick);
+  };
+  useEffect(() => release, []);
+
+  const typed = (raw: string) => {
+    const text = decimals ? cleanNumber(raw) : cleanNumber(raw).replace('.', '');
+    setDraft(text);
+    const n = Number(text);
+    if (text === '') return setError(`Enter your ${label}.`);
+    if (!Number.isFinite(n) || n < min || n > max) return setError(`Enter a value from ${min} to ${max} ${unit ?? ''}`.trim() + '.');
+    setError('');
+    onSet(n);
+  };
+
   return (
-    <View style={{gap:6}}>
-      <View style={[styles.measureField, focused && {borderColor:colors.text}, !!message && {borderColor:colors.danger}]}>
-        <TextInput
-          accessibilityLabel={label}
-          value={draft ?? value}
-          selectTextOnFocus
-          keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
-          returnKeyType="done"
-          maxLength={6}
-          onFocus={() => {setFocused(true);setDraft(draft ?? value);reveal();}}
-          onChangeText={raw => {
-            const text = decimals ? cleanNumber(raw) : cleanNumber(raw).replace('.', '');
-            setDraft(text);
-            if (validate(text)) onChange(text);
-          }}
-          onBlur={finish}
-          onSubmitEditing={finish}
-          style={styles.measureInput}
-        />
-        <Text style={styles.measureUnit}>{unit}</Text>
-        <Feather name="edit-2" size={16} color={colors.text3} />
+    <View style={{ gap: 6 }}>
+      <View style={styles.stepper}>
+        <Pressable onPress={() => tap(-1)} onPressIn={() => hold(-1)} onPressOut={release} disabled={value <= min} hitSlop={6} style={({ pressed }) => [styles.stepBtn, value <= min && { opacity: 0.35 }, pressed && styles.stepBtnOn]} accessibilityLabel={`Decrease ${label}`}>
+          <Feather name="minus" size={20} color={colors.text} />
+        </Pressable>
+        {display ? (
+          <View style={styles.stepField}>
+            <Text style={styles.stepValue} accessibilityLabel={`${label}: ${display}`}>{display}</Text>
+          </View>
+        ) : (
+          <View style={[styles.stepField, !!message && { borderColor: colors.danger }]}>
+            <TextInput
+              accessibilityLabel={label}
+              value={draft ?? fmt(value)}
+              selectTextOnFocus
+              keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+              returnKeyType="done"
+              maxLength={5}
+              onFocus={() => { setDraft(fmt(value)); reveal(); }}
+              onChangeText={typed}
+              onBlur={() => { if (!message) setDraft(null); }}
+              style={[styles.stepInput, { width: Math.max(2, (draft ?? fmt(value)).length) * 17 + 6 }]}
+            />
+            {!!unit && <Text style={styles.stepUnit}>{unit}</Text>}
+          </View>
+        )}
+        <Pressable onPress={() => tap(1)} onPressIn={() => hold(1)} onPressOut={release} disabled={value >= max} hitSlop={6} style={({ pressed }) => [styles.stepBtn, value >= max && { opacity: 0.35 }, pressed && styles.stepBtnOn]} accessibilityLabel={`Increase ${label}`}>
+          <Feather name="plus" size={20} color={colors.text} />
+        </Pressable>
       </View>
       {!!message && <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{message}</Text>}
     </View>
@@ -447,9 +499,9 @@ const useStyles = makeStyles((colors) => ({
   choiceText: { fontFamily: font.semibold, fontSize: 15, color: colors.text },
   choiceTextOn: { fontFamily: font.bold, color: colors.ink },
   note: { fontFamily: font.medium, fontSize: 13, color: colors.text3, marginTop: 6 },
-  big: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  big: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   bigOn: { borderColor: colors.text },
-  bigIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  bigIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   bigLabel: { fontFamily: font.bold, fontSize: 16, color: colors.text },
   bigHint: { fontFamily: font.regular, fontSize: 13, color: colors.text2, marginTop: 1 },
   dobRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
@@ -489,6 +541,16 @@ const useStyles = makeStyles((colors) => ({
   toggleOn: { backgroundColor: colors.lime },
   toggleText: { fontFamily: font.semibold, fontSize: 13, color: colors.text2 },
   toggleTextOn: { fontFamily: font.bold, color: colors.ink },
+  bodyCard: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 10 },
+  bodyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bodyDivider: { height: 1, backgroundColor: colors.line, marginVertical: 4 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  stepBtnOn: { backgroundColor: colors.lime },
+  stepField: { flex: 1, height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.bg },
+  stepInput: { padding: 0, textAlign: 'center', fontFamily: font.extrabold, fontSize: 26, color: colors.text, fontVariant: ['tabular-nums'] },
+  stepUnit: { fontFamily: font.semibold, fontSize: 15, color: colors.text2 },
+  stepValue: { textAlign: 'center', fontFamily: font.extrabold, fontSize: 26, color: colors.text },
   footer: { padding: 18, paddingTop: 8 },
   error: { fontFamily: font.semibold, fontSize: 13, color: colors.danger, textAlign: 'center', marginBottom: 8 },
   next: { flexDirection: 'row', gap: 8, height: 56, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

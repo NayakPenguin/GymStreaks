@@ -623,7 +623,8 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
   const editing = workouts.find((w) => w.id === editingId) ?? null;
   const listed = workouts.filter((w) => w.exercises.length > 0); // empty plans aren't shown in lists
   const liveWorkout = live ? (workouts.find((w) => w.id === live.routineId) ?? null) : null;
-  const effectiveTodayId = todayWorkoutId(workouts, sessions, today, todayPlanId);
+  // A running workout is today's plan (also after the app restarts, when the picked plan isn't remembered).
+  const effectiveTodayId = liveWorkout?.id ?? todayWorkoutId(workouts, sessions, today, todayPlanId);
   const planned = workouts.find((w) => w.id === effectiveTodayId) ?? null;
   const todaySession = sessions.find((x) => x.date === today);
 
@@ -673,7 +674,6 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
       setLiveEditing(true);
       return;
     }
-    setTab('workouts');
     setEditingId(id);
   };
 
@@ -1151,7 +1151,9 @@ function Main({ account, initialProfile, data, demoPerson, onSwitchDemo, onSignO
             plannedWorkout={planned}
             lastSession={lastSession}
             onChooseWorkout={() => setSheetOpen(true)}
-            onOpenWorkout={() => planned && openWorkout(planned.id)}
+            onStartWorkout={() => planned && (live?.routineId === planned.id ? setLiveMin(false) : startWorkout(planned.id))}
+            onEditWorkout={() => planned && openWorkout(planned.id)}
+            planLive={!!planned && live?.routineId === planned.id}
             onMarkRest={markRest}
             onShare={() => setShowSummary('share')}
             onUndoToday={() => setDayDialog('undo')}

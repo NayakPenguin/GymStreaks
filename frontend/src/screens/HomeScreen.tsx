@@ -30,7 +30,9 @@ type Props = {
   plannedWorkout: Workout | null;
   lastSession: SessionSummary | null;
   onChooseWorkout: () => void;
-  onOpenWorkout: () => void;
+  onStartWorkout: () => void;
+  onEditWorkout: () => void;
+  planLive?: boolean; // today's plan is the workout running right now
   onMarkRest: () => void;
   onShare: () => void;
   onUndoToday: () => void;
@@ -326,16 +328,20 @@ function TodayCard(p: Props & { bodyText: string; onEditBody: () => void }) {
             ))}
           </View>
         </View>
-        <Pressable onPress={p.onOpenWorkout} style={({ pressed }) => [styles.blackBtn, pressed && styles.pressed]}>
-          <Feather name="play" size={17} color={colors.onPrimary} />
-          <Text style={styles.blackText}>Open Today’s Workout</Text>
+        <Pressable onPress={w.exercises.length ? p.onStartWorkout : p.onEditWorkout} style={({ pressed }) => [styles.blackBtn, pressed && styles.pressed]}>
+          <Feather name={p.planLive ? 'play-circle' : w.exercises.length ? 'play' : 'plus'} size={17} color={colors.onPrimary} />
+          <Text style={styles.blackText}>{p.planLive ? 'Back to Workout' : w.exercises.length ? 'Start Today’s Workout' : 'Add Exercises'}</Text>
         </Pressable>
-        <View style={styles.row2}>
-          <Pressable onPress={p.onChooseWorkout} style={({ pressed }) => [styles.outlineBtn, { flex: 1 }, pressed && styles.pressed]}>
+        <View style={[styles.row2, styles.row3]}>
+          <Pressable onPress={p.onEditWorkout} style={({ pressed }) => [styles.outlineBtn, styles.btn3, pressed && styles.pressed]} accessibilityLabel={`Edit ${w.name}`}>
+            <Feather name="edit-2" size={14} color={colors.text} />
+            <Text style={styles.outlineText}>Edit</Text>
+          </Pressable>
+          <Pressable onPress={p.onChooseWorkout} style={({ pressed }) => [styles.outlineBtn, styles.btn3, pressed && styles.pressed]} accessibilityLabel="Change today’s workout">
             <Feather name="shuffle" size={14} color={colors.text} />
             <Text style={styles.outlineText}>Change</Text>
           </Pressable>
-          <Pressable onPress={p.onMarkRest} style={({ pressed }) => [styles.outlineBtn, styles.restBtn, { flex: 1 }, pressed && styles.pressed]}>
+          <Pressable onPress={p.onMarkRest} style={({ pressed }) => [styles.outlineBtn, styles.restBtn, styles.btn3, pressed && styles.pressed]}>
             <MaterialCommunityIcons name="weather-night" size={15} color={colors.lavenderDark} />
             <Text style={styles.outlineText}>Rest day</Text>
           </Pressable>
@@ -478,6 +484,8 @@ const useStyles = makeStyles((colors) => ({
   },
   blackText: { fontFamily: font.bold, fontSize: 16, color: colors.onPrimary },
   row2: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  row3: { gap: 8 },
+  btn3: { flex: 1, paddingHorizontal: 6, gap: 6 },
   outlineBtn: {
     flexDirection: 'row',
     alignItems: 'center',

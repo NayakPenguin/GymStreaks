@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { DAY_LABELS, DayStatus } from '../data';
@@ -15,13 +15,17 @@ export default function ActivityCalendar({ today, firstDate, statusForDate, load
   const [retry, setRetry] = useState(0);
   const range = calendarRange(anchor, mode);
   const requestKey = `${range.start}:${range.end}:${retry}`;
-  const loading = !!loadRange && result?.key !== requestKey;
   const failed = result?.key === requestKey && result.failed;
+  // Weeks load quietly in the background (no loading text, so the card never jumps); a week already
+  // loaded isn't fetched again.
+  const loaded = useRef(new Set<string>());
   useEffect(() => {
     if (!loadRange) return;
+    const rangeKey = `${range.start}:${range.end}`;
+    if (loaded.current.has(rangeKey)) return;
     let active = true;
     loadRange(range.start, range.end > today ? today : range.end)
-      .then(() => { if (active) setResult({ key: requestKey, failed: false }); })
+      .then(() => { loaded.current.add(rangeKey); if (active) setResult({ key: requestKey, failed: false }); })
       .catch(() => { if (active) setResult({ key: requestKey, failed: true }); });
     return () => { active = false; };
   }, [loadRange, range.start, range.end, today, requestKey]);
@@ -68,7 +72,6 @@ export default function ActivityCalendar({ today, firstDate, statusForDate, load
         </View>;
       })}
     </View>
-    {loading && <Text style={styles.meta} accessibilityLiveRegion="polite">Loading activity…</Text>}
     {failed && <Pressable onPress={() => setRetry(retry + 1)} accessibilityRole="button"><Text style={styles.return}>Couldn’t load activity. Tap to retry.</Text></Pressable>}
   </View>;
 }

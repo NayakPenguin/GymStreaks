@@ -28,6 +28,7 @@ export default function SetStepper({ value, onChange, step, decimals, label, min
   const styles = useStyles();
   const reveal = useRevealOnFocus();
   const [draft, setDraft] = useState<string | null>(null); // text while typing; null when not editing
+  const [midW, setMidW] = useState(0); // room for the number, measured
   const editing = draft !== null;
   const num = parseFloat(value) || 0;
   const lg = size !== 'md';
@@ -55,6 +56,13 @@ export default function SetStepper({ value, onChange, step, decimals, label, min
   };
 
   const icon = lg ? (half ? 15 : 20) : 13;
+  // The number shrinks to fit its space, so long values (102.5, 69.5) are never cut off.
+  const shown = (editing && draft ? draft : value) || ' ';
+  const baseFont = lg ? (half ? 24 : 32) : compact ? 13.5 : 15;
+  const DIGIT = 0.62; // average digit width, as a share of the font size
+  const unitW = lg && unit ? unit.length * 9 + 4 : 0;
+  const chars = Math.max(2, [...shown].reduce((n, c) => n + (c === '.' ? 0.45 : 1), 0)); // a "." is narrow
+  const fitFont = midW ? Math.max(10, Math.min(baseFont, (midW - unitW - 2) / (chars * DIGIT))) : baseFont;
   return (
     <View style={[styles.wrap, lg && styles.wrapLg, half && styles.wrapHalf, width && !lg ? { width } : null, editing && styles.wrapEditing]}>
       <Pressable
@@ -66,14 +74,14 @@ export default function SetStepper({ value, onChange, step, decimals, label, min
       >
         <Feather name="minus" size={icon} color={colors.text} />
       </Pressable>
-      <View style={styles.middle}>
+      <View style={styles.middle} onLayout={(e) => setMidW(e.nativeEvent.layout.width)}>
         <TextInput
           value={editing ? draft : value}
           placeholder={editing ? value : undefined}
           placeholderTextColor={colors.text3}
           onChangeText={type}
           keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
-          style={[styles.input, compact && { fontSize: 13.5 }, lg && styles.inputLg, half && { fontSize: 24 }, lg && unit ? { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: Math.max(half ? 1 : 2, (editing && draft ? draft : value).length) * (half ? 15 : 21) + 4 } : null]}
+          style={[styles.input, lg && styles.inputLg, { fontSize: fitFont }, lg && unit ? { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: chars * fitFont * DIGIT + 8 } : null]}
           maxLength={decimals ? 6 : 3}
           onFocus={() => {
             setDraft('');

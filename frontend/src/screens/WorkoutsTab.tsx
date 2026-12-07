@@ -59,13 +59,11 @@ export default function WorkoutsTab({ workouts, todayId, liveId = null, complete
             <View style={styles.welcomeIcon}><DumbbellMark size={25} color={colors.ink} /></View>
             <View style={{flex:1,gap:3}}><Text style={styles.welcomeKicker}>QUICK START</Text><Text style={styles.welcomeTitle}>Ready when you are.</Text></View>
           </View>
-          <Text style={styles.welcomeDescription}>Pick a plan below. Use Edit to change the exercises, sets or reps, then start when you’re ready.</Text>
-          <View style={styles.guideRow}>
-            {[{icon:'list' as const,label:'Choose a plan'}, {icon:'sliders' as const,label:'Make it yours'}, {icon:'play' as const,label:'Start & log'}].map((item,index) => (
-              <View key={item.label} style={styles.guideStep}>
-                <View style={styles.guideIcon}><Feather name={item.icon} size={16} color={colors.text2} /></View>
-                <Text style={styles.guideLabel}>{item.label}</Text>
-                {index < 2 && <Feather name="chevron-right" size={13} color={colors.text3} style={styles.guideArrow} />}
+          <View style={styles.guideList}>
+            {['Choose a plan below', 'Tap Edit to change its exercises or sets', 'Start the workout and log your sets'].map((label, index) => (
+              <View key={label} style={styles.guideStep}>
+                <View style={styles.guideNum}><Text style={styles.guideNumText}>{index + 1}</Text></View>
+                <Text style={styles.guideLabel}>{label}</Text>
               </View>
             ))}
           </View>
@@ -148,11 +146,11 @@ const useStyles = makeStyles((colors) => ({
   welcomeKicker: { fontFamily: font.bold, fontSize: 9.5, letterSpacing: 1.3, color: colors.text3 },
   welcomeTitle: { fontFamily: font.extrabold, fontSize: 21, letterSpacing: -0.4, color: colors.text },
   welcomeDescription: { fontFamily: font.regular, fontSize: 13, lineHeight: 20, color: colors.text2 },
-  guideRow: { flexDirection: 'row', paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.lavender },
-  guideStep: { flex: 1, alignItems: 'center', gap: 7 },
-  guideIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  guideLabel: { fontFamily: font.semibold, fontSize: 10.5, color: colors.text2, textAlign: 'center' },
-  guideArrow: { position: 'absolute', right: -7, top: 9 },
+  guideList: { gap: 11, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.lavender },
+  guideStep: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  guideNum: { width: 24, height: 24, borderRadius: 8, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  guideNumText: { fontFamily: font.bold, fontSize: 12, color: colors.text2 },
+  guideLabel: { flex: 1, fontFamily: font.medium, fontSize: 13, color: colors.text },
   plansHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   planCount: { fontFamily: font.medium, fontSize: 12, color: colors.text3 },
   message: { fontFamily: font.medium, fontSize: 12, color: colors.text2, lineHeight: 18 },
